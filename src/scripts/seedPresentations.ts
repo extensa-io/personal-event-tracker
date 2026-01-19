@@ -1,5 +1,4 @@
 import { MongoClient } from 'mongodb';
-import { DEFAULT_PRESENTATIONS } from '../server/models/presentation';
 
 const uri = process.env.MONGODB_URI;
 
@@ -7,6 +6,19 @@ if (!uri) {
   console.error('MONGODB_URI environment variable is not defined');
   process.exit(1);
 }
+
+const PRESENTATIONS = [
+  'MongoDB Overview',
+  'Data Modeling and Schema Design Patterns for MongoDB',
+  'Simplify Data Processing with the MongoDB Aggregation Framework',
+  'Creating Compelling Search Experiences: Exploring MongoDB\'s Advanced Search Features',
+  'Data Modeling for RDBMS Professionals',
+  'Moving Data to MongoDB with Relational Migrator',
+  'From SQL to the MongoDB Query API',
+  'Vector Search: Beginner to Pro',
+  'Building RAG Apps Using MongoDB',
+  'The A to Z of Building AI Agents',
+];
 
 async function main() {
   const client = new MongoClient(uri!);
@@ -19,7 +31,7 @@ async function main() {
     let created = 0;
     let existing = 0;
 
-    for (const name of DEFAULT_PRESENTATIONS) {
+    for (const name of PRESENTATIONS) {
       const exists = await collection.findOne({ name });
       if (!exists) {
         await collection.insertOne({

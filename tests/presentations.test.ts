@@ -6,7 +6,6 @@ import {
   PUT,
   DELETE,
 } from '@/app/api/presentations/[id]/route';
-import { DEFAULT_PRESENTATIONS } from '@/server/models/presentation';
 
 describe('Presentations API', () => {
   let apiKey: string;
@@ -94,27 +93,6 @@ describe('Presentations API', () => {
 
       expect(response.status).toBe(400);
       expect(body.error).toBe('Presentation name is required');
-    });
-
-    it('should seed default presentations', async () => {
-      const request = createMockRequest('/api/presentations', {
-        method: 'POST',
-        headers: authHeader(apiKey),
-        body: { seed: true },
-      });
-      const response = await POST(request);
-      const body = await response.json();
-
-      expect(response.status).toBe(201);
-      expect(body.seeded).toBe(DEFAULT_PRESENTATIONS.length);
-
-      const getRequest = createMockRequest('/api/presentations', {
-        headers: authHeader(apiKey),
-      });
-      const getResponse = await GET(getRequest);
-      const presentations = await getResponse.json();
-
-      expect(presentations).toHaveLength(DEFAULT_PRESENTATIONS.length);
     });
   });
 

@@ -5,7 +5,7 @@ import {
   createSession,
 } from '@/server/repositories/sessionRepository';
 import { findEventById } from '@/server/repositories/eventRepository';
-import { isValidPresentation } from '@/server/repositories/presentationRepository';
+import { findPresentationByName } from '@/server/repositories/presentationRepository';
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -33,22 +33,31 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'Event not found' }, { status: 404 });
     }
 
-    if (!body.name) {
+    if (!body.presentationName) {
       return NextResponse.json(
-        { error: 'Session name is required' },
+        { error: 'Presentation name is required' },
         { status: 400 }
       );
     }
 
-    const validPresentation = await isValidPresentation(body.name);
-    if (!validPresentation) {
+    const presentation = await findPresentationByName(body.presentationName);
+    if (!presentation) {
       return NextResponse.json(
         { error: 'Invalid presentation name. Must be a valid presentation from the presentations list.' },
         { status: 400 }
       );
     }
 
-    const session = await createSession(eventId, body);
+    const sessionData = {
+      presentation: {
+        _id: presentation._id,
+        name: presentation.name,
+      },
+      link: body.link || '',
+      badges: body.badges || [],
+    };
+
+    const session = await createSession(eventId, sessionData);
     return NextResponse.json(session, { status: 201 });
   });
 }

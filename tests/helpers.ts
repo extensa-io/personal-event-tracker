@@ -45,3 +45,26 @@ export function createMockRequest(
 export function authHeader(apiKey: string): Record<string, string> {
   return { Authorization: `Bearer ${apiKey}` };
 }
+
+const TEST_PRESENTATIONS = [
+  'MongoDB Overview',
+  'Data Modeling and Schema Design Patterns for MongoDB',
+  'Vector Search: Beginner to Pro',
+];
+
+export async function seedTestPresentations(): Promise<void> {
+  const db = await getDb();
+  for (const name of TEST_PRESENTATIONS) {
+    await db.collection('presentations').updateOne(
+      { name },
+      {
+        $setOnInsert: {
+          name,
+          isActive: true,
+          createdAt: new Date(),
+        },
+      },
+      { upsert: true }
+    );
+  }
+}

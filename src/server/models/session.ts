@@ -1,9 +1,9 @@
 import { ObjectId } from 'mongodb';
+import { IPresentation } from '@/server/models/presentation';
 
 export interface ISession {
   _id?: ObjectId;
-  /** Must match a valid Presentation name from the presentations collection */
-  name: string;
+  presentation: IPresentation;
   link: string;
   badges: [{
     name: string;

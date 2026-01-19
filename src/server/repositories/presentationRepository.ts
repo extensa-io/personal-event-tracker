@@ -1,6 +1,6 @@
 import { ObjectId, WithId } from 'mongodb';
 import { getDb } from '@/lib/db';
-import { IPresentation, DEFAULT_PRESENTATIONS } from '@/server/models/presentation';
+import { IPresentation } from '@/server/models/presentation';
 
 const COLLECTION = 'presentations';
 
@@ -76,25 +76,6 @@ export async function deletePresentation(id: string): Promise<boolean> {
     { $set: { isActive: false } }
   );
   return result.modifiedCount === 1;
-}
-
-export async function seedPresentations(): Promise<number> {
-  const db = await getDb();
-  let created = 0;
-
-  for (const name of DEFAULT_PRESENTATIONS) {
-    const existing = await db.collection<IPresentation>(COLLECTION).findOne({ name });
-    if (!existing) {
-      await db.collection<IPresentation>(COLLECTION).insertOne({
-        name,
-        isActive: true,
-        createdAt: new Date(),
-      });
-      created++;
-    }
-  }
-
-  return created;
 }
 
 export async function isValidPresentation(name: string): Promise<boolean> {

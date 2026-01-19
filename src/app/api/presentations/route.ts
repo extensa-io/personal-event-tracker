@@ -3,7 +3,6 @@ import { withAuth } from '@/lib/auth';
 import {
   findAllPresentations,
   createPresentation,
-  seedPresentations,
 } from '@/server/repositories/presentationRepository';
 
 export async function GET(request: NextRequest) {
@@ -16,11 +15,6 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   return withAuth(request, async () => {
     const body = await request.json();
-
-    if (body.seed === true) {
-      const count = await seedPresentations();
-      return NextResponse.json({ seeded: count }, { status: 201 });
-    }
 
     if (!body.name) {
       return NextResponse.json(
