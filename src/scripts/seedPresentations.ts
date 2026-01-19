@@ -1,4 +1,7 @@
+import { config } from 'dotenv';
 import { MongoClient } from 'mongodb';
+
+config({ path: '.env.local' });
 
 const uri = process.env.MONGODB_URI;
 

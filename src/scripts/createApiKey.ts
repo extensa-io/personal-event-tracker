@@ -1,5 +1,8 @@
+import { config } from 'dotenv';
 import { MongoClient } from 'mongodb';
 import { createHash, randomBytes } from 'crypto';
+
+config({ path: '.env.local' });
 
 const uri = process.env.MONGODB_URI;
 
