@@ -17,19 +17,54 @@ This app helps manage and track technical presentations at events (in-person and
 - **Styling**: Tailwind CSS, Framer Motion
 - **Backend**: Next.js API Routes (TypeScript)
 - **Database**: MongoDB Atlas
-- **Auth**: Single password, encrypted in database
+- **Auth**: API key-based (Bearer tokens, SHA-256 hashed)
 
 ## Project Structure
 
 ```
 src/
+├── app/
+│   └── api/
+│       └── events/
+│           ├── route.ts                    # GET all, POST
+│           └── [id]/
+│               ├── route.ts                # GET, PUT, DELETE
+│               └── sessions/
+│                   ├── route.ts            # GET all, POST
+│                   └── [sessionId]/
+│                       └── route.ts        # GET, PUT, DELETE
+├── lib/
+│   ├── db.ts                               # MongoDB connection
+│   └── auth.ts                             # API key auth utilities
 ├── server/
-│   └── models/          # MongoDB document interfaces
-│       ├── event.ts     # Event model (IEvent)
-│       └── session.ts   # Session model (ISession)
-├── app/                 # Next.js App Router (to be created)
-└── lib/                 # Shared utilities (to be created)
+│   ├── models/
+│   │   ├── event.ts                        # IEvent interface
+│   │   ├── session.ts                      # ISession interface
+│   │   └── apiKey.ts                       # IApiKey interface
+│   └── repositories/
+│       ├── eventRepository.ts              # Event data layer
+│       └── sessionRepository.ts            # Session data layer
+└── scripts/
+    └── createApiKey.ts                     # CLI script to create API keys
 ```
+
+## API Endpoints
+
+All endpoints require `Authorization: Bearer <api_key>` header.
+
+### Events
+- `GET /api/events` - List all events
+- `POST /api/events` - Create event
+- `GET /api/events/:id` - Get event by ID
+- `PUT /api/events/:id` - Update event
+- `DELETE /api/events/:id` - Delete event
+
+### Sessions (nested under events)
+- `GET /api/events/:id/sessions` - List sessions for event
+- `POST /api/events/:id/sessions` - Add session to event
+- `GET /api/events/:id/sessions/:sessionId` - Get session
+- `PUT /api/events/:id/sessions/:sessionId` - Update session
+- `DELETE /api/events/:id/sessions/:sessionId` - Delete session
 
 ## Data Models
 
@@ -54,22 +89,52 @@ src/
 ## Development Commands
 
 ```bash
-npm run dev      # Start development server
-npm run build    # Production build
-npm run start    # Start production server
-npm run lint     # Run ESLint
+npm run dev              # Start development server
+npm run build            # Production build
+npm run start            # Start production server
+npm run lint             # Run ESLint
+npm test                 # Run tests
+npm run test:watch       # Run tests in watch mode
+npm run create-api-key   # Create a new API key
 ```
+
+## Testing
+
+Tests are located in `/tests` and use Vitest with MongoDB Memory Server.
+
+```
+tests/
+├── setup.ts             # Test setup (MongoDB Memory Server)
+├── helpers.ts           # Test utilities
+├── auth.test.ts         # Authentication tests
+├── events.test.ts       # Event API tests
+└── sessions.test.ts     # Session API tests
+```
+
+**Pre-push hook**: Tests run automatically before any push to `main`. If tests fail, the push is aborted.
 
 ## Environment Variables (Required)
 
 ```
 MONGODB_URI=     # MongoDB Atlas connection string
-AUTH_PASSWORD=   # App password (will be hashed)
 ```
+
+## Creating an API Key
+
+```bash
+# Create with default name
+npm run create-api-key
+
+# Create with custom name
+npm run create-api-key "my-client-app"
+```
+
+Save the returned key securely - it cannot be retrieved later (only the hash is stored).
 
 ## Conventions
 
 - TypeScript strict mode
 - Models prefixed with `I` (e.g., `IEvent`, `ISession`)
 - API routes in `src/app/api/`
+- Data layer in `src/server/repositories/`
 - Use MongoDB ObjectId for document references
