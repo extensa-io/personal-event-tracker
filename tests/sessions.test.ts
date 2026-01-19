@@ -10,6 +10,9 @@ import {
   PUT as UPDATE_SESSION,
   DELETE as DELETE_SESSION,
 } from '@/app/api/events/[id]/sessions/[sessionId]/route';
+import { seedPresentations } from '@/server/repositories/presentationRepository';
+
+const VALID_PRESENTATION = 'MongoDB Overview';
 
 describe('Sessions API', () => {
   let apiKey: string;
@@ -17,6 +20,7 @@ describe('Sessions API', () => {
 
   beforeEach(async () => {
     apiKey = await createTestApiKey();
+    await seedPresentations();
 
     const createEventRequest = createMockRequest('/api/events', {
       method: 'POST',
@@ -61,12 +65,12 @@ describe('Sessions API', () => {
   });
 
   describe('POST /api/events/:id/sessions', () => {
-    it('should create a new session', async () => {
+    it('should create a new session with valid presentation', async () => {
       const request = createMockRequest(`/api/events/${eventId}/sessions`, {
         method: 'POST',
         headers: authHeader(apiKey),
         body: {
-          name: 'Getting Started with MongoDB',
+          name: VALID_PRESENTATION,
           link: 'https://example.com/session1',
           badges: [
             { name: 'Atlas Fundamentals', link: 'https://learn.mongodb.com/badge1', totalEarned: 45 },
@@ -79,7 +83,7 @@ describe('Sessions API', () => {
       const body = await response.json();
 
       expect(response.status).toBe(201);
-      expect(body.name).toBe('Getting Started with MongoDB');
+      expect(body.name).toBe(VALID_PRESENTATION);
       expect(body._id).toBeDefined();
       expect(body.badges).toHaveLength(1);
     });
@@ -98,6 +102,21 @@ describe('Sessions API', () => {
       expect(response.status).toBe(400);
       expect(body.error).toBe('Session name is required');
     });
+
+    it('should reject session with invalid presentation name', async () => {
+      const request = createMockRequest(`/api/events/${eventId}/sessions`, {
+        method: 'POST',
+        headers: authHeader(apiKey),
+        body: { name: 'Invalid Presentation Name', link: 'https://example.com' },
+      });
+      const response = await CREATE_SESSION(request, {
+        params: Promise.resolve({ id: eventId }),
+      });
+      const body = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(body.error).toContain('Invalid presentation name');
+    });
   });
 
   describe('GET /api/events/:id/sessions/:sessionId', () => {
@@ -105,7 +124,7 @@ describe('Sessions API', () => {
       const createRequest = createMockRequest(`/api/events/${eventId}/sessions`, {
         method: 'POST',
         headers: authHeader(apiKey),
-        body: { name: 'Test Session', link: 'https://example.com' },
+        body: { name: VALID_PRESENTATION, link: 'https://example.com' },
       });
       const createResponse = await CREATE_SESSION(createRequest, {
         params: Promise.resolve({ id: eventId }),
@@ -121,7 +140,7 @@ describe('Sessions API', () => {
       const body = await response.json();
 
       expect(response.status).toBe(200);
-      expect(body.name).toBe('Test Session');
+      expect(body.name).toBe(VALID_PRESENTATION);
     });
 
     it('should return 404 for non-existent session', async () => {
@@ -143,17 +162,18 @@ describe('Sessions API', () => {
       const createRequest = createMockRequest(`/api/events/${eventId}/sessions`, {
         method: 'POST',
         headers: authHeader(apiKey),
-        body: { name: 'Original Session', link: 'https://example.com' },
+        body: { name: VALID_PRESENTATION, link: 'https://example.com' },
       });
       const createResponse = await CREATE_SESSION(createRequest, {
         params: Promise.resolve({ id: eventId }),
       });
       const created = await createResponse.json();
 
+      const updatedPresentation = 'Vector Search: Beginner to Pro';
       const request = createMockRequest(`/api/events/${eventId}/sessions/${created._id}`, {
         method: 'PUT',
         headers: authHeader(apiKey),
-        body: { name: 'Updated Session' },
+        body: { name: updatedPresentation },
       });
       const response = await UPDATE_SESSION(request, {
         params: Promise.resolve({ id: eventId, sessionId: created._id }),
@@ -161,7 +181,7 @@ describe('Sessions API', () => {
       const body = await response.json();
 
       expect(response.status).toBe(200);
-      expect(body.name).toBe('Updated Session');
+      expect(body.name).toBe(updatedPresentation);
     });
   });
 
@@ -170,7 +190,7 @@ describe('Sessions API', () => {
       const createRequest = createMockRequest(`/api/events/${eventId}/sessions`, {
         method: 'POST',
         headers: authHeader(apiKey),
-        body: { name: 'To Delete', link: 'https://example.com' },
+        body: { name: VALID_PRESENTATION, link: 'https://example.com' },
       });
       const createResponse = await CREATE_SESSION(createRequest, {
         params: Promise.resolve({ id: eventId }),
