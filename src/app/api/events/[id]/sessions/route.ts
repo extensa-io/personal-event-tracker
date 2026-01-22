@@ -6,6 +6,7 @@ import {
 } from '@/server/repositories/sessionRepository';
 import { findEventById } from '@/server/repositories/eventRepository';
 import { findPresentationByName } from '@/server/repositories/presentationRepository';
+import { PresenterName, PresenterRole } from '@/server/models/enums';
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -40,6 +41,30 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       );
     }
 
+    if (!body.presenter?.name || !body.presenter?.role) {
+      return NextResponse.json(
+        { error: 'Presenter name and role are required' },
+        { status: 400 }
+      );
+    }
+
+    const validNames = Object.values(PresenterName);
+    const validRoles = Object.values(PresenterRole);
+
+    if (!validNames.includes(body.presenter.name)) {
+      return NextResponse.json(
+        { error: `Invalid presenter name. Valid values: ${validNames.join(', ')}` },
+        { status: 400 }
+      );
+    }
+
+    if (!validRoles.includes(body.presenter.role)) {
+      return NextResponse.json(
+        { error: `Invalid presenter role. Valid values: ${validRoles.join(', ')}` },
+        { status: 400 }
+      );
+    }
+
     const presentation = await findPresentationByName(body.presentationName);
     if (!presentation) {
       return NextResponse.json(
@@ -52,6 +77,10 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       presentation: {
         _id: presentation._id,
         name: presentation.name,
+      },
+      presenter: {
+        name: body.presenter.name,
+        role: body.presenter.role,
       },
       link: body.link || '',
       badges: body.badges || [],
