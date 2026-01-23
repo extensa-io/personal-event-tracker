@@ -5,4 +5,17 @@ export enum PresenterRole {
 
 export enum PresenterName {
   NestorDaza = 'Néstor Daza',
+  HubertNguyen = 'Hubert Nguyen',
+  DianaEsteves = 'Diana Esteves',
+  JustinLaBreck = 'Justin LaBreck',
+}
+
+export enum EventType {
+  RegionalDevDay= "Regional DevDay",
+  Webinar= "Webinar",
+  VirtualPrimer = "Virtual Primer",
+  MongoDBDay= "MongoDB Day",
+  DotLocal= ".local",
+  MUG= "MUG",
+  IndustryEvent= "Industry Event",
 }

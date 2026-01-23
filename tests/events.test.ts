@@ -1,17 +1,32 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { createTestApiKey, createMockRequest, authHeader } from './helpers';
+import { createTestApiKey, createMockRequest, authHeader, seedTestPresentations } from './helpers';
 import { GET, POST } from '@/app/api/events/route';
 import {
   GET as GET_BY_ID,
   PUT,
   DELETE,
 } from '@/app/api/events/[id]/route';
+import { EventType, PresenterName, PresenterRole } from '@/server/models/enums';
+
+const VALID_PRESENTATION = 'MongoDB Overview';
+const VALID_PRESENTER = {
+  name: PresenterName.NestorDaza,
+  role: PresenterRole.DeveloperAdvocate,
+};
+
+const VALID_SESSION = {
+  presentationName: VALID_PRESENTATION,
+  presenter: VALID_PRESENTER,
+  link: 'https://example.com/session',
+  badges: [{ name: 'Test Badge', link: 'https://example.com/badge', totalEarned: 10 }],
+};
 
 describe('Events API', () => {
   let apiKey: string;
 
   beforeEach(async () => {
     apiKey = await createTestApiKey();
+    await seedTestPresentations();
   });
 
   describe('GET /api/events', () => {
@@ -33,7 +48,9 @@ describe('Events API', () => {
         body: {
           name: 'Test Event',
           date: '2024-06-10',
+          type: EventType.Webinar,
           location: { city: 'NYC', country: 'USA' },
+          sessions: [VALID_SESSION],
         },
       });
       await POST(createRequest);
@@ -51,15 +68,17 @@ describe('Events API', () => {
   });
 
   describe('POST /api/events', () => {
-    it('should create a new event', async () => {
+    it('should create a new event with sessions', async () => {
       const request = createMockRequest('/api/events', {
         method: 'POST',
         headers: authHeader(apiKey),
         body: {
           name: 'MongoDB World 2024',
           date: '2024-06-10',
+          type: EventType.IndustryEvent,
           location: { city: 'New York', country: 'USA' },
           language: 'English',
+          sessions: [VALID_SESSION],
         },
       });
       const response = await POST(request);
@@ -67,14 +86,18 @@ describe('Events API', () => {
 
       expect(response.status).toBe(201);
       expect(body.name).toBe('MongoDB World 2024');
+      expect(body.type).toBe(EventType.IndustryEvent);
       expect(body._id).toBeDefined();
+      expect(body.sessions).toHaveLength(1);
+      expect(body.sessions[0].presentation.name).toBe(VALID_PRESENTATION);
+      expect(body.sessions[0].presenter.name).toBe(VALID_PRESENTER.name);
     });
 
     it('should reject event without name', async () => {
       const request = createMockRequest('/api/events', {
         method: 'POST',
         headers: authHeader(apiKey),
-        body: { date: '2024-06-10' },
+        body: { date: '2024-06-10', type: EventType.Webinar, sessions: [VALID_SESSION] },
       });
       const response = await POST(request);
       const body = await response.json();
@@ -87,13 +110,143 @@ describe('Events API', () => {
       const request = createMockRequest('/api/events', {
         method: 'POST',
         headers: authHeader(apiKey),
-        body: { name: 'Test Event' },
+        body: { name: 'Test Event', type: EventType.Webinar, sessions: [VALID_SESSION] },
       });
       const response = await POST(request);
       const body = await response.json();
 
       expect(response.status).toBe(400);
       expect(body.error).toBe('Name and date are required');
+    });
+
+    it('should reject event without type', async () => {
+      const request = createMockRequest('/api/events', {
+        method: 'POST',
+        headers: authHeader(apiKey),
+        body: { name: 'Test Event', date: '2024-06-10', sessions: [VALID_SESSION] },
+      });
+      const response = await POST(request);
+      const body = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(body.error).toBe('Event type is required');
+    });
+
+    it('should reject event with invalid type', async () => {
+      const request = createMockRequest('/api/events', {
+        method: 'POST',
+        headers: authHeader(apiKey),
+        body: { name: 'Test Event', date: '2024-06-10', type: 'Invalid Type', sessions: [VALID_SESSION] },
+      });
+      const response = await POST(request);
+      const body = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(body.error).toContain('Invalid event type');
+    });
+
+    it('should reject event without sessions', async () => {
+      const request = createMockRequest('/api/events', {
+        method: 'POST',
+        headers: authHeader(apiKey),
+        body: { name: 'Test Event', date: '2024-06-10', type: EventType.Webinar },
+      });
+      const response = await POST(request);
+      const body = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(body.error).toBe('At least one session is required');
+    });
+
+    it('should reject event with empty sessions array', async () => {
+      const request = createMockRequest('/api/events', {
+        method: 'POST',
+        headers: authHeader(apiKey),
+        body: { name: 'Test Event', date: '2024-06-10', type: EventType.Webinar, sessions: [] },
+      });
+      const response = await POST(request);
+      const body = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(body.error).toBe('At least one session is required');
+    });
+
+    it('should reject event with session missing presentation name', async () => {
+      const request = createMockRequest('/api/events', {
+        method: 'POST',
+        headers: authHeader(apiKey),
+        body: {
+          name: 'Test Event',
+          date: '2024-06-10',
+          type: EventType.Webinar,
+          sessions: [{ presenter: VALID_PRESENTER }],
+        },
+      });
+      const response = await POST(request);
+      const body = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(body.error).toBe('Session 1: Presentation name is required');
+    });
+
+    it('should reject event with session missing presenter', async () => {
+      const request = createMockRequest('/api/events', {
+        method: 'POST',
+        headers: authHeader(apiKey),
+        body: {
+          name: 'Test Event',
+          date: '2024-06-10',
+          type: EventType.Webinar,
+          sessions: [{ presentationName: VALID_PRESENTATION }],
+        },
+      });
+      const response = await POST(request);
+      const body = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(body.error).toBe('Session 1: Presenter name and role are required');
+    });
+
+    it('should reject event with session having invalid presenter name', async () => {
+      const request = createMockRequest('/api/events', {
+        method: 'POST',
+        headers: authHeader(apiKey),
+        body: {
+          name: 'Test Event',
+          date: '2024-06-10',
+          type: EventType.Webinar,
+          sessions: [{
+            presentationName: VALID_PRESENTATION,
+            presenter: { name: 'Invalid Name', role: VALID_PRESENTER.role },
+          }],
+        },
+      });
+      const response = await POST(request);
+      const body = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(body.error).toContain('Session 1: Invalid presenter name');
+    });
+
+    it('should reject event with session having invalid presentation', async () => {
+      const request = createMockRequest('/api/events', {
+        method: 'POST',
+        headers: authHeader(apiKey),
+        body: {
+          name: 'Test Event',
+          date: '2024-06-10',
+          type: EventType.Webinar,
+          sessions: [{
+            presentationName: 'Invalid Presentation',
+            presenter: VALID_PRESENTER,
+          }],
+        },
+      });
+      const response = await POST(request);
+      const body = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(body.error).toContain('Session 1: Invalid presentation name');
     });
   });
 
@@ -102,7 +255,12 @@ describe('Events API', () => {
       const createRequest = createMockRequest('/api/events', {
         method: 'POST',
         headers: authHeader(apiKey),
-        body: { name: 'Test Event', date: '2024-06-10' },
+        body: {
+          name: 'Test Event',
+          date: '2024-06-10',
+          type: EventType.Webinar,
+          sessions: [VALID_SESSION],
+        },
       });
       const createResponse = await POST(createRequest);
       const created = await createResponse.json();
@@ -138,7 +296,12 @@ describe('Events API', () => {
       const createRequest = createMockRequest('/api/events', {
         method: 'POST',
         headers: authHeader(apiKey),
-        body: { name: 'Original Name', date: '2024-06-10' },
+        body: {
+          name: 'Original Name',
+          date: '2024-06-10',
+          type: EventType.Webinar,
+          sessions: [VALID_SESSION],
+        },
       });
       const createResponse = await POST(createRequest);
       const created = await createResponse.json();
@@ -164,7 +327,12 @@ describe('Events API', () => {
       const createRequest = createMockRequest('/api/events', {
         method: 'POST',
         headers: authHeader(apiKey),
-        body: { name: 'To Delete', date: '2024-06-10' },
+        body: {
+          name: 'To Delete',
+          date: '2024-06-10',
+          type: EventType.Webinar,
+          sessions: [VALID_SESSION],
+        },
       });
       const createResponse = await POST(createRequest);
       const created = await createResponse.json();

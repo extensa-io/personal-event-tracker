@@ -1,0 +1,53 @@
+{
+  "name": "AWS Summit Bogotá 2025",
+  "type": "Regional DevDay",
+  "location": {
+    "city": "Bogotá",
+    "country": "Colombia"
+  },
+  "language": "es",
+  "date": "2025-05-15",
+  "landingPage": "https://aws.amazon.com/events/summits/bogota/",
+  "report": {
+    "nps": 85,
+    "csat": 4.5,
+    "betterEquipped": 92,
+    "attendees": {
+      "total": 500,
+      "badged": 120
+    },
+    "reviews": [
+      {
+        "attendee": {
+          "name": "Juan Pérez",
+          "email": "juan.perez@example.com",
+          "company": "TechCorp"
+        },
+        "text": "Excellent presentation, very informative!"
+      }
+    ]
+  },
+  "files": [
+    {
+      "name": "Slides",
+      "link": "https://example.com/slides.pdf"
+    }
+  ],
+  "sessions": [
+    {
+      "presentationName": "MongoDB Overview",
+      "presenter": {
+        "name": "Néstor Daza",
+        "role": "Developer Advocate"
+      },
+      "link": "https://example.com/session-recording",
+      "badges": [
+        {
+          "name": "Atlas Fundamentals",
+          "link": "https://credly.com/badges/atlas-fundamentals",
+          "totalEarned": 45
+        }
+      ]
+    }
+  ]
+}

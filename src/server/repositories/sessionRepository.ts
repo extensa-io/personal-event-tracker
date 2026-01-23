@@ -5,7 +5,6 @@ import { ISession } from '@/server/models/session';
 
 const COLLECTION = 'events';
 
-export type CreateSessionInput = Omit<ISession, '_id'>;
 export type UpdateSessionInput = Partial<Omit<ISession, '_id'>>;
 
 export async function findSessionsByEventId(eventId: string): Promise<ISession[]> {
@@ -26,21 +25,6 @@ export async function findSessionById(
     { projection: { sessions: { $elemMatch: { _id: new ObjectId(sessionId) } } } }
   );
   return event?.sessions?.[0] || null;
-}
-
-export async function createSession(
-  eventId: string,
-  data: CreateSessionInput
-): Promise<ISession> {
-  const db = await getDb();
-  const session: ISession = { ...data, _id: new ObjectId() };
-
-  await db.collection<IEvent>(COLLECTION).updateOne(
-    { _id: new ObjectId(eventId) },
-    { $push: { sessions: session } }
-  );
-
-  return session;
 }
 
 export async function updateSession(

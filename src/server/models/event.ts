@@ -1,9 +1,11 @@
 import { ObjectId } from 'mongodb';
 import {ISession} from "./session";
+import {EventType} from "@/server/models/enums";
 
 export interface IEvent{
   _id?: ObjectId;
   name: string;
+  type: EventType;
   location: {
     city: string;
     country: string;
@@ -14,6 +16,7 @@ export interface IEvent{
   report: {
     nps: number;
     csat: number;
+    betterEquipped: number;
     attendees: {
       total: number;
       badged: number;
