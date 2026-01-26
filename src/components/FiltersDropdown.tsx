@@ -28,16 +28,16 @@ export function FiltersDropdown({
   };
 
   return (
-    <div className="flex gap-4">
+    <div className="flex items-center gap-4">
       <div>
-        <label htmlFor="fy" className="block text-sm font-medium text-gray-700 mb-1">
+        <label htmlFor="fy" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
           Fiscal Year
         </label>
         <select
           id="fy"
           value={selectedFY}
           onChange={(e) => updateFilter('fy', e.target.value)}
-          className="block w-32 px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+          className="block w-36 px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen font-medium focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent transition-shadow cursor-pointer"
         >
           {fiscalYears.map((fy) => (
             <option key={fy} value={fy}>
@@ -48,14 +48,14 @@ export function FiltersDropdown({
       </div>
 
       <div>
-        <label htmlFor="quarter" className="block text-sm font-medium text-gray-700 mb-1">
+        <label htmlFor="quarter" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
           Quarter
         </label>
         <select
           id="quarter"
           value={selectedQuarter}
           onChange={(e) => updateFilter('q', e.target.value)}
-          className="block w-32 px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+          className="block w-36 px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen font-medium focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent transition-shadow cursor-pointer"
         >
           <option value="All">All</option>
           {QUARTERS.map((q) => (

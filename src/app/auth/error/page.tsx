@@ -20,12 +20,12 @@ function ErrorContent() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
-      <div className="max-w-md w-full space-y-8 p-8 text-center">
+    <div className="min-h-screen flex items-center justify-center bg-mongodb-evergreen">
+      <div className="max-w-md w-full space-y-8 p-10 bg-white rounded-2xl shadow-2xl text-center">
         <div>
-          <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-100">
+          <div className="w-14 h-14 mx-auto mb-6 bg-red-100 rounded-xl flex items-center justify-center">
             <svg
-              className="h-6 w-6 text-red-600"
+              className="w-8 h-8 text-red-600"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -38,13 +38,13 @@ function ErrorContent() {
               />
             </svg>
           </div>
-          <h1 className="mt-4 text-2xl font-bold text-gray-900">Access Denied</h1>
-          <p className="mt-2 text-gray-600">{getErrorMessage()}</p>
+          <h1 className="text-2xl font-bold text-mongodb-evergreen">Access Denied</h1>
+          <p className="mt-3 text-mongodb-slate">{getErrorMessage()}</p>
         </div>
 
         <Link
           href="/auth/signin"
-          className="inline-block px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
+          className="inline-block px-6 py-3 bg-mongodb-evergreen text-white font-medium rounded-xl hover:bg-mongodb-forest transition-colors"
         >
           Back to Sign In
         </Link>
@@ -55,7 +55,7 @@ function ErrorContent() {
 
 export default function ErrorPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Loading...</div>}>
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-mongodb-evergreen"><div className="text-white">Loading...</div></div>}>
       <ErrorContent />
     </Suspense>
   );

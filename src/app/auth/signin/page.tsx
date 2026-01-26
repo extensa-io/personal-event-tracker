@@ -4,20 +4,25 @@ import { signIn } from 'next-auth/react';
 
 export default function SignInPage() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50">
-      <div className="max-w-md w-full space-y-8 p-8">
+    <div className="min-h-screen flex items-center justify-center bg-mongodb-evergreen">
+      <div className="max-w-md w-full space-y-8 p-10 bg-white rounded-2xl shadow-2xl">
         <div className="text-center">
-          <h1 className="text-3xl font-bold text-gray-900">
-            Personal Event Tracker
+          <div className="w-14 h-14 mx-auto mb-6 bg-mongodb-green rounded-xl flex items-center justify-center">
+            <svg className="w-8 h-8 text-mongodb-evergreen" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+            </svg>
+          </div>
+          <h1 className="text-2xl font-bold text-mongodb-evergreen">
+            Event Tracker
           </h1>
-          <p className="mt-2 text-gray-600">
-            Sign in to manage your events and presentations
+          <p className="mt-2 text-mongodb-slate">
+            Sign in to manage your events
           </p>
         </div>
 
         <button
           onClick={() => signIn('google', { callbackUrl: '/' })}
-          className="w-full flex items-center justify-center gap-3 px-4 py-3 border border-gray-300 rounded-lg shadow-sm bg-white text-gray-700 hover:bg-gray-50 transition-colors"
+          className="w-full flex items-center justify-center gap-3 px-4 py-3.5 border border-gray-200 rounded-xl bg-white text-mongodb-evergreen font-medium hover:bg-gray-50 hover:border-gray-300 transition-all"
         >
           <svg className="w-5 h-5" viewBox="0 0 24 24">
             <path

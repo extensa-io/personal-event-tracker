@@ -24,13 +24,22 @@ export default async function HomePage({ searchParams }: PageProps) {
   const selectedQuarter = params.q || 'All';
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 py-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-mongodb-mist">
+      <header className="bg-mongodb-evergreen">
+        <div className="max-w-7xl mx-auto px-4 py-5 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center">
-            <h1 className="text-2xl font-bold text-gray-900">Event Tracker</h1>
-            <div className="flex items-center gap-4">
-              <span className="text-sm text-gray-600">{session?.user?.email}</span>
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 bg-mongodb-green rounded-md flex items-center justify-center">
+                <svg className="w-5 h-5 text-mongodb-evergreen" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                </svg>
+              </div>
+              <h1 className="text-xl font-semibold text-white tracking-tight">
+                Event Tracker
+              </h1>
+            </div>
+            <div className="flex items-center gap-6">
+              <span className="text-sm text-mongodb-slate">{session?.user?.email}</span>
               <form
                 action={async () => {
                   'use server';
@@ -39,7 +48,7 @@ export default async function HomePage({ searchParams }: PageProps) {
               >
                 <button
                   type="submit"
-                  className="text-sm text-gray-500 hover:text-gray-700"
+                  className="text-sm text-mongodb-slate hover:text-white transition-colors"
                 >
                   Sign out
                 </button>
@@ -51,7 +60,7 @@ export default async function HomePage({ searchParams }: PageProps) {
 
       <main className="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
         <div className="mb-8">
-          <Suspense fallback={<div>Loading filters...</div>}>
+          <Suspense fallback={<div className="text-mongodb-slate">Loading filters...</div>}>
             <FiltersDropdown
               fiscalYears={fiscalYears}
               selectedFY={selectedFY}
@@ -62,7 +71,7 @@ export default async function HomePage({ searchParams }: PageProps) {
 
         <Suspense
           fallback={
-            <div className="text-center py-12 text-gray-500">Loading events...</div>
+            <div className="text-center py-12 text-mongodb-slate">Loading events...</div>
           }
         >
           <EventsContent fy={selectedFY} quarter={selectedQuarter} />
