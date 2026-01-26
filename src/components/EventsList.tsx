@@ -1,5 +1,6 @@
 import { WithId } from 'mongodb';
 import { IEvent } from '@/server/models/event';
+import { EventCard } from './EventCard';
 
 interface EventsListProps {
   events: WithId<IEvent>[];
@@ -22,93 +23,18 @@ export function EventsList({ events }: EventsListProps) {
   return (
     <div className="grid gap-4">
       {events.map((event) => (
-        <div
+        <EventCard
           key={event._id.toString()}
-          className="bg-white rounded-xl p-6 border border-gray-100 hover:border-mongodb-green/30 hover:shadow-lg hover:shadow-mongodb-green/5 transition-all duration-200"
-        >
-          <div className="flex justify-between items-start gap-4">
-            <div className="flex-1 min-w-0">
-              <h3 className="text-lg font-semibold text-mongodb-evergreen truncate">
-                {event.name}
-              </h3>
-              <p className="text-sm text-mongodb-slate mt-1">
-                {event.location.city}, {event.location.country}
-              </p>
-            </div>
-            <div className="flex flex-col items-end gap-2 shrink-0">
-              <span className="inline-flex items-center px-3 py-1 text-xs font-semibold bg-mongodb-mint text-mongodb-forest rounded-full">
-                {event.period.fiscalYear} {event.period.quarter}
-              </span>
-              <span className="text-sm text-mongodb-slate">{event.period.date}</span>
-            </div>
-          </div>
-
-          {event.report && (
-            <div className="mt-5 pt-5 border-t border-gray-100 flex flex-wrap gap-6">
-              {event.report.attendees?.badged !== undefined && event.report.attendees.badged > 0 && (
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 bg-mongodb-green/10 rounded-lg flex items-center justify-center">
-                    <svg className="w-4 h-4 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
-                      <path fillRule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                    </svg>
-                  </div>
-                  <div>
-                    <p className="text-xs text-mongodb-slate">Badges</p>
-                    <p className="text-sm font-semibold text-mongodb-evergreen">{event.report.attendees.badged}</p>
-                  </div>
-                </div>
-              )}
-              {event.report.nps !== undefined && (
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 bg-mongodb-green/10 rounded-lg flex items-center justify-center">
-                    <svg className="w-4 h-4 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
-                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                    </svg>
-                  </div>
-                  <div>
-                    <p className="text-xs text-mongodb-slate">NPS</p>
-                    <p className="text-sm font-semibold text-mongodb-evergreen">{event.report.nps}</p>
-                  </div>
-                </div>
-              )}
-              {event.report.csat !== undefined && (
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 bg-mongodb-green/10 rounded-lg flex items-center justify-center">
-                    <svg className="w-4 h-4 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
-                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                    </svg>
-                  </div>
-                  <div>
-                    <p className="text-xs text-mongodb-slate">CSAT</p>
-                    <p className="text-sm font-semibold text-mongodb-evergreen">{event.report.csat}%</p>
-                  </div>
-                </div>
-              )}
-              {event.report.attendees?.total !== undefined && event.report.attendees.total > 0 && (
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 bg-mongodb-green/10 rounded-lg flex items-center justify-center">
-                    <svg className="w-4 h-4 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
-                      <path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z" />
-                    </svg>
-                  </div>
-                  <div>
-                    <p className="text-xs text-mongodb-slate">Attendees</p>
-                    <p className="text-sm font-semibold text-mongodb-evergreen">{event.report.attendees.total}</p>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {event.sessions && event.sessions.length > 0 && (
-            <div className="mt-4 flex items-center gap-2 text-sm text-mongodb-slate">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-              </svg>
-              {event.sessions.length} session{event.sessions.length !== 1 ? 's' : ''}
-            </div>
-          )}
-        </div>
+          event={{
+            _id: event._id.toString(),
+            name: event.name,
+            type: event.type,
+            location: event.location,
+            period: event.period,
+            report: event.report,
+            sessions: event.sessions,
+          }}
+        />
       ))}
     </div>
   );
