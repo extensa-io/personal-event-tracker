@@ -7,7 +7,7 @@ import {
   PUT as UPDATE_SESSION,
   DELETE as DELETE_SESSION,
 } from '@/app/api/events/[id]/sessions/[sessionId]/route';
-import { EventType, PresenterName, PresenterRole } from '@/server/models/enums';
+import { EventType, PresenterName, PresenterRole, Region } from '@/server/models/enums';
 
 const VALID_PRESENTATION = 'MongoDB Overview';
 const VALID_PRESENTER = {
@@ -38,8 +38,9 @@ describe('Sessions API', () => {
       headers: authHeader(apiKey),
       body: {
         name: 'Test Event',
-        date: '2024-06-10',
+        period: { date: '2024-06-10', fiscalYear: 'FY25' },
         type: EventType.Webinar,
+        location: { city: 'NYC', country: 'USA', region: Region.AMER },
         sessions: [VALID_SESSION],
       },
     });

@@ -6,7 +6,7 @@ import {
   PUT,
   DELETE,
 } from '@/app/api/events/[id]/route';
-import { EventType, PresenterName, PresenterRole } from '@/server/models/enums';
+import { EventType, PresenterName, PresenterRole, Region } from '@/server/models/enums';
 
 const VALID_PRESENTATION = 'MongoDB Overview';
 const VALID_PRESENTER = {
@@ -47,9 +47,9 @@ describe('Events API', () => {
         headers: authHeader(apiKey),
         body: {
           name: 'Test Event',
-          date: '2024-06-10',
+          period: { date: '2024-06-10', fiscalYear: 'FY25' },
           type: EventType.Webinar,
-          location: { city: 'NYC', country: 'USA' },
+          location: { city: 'NYC', country: 'USA', region: Region.AMER },
           sessions: [VALID_SESSION],
         },
       });
@@ -74,9 +74,9 @@ describe('Events API', () => {
         headers: authHeader(apiKey),
         body: {
           name: 'MongoDB World 2024',
-          date: '2024-06-10',
+          period: { date: '2024-06-10', fiscalYear: 'FY25' },
           type: EventType.IndustryEvent,
-          location: { city: 'New York', country: 'USA' },
+          location: { city: 'New York', country: 'USA', region: Region.AMER },
           language: 'English',
           sessions: [VALID_SESSION],
         },
@@ -97,16 +97,16 @@ describe('Events API', () => {
       const request = createMockRequest('/api/events', {
         method: 'POST',
         headers: authHeader(apiKey),
-        body: { date: '2024-06-10', type: EventType.Webinar, sessions: [VALID_SESSION] },
+        body: { period: { date: '2024-06-10', fiscalYear: 'FY25' }, type: EventType.Webinar, sessions: [VALID_SESSION] },
       });
       const response = await POST(request);
       const body = await response.json();
 
       expect(response.status).toBe(400);
-      expect(body.error).toBe('Name and date are required');
+      expect(body.error).toBe('Name, period.date, and period.fiscalYear are required');
     });
 
-    it('should reject event without date', async () => {
+    it('should reject event without period', async () => {
       const request = createMockRequest('/api/events', {
         method: 'POST',
         headers: authHeader(apiKey),
@@ -116,14 +116,27 @@ describe('Events API', () => {
       const body = await response.json();
 
       expect(response.status).toBe(400);
-      expect(body.error).toBe('Name and date are required');
+      expect(body.error).toBe('Name, period.date, and period.fiscalYear are required');
+    });
+
+    it('should reject event without fiscalYear', async () => {
+      const request = createMockRequest('/api/events', {
+        method: 'POST',
+        headers: authHeader(apiKey),
+        body: { name: 'Test Event', period: { date: '2024-06-10' }, type: EventType.Webinar, sessions: [VALID_SESSION] },
+      });
+      const response = await POST(request);
+      const body = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(body.error).toBe('Name, period.date, and period.fiscalYear are required');
     });
 
     it('should reject event without type', async () => {
       const request = createMockRequest('/api/events', {
         method: 'POST',
         headers: authHeader(apiKey),
-        body: { name: 'Test Event', date: '2024-06-10', sessions: [VALID_SESSION] },
+        body: { name: 'Test Event', period: { date: '2024-06-10', fiscalYear: 'FY25' }, sessions: [VALID_SESSION] },
       });
       const response = await POST(request);
       const body = await response.json();
@@ -136,7 +149,7 @@ describe('Events API', () => {
       const request = createMockRequest('/api/events', {
         method: 'POST',
         headers: authHeader(apiKey),
-        body: { name: 'Test Event', date: '2024-06-10', type: 'Invalid Type', sessions: [VALID_SESSION] },
+        body: { name: 'Test Event', period: { date: '2024-06-10', fiscalYear: 'FY25' }, type: 'Invalid Type', sessions: [VALID_SESSION] },
       });
       const response = await POST(request);
       const body = await response.json();
@@ -149,7 +162,7 @@ describe('Events API', () => {
       const request = createMockRequest('/api/events', {
         method: 'POST',
         headers: authHeader(apiKey),
-        body: { name: 'Test Event', date: '2024-06-10', type: EventType.Webinar },
+        body: { name: 'Test Event', period: { date: '2024-06-10', fiscalYear: 'FY25' }, type: EventType.Webinar, location: { city: 'NYC', country: 'USA', region: Region.AMER } },
       });
       const response = await POST(request);
       const body = await response.json();
@@ -162,7 +175,7 @@ describe('Events API', () => {
       const request = createMockRequest('/api/events', {
         method: 'POST',
         headers: authHeader(apiKey),
-        body: { name: 'Test Event', date: '2024-06-10', type: EventType.Webinar, sessions: [] },
+        body: { name: 'Test Event', period: { date: '2024-06-10', fiscalYear: 'FY25' }, type: EventType.Webinar, location: { city: 'NYC', country: 'USA', region: Region.AMER }, sessions: [] },
       });
       const response = await POST(request);
       const body = await response.json();
@@ -177,8 +190,9 @@ describe('Events API', () => {
         headers: authHeader(apiKey),
         body: {
           name: 'Test Event',
-          date: '2024-06-10',
+          period: { date: '2024-06-10', fiscalYear: 'FY25' },
           type: EventType.Webinar,
+          location: { city: 'NYC', country: 'USA', region: Region.AMER },
           sessions: [{ presenter: VALID_PRESENTER }],
         },
       });
@@ -195,8 +209,9 @@ describe('Events API', () => {
         headers: authHeader(apiKey),
         body: {
           name: 'Test Event',
-          date: '2024-06-10',
+          period: { date: '2024-06-10', fiscalYear: 'FY25' },
           type: EventType.Webinar,
+          location: { city: 'NYC', country: 'USA', region: Region.AMER },
           sessions: [{ presentationName: VALID_PRESENTATION }],
         },
       });
@@ -213,8 +228,9 @@ describe('Events API', () => {
         headers: authHeader(apiKey),
         body: {
           name: 'Test Event',
-          date: '2024-06-10',
+          period: { date: '2024-06-10', fiscalYear: 'FY25' },
           type: EventType.Webinar,
+          location: { city: 'NYC', country: 'USA', region: Region.AMER },
           sessions: [{
             presentationName: VALID_PRESENTATION,
             presenter: { name: 'Invalid Name', role: VALID_PRESENTER.role },
@@ -234,8 +250,9 @@ describe('Events API', () => {
         headers: authHeader(apiKey),
         body: {
           name: 'Test Event',
-          date: '2024-06-10',
+          period: { date: '2024-06-10', fiscalYear: 'FY25' },
           type: EventType.Webinar,
+          location: { city: 'NYC', country: 'USA', region: Region.AMER },
           sessions: [{
             presentationName: 'Invalid Presentation',
             presenter: VALID_PRESENTER,
@@ -257,8 +274,9 @@ describe('Events API', () => {
         headers: authHeader(apiKey),
         body: {
           name: 'Test Event',
-          date: '2024-06-10',
+          period: { date: '2024-06-10', fiscalYear: 'FY25' },
           type: EventType.Webinar,
+          location: { city: 'NYC', country: 'USA', region: Region.AMER },
           sessions: [VALID_SESSION],
         },
       });
@@ -298,8 +316,9 @@ describe('Events API', () => {
         headers: authHeader(apiKey),
         body: {
           name: 'Original Name',
-          date: '2024-06-10',
+          period: { date: '2024-06-10', fiscalYear: 'FY25' },
           type: EventType.Webinar,
+          location: { city: 'NYC', country: 'USA', region: Region.AMER },
           sessions: [VALID_SESSION],
         },
       });
@@ -318,7 +337,7 @@ describe('Events API', () => {
 
       expect(response.status).toBe(200);
       expect(body.name).toBe('Updated Name');
-      expect(body.date).toBe('2024-06-10');
+      expect(body.period.date).toBe('2024-06-10');
     });
   });
 
@@ -329,8 +348,9 @@ describe('Events API', () => {
         headers: authHeader(apiKey),
         body: {
           name: 'To Delete',
-          date: '2024-06-10',
+          period: { date: '2024-06-10', fiscalYear: 'FY25' },
           type: EventType.Webinar,
+          location: { city: 'NYC', country: 'USA', region: Region.AMER },
           sessions: [VALID_SESSION],
         },
       });

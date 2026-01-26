@@ -19,3 +19,9 @@ export enum EventType {
   MUG= "MUG",
   IndustryEvent= "Industry Event",
 }
+
+export enum Region {
+  LATAM= "LATAM",
+  AMER= "AMER",
+  EMEA= "EMEA",
+}

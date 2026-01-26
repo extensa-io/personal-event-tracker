@@ -1,6 +1,6 @@
 import { ObjectId } from 'mongodb';
 import {ISession} from "./session";
-import {EventType} from "@/server/models/enums";
+import {EventType, Region} from "@/server/models/enums";
 
 export interface IEvent{
   _id?: ObjectId;
@@ -9,9 +9,14 @@ export interface IEvent{
   location: {
     city: string;
     country: string;
-  }
+    region: Region;
+  };
   language: string;
-  date: string;
+  period: {
+    date: string;
+    fiscalYear: string;
+    quarter: string;
+  };
   landingPage: string;
   report: {
     nps: number;
@@ -31,7 +36,7 @@ export interface IEvent{
         text: string;
       }
     ]
-  }
+  };
   files: [{
     name: string;
     link: string;

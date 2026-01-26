@@ -3,10 +3,15 @@
   "type": "Regional DevDay",
   "location": {
     "city": "Bogotá",
-    "country": "Colombia"
+    "country": "Colombia",
+    "region": "LATAM"
   },
   "language": "es",
-  "date": "2025-05-15",
+  "period": {
+    "date": "2025-05-15",
+    "fiscalYear": "FY26",
+    "quarter": "Q2"
+  },
   "landingPage": "https://aws.amazon.com/events/summits/bogota/",
   "report": {
     "nps": 85,

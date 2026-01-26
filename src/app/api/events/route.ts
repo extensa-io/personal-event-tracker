@@ -3,7 +3,7 @@ import { ObjectId } from 'mongodb';
 import { withAuth } from '@/lib/auth';
 import { findAllEvents, createEvent } from '@/server/repositories/eventRepository';
 import { findPresentationByName } from '@/server/repositories/presentationRepository';
-import { EventType, PresenterName, PresenterRole } from '@/server/models/enums';
+import { EventType, PresenterName, PresenterRole, Region } from '@/server/models/enums';
 
 export async function GET(request: NextRequest) {
   return withAuth(request, async () => {
@@ -16,9 +16,9 @@ export async function POST(request: NextRequest) {
   return withAuth(request, async () => {
     const body = await request.json();
 
-    if (!body.name || !body.date) {
+    if (!body.name || !body.period?.date || !body.period?.fiscalYear) {
       return NextResponse.json(
-        { error: 'Name and date are required' },
+        { error: 'Name, period.date, and period.fiscalYear are required' },
         { status: 400 }
       );
     }
@@ -34,6 +34,21 @@ export async function POST(request: NextRequest) {
     if (!validTypes.includes(body.type)) {
       return NextResponse.json(
         { error: `Invalid event type. Valid values: ${validTypes.join(', ')}` },
+        { status: 400 }
+      );
+    }
+
+    if (!body.location?.region) {
+      return NextResponse.json(
+        { error: 'Location region is required' },
+        { status: 400 }
+      );
+    }
+
+    const validRegions = Object.values(Region);
+    if (!validRegions.includes(body.location.region)) {
+      return NextResponse.json(
+        { error: `Invalid region. Valid values: ${validRegions.join(', ')}` },
         { status: 400 }
       );
     }

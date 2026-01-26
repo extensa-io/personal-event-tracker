@@ -1,6 +1,9 @@
 # Dependencies
 node_modules/
 
+#local data files
+incoming/
+
 # Next.js
 .next/
 out/

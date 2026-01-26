@@ -69,7 +69,8 @@ All endpoints require `Authorization: Bearer <api_key>` header.
 ## Data Models
 
 ### Event
-- Name, location (city/country), language, date
+- Name, location (city, country, region), language
+- Period: date, fiscalYear (required), quarter (optional)
 - Landing page URL
 - Report: NPS, CSAT, attendee counts (total/badged), reviews
 - Attached files
