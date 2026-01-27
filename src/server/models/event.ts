@@ -26,6 +26,7 @@ export interface IEvent{
     attendees: {
       total: number;
       badged: number;
+      badges: number;
     }
     reviews: [
       {
