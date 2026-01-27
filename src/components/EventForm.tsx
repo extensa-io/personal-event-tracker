@@ -237,20 +237,24 @@ export function EventForm({ event }: EventFormProps) {
 
       {/* Location */}
       <div className="bg-white rounded-xl p-6 border border-gray-100">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-lg font-semibold text-mongodb-evergreen">Location</h2>
-          <label className="flex items-center gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={isVirtual}
-              onChange={(e) => setIsVirtual(e.target.checked)}
-              className="w-4 h-4 text-mongodb-green border-gray-300 rounded focus:ring-mongodb-green cursor-pointer"
-            />
-            <span className="text-sm text-mongodb-evergreen">Virtual Event</span>
-          </label>
-        </div>
+        <h2 className="text-lg font-semibold text-mongodb-evergreen mb-6">Location</h2>
 
-        <div className="grid grid-cols-2 gap-6 mb-6">
+        <div className="grid grid-cols-3 gap-6 mb-6">
+          <div>
+            <label className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
+              &nbsp;
+            </label>
+            <label className="flex items-center gap-2 h-[42px] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isVirtual}
+                onChange={(e) => setIsVirtual(e.target.checked)}
+                className="w-4 h-4 text-mongodb-green border-gray-300 rounded focus:ring-mongodb-green cursor-pointer"
+              />
+              <span className="text-sm text-mongodb-evergreen">Virtual Event</span>
+            </label>
+          </div>
+
           <div>
             <label htmlFor="city" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
               City {!isVirtual && '*'}
@@ -284,7 +288,7 @@ export function EventForm({ event }: EventFormProps) {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-6">
+        <div className="grid grid-cols-3 gap-6">
           <div>
             <label htmlFor="region" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
               Region *
@@ -366,8 +370,8 @@ export function EventForm({ event }: EventFormProps) {
       <div className="bg-white rounded-xl p-6 border border-gray-100">
         <h2 className="text-lg font-semibold text-mongodb-evergreen mb-6">Report</h2>
 
-        <div className="grid grid-cols-6 gap-6 mb-8">
-          <div className="col-span-2">
+        <div className="grid grid-cols-3 gap-6 mb-6">
+          <div>
             <label htmlFor="nps" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
               NPS
             </label>
@@ -381,7 +385,7 @@ export function EventForm({ event }: EventFormProps) {
             />
           </div>
 
-          <div className="col-span-2">
+          <div>
             <label htmlFor="csat" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
               CSAT %
             </label>
@@ -395,7 +399,7 @@ export function EventForm({ event }: EventFormProps) {
             />
           </div>
 
-          <div className="col-span-2">
+          <div>
             <label htmlFor="betterEquipped" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
               Better Equipped %
             </label>
@@ -408,8 +412,10 @@ export function EventForm({ event }: EventFormProps) {
               placeholder="0"
             />
           </div>
+        </div>
 
-          <div className="col-span-3">
+        <div className="grid grid-cols-3 gap-6 mb-8">
+          <div>
             <label htmlFor="attendeesTotal" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
               Total Attendees
             </label>
@@ -423,7 +429,7 @@ export function EventForm({ event }: EventFormProps) {
             />
           </div>
 
-          <div className="col-span-3">
+          <div>
             <label htmlFor="attendeesBadged" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
               Badged Attendees
             </label>
