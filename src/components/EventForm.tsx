@@ -240,20 +240,6 @@ export function EventForm({ event }: EventFormProps) {
         <h2 className="text-lg font-semibold text-mongodb-evergreen mb-6">Location</h2>
 
         <div className="grid grid-cols-3 gap-6 mb-6">
-          <div>
-            <label className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
-              &nbsp;
-            </label>
-            <label className="flex items-center gap-2 h-[42px] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isVirtual}
-                onChange={(e) => setIsVirtual(e.target.checked)}
-                className="w-4 h-4 text-mongodb-green border-gray-300 rounded focus:ring-mongodb-green cursor-pointer"
-              />
-              <span className="text-sm text-mongodb-evergreen">Virtual Event</span>
-            </label>
-          </div>
 
           <div>
             <label htmlFor="city" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
@@ -285,6 +271,21 @@ export function EventForm({ event }: EventFormProps) {
               className={`block w-full px-4 py-2.5 border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent ${isVirtual ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-white'}`}
               placeholder={isVirtual ? 'N/A' : 'e.g., Canada'}
             />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
+              &nbsp;
+            </label>
+            <label className="flex items-center gap-2 h-[42px] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isVirtual}
+                onChange={(e) => setIsVirtual(e.target.checked)}
+                className="w-4 h-4 text-mongodb-green border-gray-300 rounded focus:ring-mongodb-green cursor-pointer"
+              />
+              <span className="text-sm text-mongodb-evergreen">Virtual Event</span>
+            </label>
           </div>
         </div>
 
