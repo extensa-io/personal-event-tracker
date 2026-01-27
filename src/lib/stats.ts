@@ -1,5 +1,13 @@
 import { getDb } from '@/lib/db';
 
+export interface PresenterStats {
+  name: string;
+  role: string;
+  sessionCount: number;
+  totalBadges: number;
+  avgBadgesPerSession: number;
+}
+
 export interface EventStats {
   nps: number;
   csat: number;
@@ -10,6 +18,7 @@ export interface EventStats {
     badges: number;
   };
   eventCount: number;
+  presenterStats: PresenterStats[];
 }
 
 export async function getEventStats(
@@ -42,6 +51,7 @@ export async function getEventStats(
         badges: 0,
       },
       eventCount: 0,
+      presenterStats: [],
     };
   }
 
@@ -55,6 +65,13 @@ export async function getEventStats(
   let npsCount = 0;
   let csatCount = 0;
   let betterEquippedCount = 0;
+
+  // Track presenter statistics
+  const presenterMap = new Map<string, {
+    role: string;
+    sessionCount: number;
+    totalBadges: number;
+  }>();
 
   for (const event of events) {
     const report = event.report;
@@ -83,7 +100,47 @@ export async function getEventStats(
         totalBadges += report.attendees.badges || 0;
       }
     }
+
+    // Aggregate session stats by presenter
+    if (event.sessions && Array.isArray(event.sessions)) {
+      for (const session of event.sessions) {
+        if (session.presenter && session.presenter.name) {
+          const presenterName = session.presenter.name;
+          const existing = presenterMap.get(presenterName) || {
+            role: session.presenter.role || '',
+            sessionCount: 0,
+            totalBadges: 0,
+          };
+
+          existing.sessionCount++;
+
+          // Calculate total badges for this session
+          if (session.badges && Array.isArray(session.badges)) {
+            const sessionBadges = session.badges.reduce(
+              (sum: number, badge: { totalEarned?: number }) => sum + (badge.totalEarned || 0),
+              0
+            );
+            existing.totalBadges += sessionBadges;
+          }
+
+          presenterMap.set(presenterName, existing);
+        }
+      }
+    }
   }
+
+  // Convert presenter map to array and calculate averages
+  const presenterStats: PresenterStats[] = Array.from(presenterMap.entries())
+    .map(([name, stats]) => ({
+      name,
+      role: stats.role,
+      sessionCount: stats.sessionCount,
+      totalBadges: stats.totalBadges,
+      avgBadgesPerSession: stats.sessionCount > 0
+        ? Math.round(stats.totalBadges / stats.sessionCount)
+        : 0,
+    }))
+    .sort((a, b) => b.totalBadges - a.totalBadges); // Sort by total badges descending
 
   return {
     nps: npsCount > 0 ? Math.round(totalNps / npsCount) : 0,
@@ -95,5 +152,6 @@ export async function getEventStats(
       badges: totalBadges,
     },
     eventCount: events.length,
+    presenterStats,
   };
 }
