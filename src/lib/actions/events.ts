@@ -21,23 +21,43 @@ export type EventFormData = {
     quarter: string;
   };
   landingPage: string;
+  report?: {
+    nps: number;
+    csat: number;
+    betterEquipped: number;
+    attendees: {
+      total: number;
+      badged: number;
+    };
+    reviews: {
+      attendee: { name: string; email: string; company: string };
+      text: string;
+    }[];
+  };
+  files?: { name: string; link: string }[];
+  sessions?: {
+    presentation: { name: string };
+    presenter: { name: string; role: string };
+    link: string;
+    badges: unknown[];
+  }[];
 };
 
 export async function createEvent(data: EventFormData) {
   const db = await getDb();
 
-  const event: Omit<IEvent, '_id'> = {
+  const event = {
     ...data,
-    report: {
+    report: data.report || {
       nps: 0,
       csat: 0,
       betterEquipped: 0,
       attendees: { total: 0, badged: 0 },
-      reviews: [{ attendee: { name: '', email: '', company: '' }, text: '' }],
+      reviews: [],
     },
-    files: [{ name: '', link: '' }],
-    sessions: [] as unknown as [import('@/server/models/session').ISession],
-  } as Omit<IEvent, '_id'>;
+    files: data.files || [],
+    sessions: data.sessions || [],
+  };
 
   await db.collection('events').insertOne(event);
 

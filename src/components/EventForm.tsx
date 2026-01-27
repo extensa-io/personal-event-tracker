@@ -1,10 +1,27 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { EventType, Region } from '@/server/models/enums';
+import { EventType, Region, PresenterName, PresenterRole } from '@/server/models/enums';
 import { QUARTERS, getFiscalYearOptions } from '@/lib/fiscal-year';
 import { createEvent, updateEvent, type EventFormData } from '@/lib/actions/events';
+
+interface Review {
+  attendee: { name: string; email: string; company: string };
+  text: string;
+}
+
+interface FileItem {
+  name: string;
+  link: string;
+}
+
+interface SessionItem {
+  presentationName: string;
+  presenterName: string;
+  presenterRole: string;
+  link: string;
+}
 
 interface EventFormProps {
   event?: {
@@ -15,6 +32,19 @@ interface EventFormProps {
     language: string;
     period: { date: string; fiscalYear: string; quarter: string };
     landingPage: string;
+    report?: {
+      nps?: number;
+      csat?: number;
+      betterEquipped?: number;
+      attendees?: { total?: number; badged?: number };
+      reviews?: Review[];
+    };
+    files?: FileItem[];
+    sessions?: {
+      presentation?: { name: string };
+      presenter?: { name: string; role: string };
+      link: string;
+    }[];
   };
 }
 
@@ -22,6 +52,70 @@ export function EventForm({ event }: EventFormProps) {
   const router = useRouter();
   const isEditing = !!event;
   const fiscalYears = getFiscalYearOptions();
+
+  const [reviews, setReviews] = useState<Review[]>(
+    event?.report?.reviews?.filter(r => r.text || r.attendee?.name) || []
+  );
+
+  const [files, setFiles] = useState<FileItem[]>(
+    event?.files?.filter(f => f.name || f.link) || []
+  );
+
+  const [sessions, setSessions] = useState<SessionItem[]>(
+    event?.sessions?.map(s => ({
+      presentationName: s.presentation?.name || '',
+      presenterName: s.presenter?.name || '',
+      presenterRole: s.presenter?.role || '',
+      link: s.link || '',
+    })).filter(s => s.presentationName || s.link) || []
+  );
+
+  const addReview = () => {
+    setReviews([...reviews, { attendee: { name: '', email: '', company: '' }, text: '' }]);
+  };
+
+  const removeReview = (index: number) => {
+    setReviews(reviews.filter((_, i) => i !== index));
+  };
+
+  const updateReview = (index: number, field: string, value: string) => {
+    const updated = [...reviews];
+    if (field.startsWith('attendee.')) {
+      const subField = field.split('.')[1] as keyof Review['attendee'];
+      updated[index] = { ...updated[index], attendee: { ...updated[index].attendee, [subField]: value } };
+    } else {
+      updated[index] = { ...updated[index], [field]: value };
+    }
+    setReviews(updated);
+  };
+
+  const addFile = () => {
+    setFiles([...files, { name: '', link: '' }]);
+  };
+
+  const removeFile = (index: number) => {
+    setFiles(files.filter((_, i) => i !== index));
+  };
+
+  const updateFile = (index: number, field: keyof FileItem, value: string) => {
+    const updated = [...files];
+    updated[index] = { ...updated[index], [field]: value };
+    setFiles(updated);
+  };
+
+  const addSession = () => {
+    setSessions([...sessions, { presentationName: '', presenterName: '', presenterRole: '', link: '' }]);
+  };
+
+  const removeSession = (index: number) => {
+    setSessions(sessions.filter((_, i) => i !== index));
+  };
+
+  const updateSession = (index: number, field: keyof SessionItem, value: string) => {
+    const updated = [...sessions];
+    updated[index] = { ...updated[index], [field]: value };
+    setSessions(updated);
+  };
 
   const handleSubmit = async (prevState: unknown, formData: FormData) => {
     const data: EventFormData = {
@@ -39,6 +133,23 @@ export function EventForm({ event }: EventFormProps) {
         quarter: formData.get('quarter') as string,
       },
       landingPage: formData.get('landingPage') as string,
+      report: {
+        nps: Number(formData.get('nps')) || 0,
+        csat: Number(formData.get('csat')) || 0,
+        betterEquipped: Number(formData.get('betterEquipped')) || 0,
+        attendees: {
+          total: Number(formData.get('attendeesTotal')) || 0,
+          badged: Number(formData.get('attendeesBadged')) || 0,
+        },
+        reviews: reviews.filter(r => r.text || r.attendee.name),
+      },
+      files: files.filter(f => f.name || f.link),
+      sessions: sessions.filter(s => s.presentationName || s.link).map(s => ({
+        presentation: { name: s.presentationName },
+        presenter: { name: s.presenterName, role: s.presenterRole },
+        link: s.link,
+        badges: [],
+      })),
     };
 
     if (isEditing) {
@@ -52,6 +163,7 @@ export function EventForm({ event }: EventFormProps) {
 
   return (
     <form action={formAction} className="space-y-8">
+      {/* Event Details */}
       <div className="bg-white rounded-xl p-6 border border-gray-100">
         <h2 className="text-lg font-semibold text-mongodb-evergreen mb-6">Event Details</h2>
 
@@ -67,7 +179,7 @@ export function EventForm({ event }: EventFormProps) {
               required
               defaultValue={event?.name}
               className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
-              placeholder="e.g., MongoDB World 2024"
+              placeholder="e.g., RBC MongoDB Day 2026"
             />
           </div>
 
@@ -84,9 +196,7 @@ export function EventForm({ event }: EventFormProps) {
             >
               <option value="">Select type...</option>
               {Object.values(EventType).map((type) => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
+                <option key={type} value={type}>{type}</option>
               ))}
             </select>
           </div>
@@ -106,7 +216,7 @@ export function EventForm({ event }: EventFormProps) {
             />
           </div>
 
-          <div>
+          <div className="md:col-span-2">
             <label htmlFor="landingPage" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
               Landing Page URL
             </label>
@@ -122,6 +232,7 @@ export function EventForm({ event }: EventFormProps) {
         </div>
       </div>
 
+      {/* Location */}
       <div className="bg-white rounded-xl p-6 border border-gray-100">
         <h2 className="text-lg font-semibold text-mongodb-evergreen mb-6">Location</h2>
 
@@ -137,7 +248,7 @@ export function EventForm({ event }: EventFormProps) {
               required
               defaultValue={event?.location.city}
               className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
-              placeholder="e.g., New York"
+              placeholder="e.g., Montréal"
             />
           </div>
 
@@ -152,7 +263,7 @@ export function EventForm({ event }: EventFormProps) {
               required
               defaultValue={event?.location.country}
               className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
-              placeholder="e.g., USA"
+              placeholder="e.g., Canada"
             />
           </div>
 
@@ -169,15 +280,14 @@ export function EventForm({ event }: EventFormProps) {
             >
               <option value="">Select region...</option>
               {Object.values(Region).map((region) => (
-                <option key={region} value={region}>
-                  {region}
-                </option>
+                <option key={region} value={region}>{region}</option>
               ))}
             </select>
           </div>
         </div>
       </div>
 
+      {/* Period */}
       <div className="bg-white rounded-xl p-6 border border-gray-100">
         <h2 className="text-lg font-semibold text-mongodb-evergreen mb-6">Period</h2>
 
@@ -209,9 +319,7 @@ export function EventForm({ event }: EventFormProps) {
             >
               <option value="">Select fiscal year...</option>
               {fiscalYears.map((fy) => (
-                <option key={fy} value={fy}>
-                  {fy}
-                </option>
+                <option key={fy} value={fy}>{fy}</option>
               ))}
             </select>
           </div>
@@ -229,15 +337,289 @@ export function EventForm({ event }: EventFormProps) {
             >
               <option value="">Select quarter...</option>
               {QUARTERS.map((q) => (
-                <option key={q} value={q}>
-                  {q}
-                </option>
+                <option key={q} value={q}>{q}</option>
               ))}
             </select>
           </div>
         </div>
       </div>
 
+      {/* Report */}
+      <div className="bg-white rounded-xl p-6 border border-gray-100">
+        <h2 className="text-lg font-semibold text-mongodb-evergreen mb-6">Report</h2>
+
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-6 mb-8">
+          <div>
+            <label htmlFor="nps" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
+              NPS
+            </label>
+            <input
+              type="number"
+              id="nps"
+              name="nps"
+              defaultValue={event?.report?.nps || ''}
+              className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
+              placeholder="0"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="csat" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
+              CSAT %
+            </label>
+            <input
+              type="number"
+              id="csat"
+              name="csat"
+              defaultValue={event?.report?.csat || ''}
+              className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
+              placeholder="0"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="betterEquipped" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
+              Better Equipped %
+            </label>
+            <input
+              type="number"
+              id="betterEquipped"
+              name="betterEquipped"
+              defaultValue={event?.report?.betterEquipped || ''}
+              className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
+              placeholder="0"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="attendeesTotal" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
+              Total Attendees
+            </label>
+            <input
+              type="number"
+              id="attendeesTotal"
+              name="attendeesTotal"
+              defaultValue={event?.report?.attendees?.total || ''}
+              className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
+              placeholder="0"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="attendeesBadged" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
+              Badged Attendees
+            </label>
+            <input
+              type="number"
+              id="attendeesBadged"
+              name="attendeesBadged"
+              defaultValue={event?.report?.attendees?.badged || ''}
+              className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
+              placeholder="0"
+            />
+          </div>
+        </div>
+
+        {/* Reviews */}
+        <div>
+          <div className="flex items-center justify-between mb-4">
+            <label className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider">
+              Reviews
+            </label>
+            <button
+              type="button"
+              onClick={addReview}
+              className="text-sm text-mongodb-forest hover:text-mongodb-green transition-colors flex items-center gap-1"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+              </svg>
+              Add Review
+            </button>
+          </div>
+
+          <div className="space-y-4">
+            {reviews.map((review, index) => (
+              <div key={index} className="p-4 bg-gray-50 rounded-lg">
+                <div className="flex justify-between items-start mb-3">
+                  <span className="text-xs font-medium text-mongodb-slate">Review {index + 1}</span>
+                  <button
+                    type="button"
+                    onClick={() => removeReview(index)}
+                    className="text-red-500 hover:text-red-700 transition-colors"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
+                  <input
+                    type="text"
+                    value={review.attendee.name}
+                    onChange={(e) => updateReview(index, 'attendee.name', e.target.value)}
+                    placeholder="Attendee name"
+                    className="block w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
+                  />
+                  <input
+                    type="email"
+                    value={review.attendee.email}
+                    onChange={(e) => updateReview(index, 'attendee.email', e.target.value)}
+                    placeholder="Email"
+                    className="block w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
+                  />
+                  <input
+                    type="text"
+                    value={review.attendee.company}
+                    onChange={(e) => updateReview(index, 'attendee.company', e.target.value)}
+                    placeholder="Company"
+                    className="block w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
+                  />
+                </div>
+                <textarea
+                  value={review.text}
+                  onChange={(e) => updateReview(index, 'text', e.target.value)}
+                  placeholder="Review text..."
+                  rows={2}
+                  className="block w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
+                />
+              </div>
+            ))}
+            {reviews.length === 0 && (
+              <p className="text-sm text-mongodb-slate text-center py-4">No reviews added yet.</p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Files */}
+      <div className="bg-white rounded-xl p-6 border border-gray-100">
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-lg font-semibold text-mongodb-evergreen">Files</h2>
+          <button
+            type="button"
+            onClick={addFile}
+            className="text-sm text-mongodb-forest hover:text-mongodb-green transition-colors flex items-center gap-1"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+            </svg>
+            Add File
+          </button>
+        </div>
+
+        <div className="space-y-3">
+          {files.map((file, index) => (
+            <div key={index} className="flex items-center gap-3">
+              <input
+                type="text"
+                value={file.name}
+                onChange={(e) => updateFile(index, 'name', e.target.value)}
+                placeholder="File name"
+                className="flex-1 px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
+              />
+              <input
+                type="url"
+                value={file.link}
+                onChange={(e) => updateFile(index, 'link', e.target.value)}
+                placeholder="File URL"
+                className="flex-1 px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
+              />
+              <button
+                type="button"
+                onClick={() => removeFile(index)}
+                className="p-2 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+          ))}
+          {files.length === 0 && (
+            <p className="text-sm text-mongodb-slate text-center py-4">No files added yet.</p>
+          )}
+        </div>
+      </div>
+
+      {/* Sessions */}
+      <div className="bg-white rounded-xl p-6 border border-gray-100">
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-lg font-semibold text-mongodb-evergreen">Sessions</h2>
+          <button
+            type="button"
+            onClick={addSession}
+            className="text-sm text-mongodb-forest hover:text-mongodb-green transition-colors flex items-center gap-1"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+            </svg>
+            Add Session
+          </button>
+        </div>
+
+        <div className="space-y-4">
+          {sessions.map((session, index) => (
+            <div key={index} className="p-4 bg-gray-50 rounded-lg">
+              <div className="flex justify-between items-start mb-3">
+                <span className="text-xs font-medium text-mongodb-slate">Session {index + 1}</span>
+                <button
+                  type="button"
+                  onClick={() => removeSession(index)}
+                  className="text-red-500 hover:text-red-700 transition-colors"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+                <input
+                  type="text"
+                  value={session.presentationName}
+                  onChange={(e) => updateSession(index, 'presentationName', e.target.value)}
+                  placeholder="Presentation name"
+                  className="block w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
+                />
+                <input
+                  type="url"
+                  value={session.link}
+                  onChange={(e) => updateSession(index, 'link', e.target.value)}
+                  placeholder="Session link"
+                  className="block w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
+                />
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <select
+                  value={session.presenterName}
+                  onChange={(e) => updateSession(index, 'presenterName', e.target.value)}
+                  className="block w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent cursor-pointer"
+                >
+                  <option value="">Select presenter...</option>
+                  {Object.values(PresenterName).map((name) => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+                </select>
+                <select
+                  value={session.presenterRole}
+                  onChange={(e) => updateSession(index, 'presenterRole', e.target.value)}
+                  className="block w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent cursor-pointer"
+                >
+                  <option value="">Select role...</option>
+                  {Object.values(PresenterRole).map((role) => (
+                    <option key={role} value={role}>{role}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          ))}
+          {sessions.length === 0 && (
+            <p className="text-sm text-mongodb-slate text-center py-4">No sessions added yet.</p>
+          )}
+        </div>
+      </div>
+
+      {/* Form Actions */}
       <div className="flex items-center justify-end gap-4">
         <button
           type="button"
