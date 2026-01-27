@@ -12,7 +12,8 @@
     "create-api-key": "npx tsx src/scripts/createApiKey.ts",
     "seed-presentations": "npx tsx src/scripts/seedPresentations.ts",
     "seed-user": "npx tsx src/scripts/seedUser.ts",
-    "add-event-name-index": "npx tsx src/scripts/addEventNameIndex.ts"
+    "add-event-name-index": "npx tsx src/scripts/addEventNameIndex.ts",
+    "add-event-indexes": "npx tsx src/scripts/addEventIndexes.ts"
   },
   "dependencies": {
     "@heroicons/react": "^2.1.5",

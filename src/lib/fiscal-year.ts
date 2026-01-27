@@ -18,7 +18,7 @@ export function getFiscalYearOptions(): string[] {
 
   // Return current year, plus 2 years before and 1 year after
   const years: string[] = [];
-  for (let i = currentNum - 2; i <= currentNum + 1; i++) {
+  for (let i = currentNum - 1; i <= currentNum + 2; i++) {
     years.push(`FY${i.toString().padStart(2, '0')}`);
   }
   return years;
