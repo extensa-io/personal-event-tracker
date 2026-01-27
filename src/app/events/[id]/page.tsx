@@ -284,7 +284,7 @@ export default async function EventDetailPage({ params }: PageProps) {
                       {session.badges && session.badges.length > 0 && (
                         <div className="mt-4 pt-4 border-t border-gray-300">
                           <h4 className="text-sm font-semibold text-mongodb-slate mb-3">Badges Earned</h4>
-                          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                          <div className="space-y-3">
                             {session.badges.map((badge, badgeIndex) => (
                               <div key={badgeIndex} className="bg-white rounded-lg border border-gray-200 overflow-hidden">
                                 <a
