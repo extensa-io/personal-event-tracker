@@ -263,7 +263,7 @@ export function EventForm({ event }: EventFormProps) {
               disabled={isVirtual}
               defaultValue={event?.location.city}
               className={`block w-full px-4 py-2.5 border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent ${isVirtual ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-white'}`}
-              placeholder={isVirtual ? 'N/A for virtual events' : 'e.g., Montréal'}
+              placeholder={isVirtual ? 'N/A' : 'e.g., Montréal'}
             />
           </div>
 
@@ -279,7 +279,7 @@ export function EventForm({ event }: EventFormProps) {
               disabled={isVirtual}
               defaultValue={event?.location.country}
               className={`block w-full px-4 py-2.5 border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent ${isVirtual ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-white'}`}
-              placeholder={isVirtual ? 'N/A for virtual events' : 'e.g., Canada'}
+              placeholder={isVirtual ? 'N/A' : 'e.g., Canada'}
             />
           </div>
 
