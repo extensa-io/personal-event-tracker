@@ -9,7 +9,7 @@ interface EventCardProps {
     _id: string;
     name: string;
     type: string;
-    location: { city: string; country: string; region: string };
+    location: { virtual?: boolean; city: string; country: string; region: string };
     period: { date: string; fiscalYear: string; quarter: string };
     report?: {
       nps?: number;
@@ -32,7 +32,7 @@ export function EventCard({ event }: EventCardProps) {
               {event.name}
             </h3>
             <p className="text-sm text-mongodb-slate mt-1">
-              {event.location.city}, {event.location.country}
+              {event.location.virtual ? 'Virtual' : `${event.location.city}, ${event.location.country}`}
             </p>
           </div>
           <div className="flex items-start gap-3 shrink-0">

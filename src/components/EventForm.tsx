@@ -28,7 +28,7 @@ interface EventFormProps {
     _id: string;
     name: string;
     type: string;
-    location: { city: string; country: string; region: string };
+    location: { virtual?: boolean; city: string; country: string; region: string };
     language: string;
     period: { date: string; fiscalYear: string; quarter: string };
     landingPage: string;
@@ -69,6 +69,8 @@ export function EventForm({ event }: EventFormProps) {
       link: s.link || '',
     })).filter(s => s.presentationName || s.link) || []
   );
+
+  const [isVirtual, setIsVirtual] = useState(event?.location?.virtual || false);
 
   const addReview = () => {
     setReviews([...reviews, { attendee: { name: '', email: '', company: '' }, text: '' }]);
@@ -122,8 +124,9 @@ export function EventForm({ event }: EventFormProps) {
       name: formData.get('name') as string,
       type: formData.get('type') as string,
       location: {
-        city: formData.get('city') as string,
-        country: formData.get('country') as string,
+        virtual: isVirtual,
+        city: isVirtual ? '' : formData.get('city') as string,
+        country: isVirtual ? '' : formData.get('country') as string,
         region: formData.get('region') as string,
       },
       language: formData.get('language') as string,
@@ -234,36 +237,49 @@ export function EventForm({ event }: EventFormProps) {
 
       {/* Location */}
       <div className="bg-white rounded-xl p-6 border border-gray-100">
-        <h2 className="text-lg font-semibold text-mongodb-evergreen mb-6">Location</h2>
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-lg font-semibold text-mongodb-evergreen">Location</h2>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={isVirtual}
+              onChange={(e) => setIsVirtual(e.target.checked)}
+              className="w-4 h-4 text-mongodb-green border-gray-300 rounded focus:ring-mongodb-green cursor-pointer"
+            />
+            <span className="text-sm text-mongodb-evergreen">Virtual Event</span>
+          </label>
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div>
             <label htmlFor="city" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
-              City *
+              City {!isVirtual && '*'}
             </label>
             <input
               type="text"
               id="city"
               name="city"
-              required
+              required={!isVirtual}
+              disabled={isVirtual}
               defaultValue={event?.location.city}
-              className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
-              placeholder="e.g., Montréal"
+              className={`block w-full px-4 py-2.5 border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent ${isVirtual ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-white'}`}
+              placeholder={isVirtual ? 'N/A for virtual events' : 'e.g., Montréal'}
             />
           </div>
 
           <div>
             <label htmlFor="country" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
-              Country *
+              Country {!isVirtual && '*'}
             </label>
             <input
               type="text"
               id="country"
               name="country"
-              required
+              required={!isVirtual}
+              disabled={isVirtual}
               defaultValue={event?.location.country}
-              className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
-              placeholder="e.g., Canada"
+              className={`block w-full px-4 py-2.5 border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent ${isVirtual ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-white'}`}
+              placeholder={isVirtual ? 'N/A for virtual events' : 'e.g., Canada'}
             />
           </div>
 

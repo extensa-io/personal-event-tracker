@@ -10,6 +10,7 @@ export type EventFormData = {
   name: string;
   type: string;
   location: {
+    virtual: boolean;
     city: string;
     country: string;
     region: string;

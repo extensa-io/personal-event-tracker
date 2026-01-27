@@ -7,6 +7,7 @@ export interface IEvent{
   name: string;
   type: EventType;
   location: {
+    virtual: boolean;
     city: string;
     country: string;
     region: Region;
