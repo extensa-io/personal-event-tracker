@@ -1,16 +1,12 @@
-import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { auth } from '@/auth';
 import { getEventById } from '@/lib/events';
-import { Navigation } from '@/components/Navigation';
 
 interface PageProps {
   params: Promise<{ id: string }>;
 }
 
 export default async function EventDetailPage({ params }: PageProps) {
-  const session = await auth();
   const { id } = await params;
   const event = await getEventById(id);
 
@@ -19,40 +15,18 @@ export default async function EventDetailPage({ params }: PageProps) {
   }
 
   return (
-    <div className="min-h-screen bg-mongodb-mist">
-      <header className="bg-mongodb-evergreen">
-        <div className="max-w-7xl mx-auto px-4 py-5 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center">
-            <div className="flex items-center gap-8">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 bg-mongodb-green rounded-md flex items-center justify-center">
-                  <svg className="w-5 h-5 text-mongodb-evergreen" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
-                  </svg>
-                </div>
-                <h1 className="text-xl font-semibold text-white tracking-tight">
-                  Event Tracker
-                </h1>
-              </div>
-              <Navigation />
-            </div>
-            <span className="text-sm text-mongodb-slate">{session?.user?.email}</span>
-          </div>
-        </div>
-      </header>
-
-      <main className="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mb-6">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-sm text-mongodb-slate hover:text-mongodb-forest transition-colors"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
-            Back to events
-          </Link>
-        </div>
+    <>
+      <div className="mb-6">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-2 text-sm text-mongodb-slate hover:text-mongodb-forest transition-colors"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+          </svg>
+          Back to events
+        </Link>
+      </div>
 
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
           {/* Header */}
@@ -339,7 +313,6 @@ export default async function EventDetailPage({ params }: PageProps) {
             )}
           </div>
         </div>
-      </main>
-    </div>
+    </>
   );
 }
