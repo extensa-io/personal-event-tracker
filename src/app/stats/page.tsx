@@ -145,7 +145,7 @@ export default async function StatsPage({ searchParams }: PageProps) {
   const selectedQuarter = params.q || 'All';
 
   return (
-    <div className="max-w-7xl mx-auto">
+    <>
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-mongodb-evergreen mb-2">Event Statistics</h1>
         <p className="text-mongodb-slate">Aggregated metrics across all events</p>
@@ -168,6 +168,6 @@ export default async function StatsPage({ searchParams }: PageProps) {
       >
         <StatsContent fy={selectedFY} quarter={selectedQuarter} />
       </Suspense>
-    </div>
+    </>
   );
 }
