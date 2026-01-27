@@ -1,4 +1,4 @@
-import { WithId } from 'mongodb';
+import { ObjectId, WithId } from 'mongodb';
 import { getDb } from '@/lib/db';
 import { IEvent } from '@/server/models/event';
 
@@ -21,4 +21,9 @@ export async function getEventsByFiscalYear(
     .find(filter)
     .sort({ 'period.date': -1 })
     .toArray();
+}
+
+export async function getEventById(id: string): Promise<WithId<IEvent> | null> {
+  const db = await getDb();
+  return db.collection<IEvent>('events').findOne({ _id: new ObjectId(id) });
 }

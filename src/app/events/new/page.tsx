@@ -15,7 +15,6 @@ export default function NewEventPage() {
           Back to Events
         </Link>
         <h1 className="text-2xl font-bold text-mongodb-evergreen mt-4">Create New Event</h1>
-        <p className="text-mongodb-slate mt-1">Fill in the details below to create a new event.</p>
       </div>
 
       <EventForm />

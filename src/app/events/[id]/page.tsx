@@ -1,0 +1,345 @@
+import { Suspense } from 'react';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { auth } from '@/auth';
+import { getEventById } from '@/lib/events';
+import { Navigation } from '@/components/Navigation';
+
+interface PageProps {
+  params: Promise<{ id: string }>;
+}
+
+export default async function EventDetailPage({ params }: PageProps) {
+  const session = await auth();
+  const { id } = await params;
+  const event = await getEventById(id);
+
+  if (!event) {
+    notFound();
+  }
+
+  return (
+    <div className="min-h-screen bg-mongodb-mist">
+      <header className="bg-mongodb-evergreen">
+        <div className="max-w-7xl mx-auto px-4 py-5 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center">
+            <div className="flex items-center gap-8">
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 bg-mongodb-green rounded-md flex items-center justify-center">
+                  <svg className="w-5 h-5 text-mongodb-evergreen" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                  </svg>
+                </div>
+                <h1 className="text-xl font-semibold text-white tracking-tight">
+                  Event Tracker
+                </h1>
+              </div>
+              <Navigation />
+            </div>
+            <span className="text-sm text-mongodb-slate">{session?.user?.email}</span>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
+        <div className="mb-6">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-sm text-mongodb-slate hover:text-mongodb-forest transition-colors"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            </svg>
+            Back to events
+          </Link>
+        </div>
+
+        <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+          {/* Header */}
+          <div className="bg-mongodb-evergreen px-8 py-6">
+            <h1 className="text-3xl font-bold text-white mb-2">{event.name}</h1>
+            <div className="flex flex-wrap gap-4 text-sm">
+              <span className="inline-flex items-center px-3 py-1 bg-mongodb-green text-mongodb-evergreen rounded-full font-medium">
+                {event.type}
+              </span>
+              <span className="inline-flex items-center px-3 py-1 bg-mongodb-forest/20 text-mongodb-mint rounded-full">
+                {event.period.fiscalYear} {event.period.quarter}
+              </span>
+            </div>
+          </div>
+
+          {/* Content */}
+          <div className="p-8 space-y-8">
+            {/* Location & Date Section */}
+            <section className="grid md:grid-cols-2 gap-6">
+              <div>
+                <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-3">Location</h2>
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-mongodb-evergreen font-medium">Virtual:</span>
+                    <span className={`px-2 py-0.5 text-xs rounded ${event.location.virtual ? 'bg-mongodb-green text-mongodb-evergreen' : 'bg-gray-200 text-gray-600'}`}>
+                      {event.location.virtual ? 'Yes' : 'No'}
+                    </span>
+                  </div>
+                  {!event.location.virtual && (
+                    <>
+                      <div>
+                        <span className="text-mongodb-slate">City:</span>
+                        <span className="ml-2 text-mongodb-evergreen">{event.location.city}</span>
+                      </div>
+                      <div>
+                        <span className="text-mongodb-slate">Country:</span>
+                        <span className="ml-2 text-mongodb-evergreen">{event.location.country}</span>
+                      </div>
+                    </>
+                  )}
+                  <div>
+                    <span className="text-mongodb-slate">Region:</span>
+                    <span className="ml-2 text-mongodb-evergreen">{event.location.region}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-3">Event Details</h2>
+                <div className="space-y-2">
+                  <div>
+                    <span className="text-mongodb-slate">Date:</span>
+                    <span className="ml-2 text-mongodb-evergreen">{event.period.date}</span>
+                  </div>
+                  <div>
+                    <span className="text-mongodb-slate">Language:</span>
+                    <span className="ml-2 text-mongodb-evergreen">{event.language}</span>
+                  </div>
+                  {event.landingPage && (
+                    <div>
+                      <span className="text-mongodb-slate">Landing Page:</span>
+                      <a
+                        href={event.landingPage}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ml-2 text-mongodb-forest hover:text-mongodb-green transition-colors underline"
+                      >
+                        View Page
+                      </a>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            {/* Report Section */}
+            {event.report && (
+              <section>
+                <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-4">Report</h2>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                  {event.report.attendees?.badged !== undefined && (
+                    <div className="bg-mongodb-mint/30 rounded-lg p-4">
+                      <div className="flex items-center gap-2 mb-2">
+                        <svg className="w-5 h-5 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                        </svg>
+                        <span className="text-xs font-medium text-mongodb-slate uppercase">Badges</span>
+                      </div>
+                      <p className="text-2xl font-bold text-mongodb-evergreen">{event.report.attendees.badged}</p>
+                    </div>
+                  )}
+                  {event.report.nps !== undefined && (
+                    <div className="bg-mongodb-mint/30 rounded-lg p-4">
+                      <div className="flex items-center gap-2 mb-2">
+                        <svg className="w-5 h-5 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
+                          <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                        </svg>
+                        <span className="text-xs font-medium text-mongodb-slate uppercase">NPS</span>
+                      </div>
+                      <p className="text-2xl font-bold text-mongodb-evergreen">{event.report.nps}</p>
+                    </div>
+                  )}
+                  {event.report.csat !== undefined && (
+                    <div className="bg-mongodb-mint/30 rounded-lg p-4">
+                      <div className="flex items-center gap-2 mb-2">
+                        <svg className="w-5 h-5 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                        </svg>
+                        <span className="text-xs font-medium text-mongodb-slate uppercase">CSAT</span>
+                      </div>
+                      <p className="text-2xl font-bold text-mongodb-evergreen">{event.report.csat}%</p>
+                    </div>
+                  )}
+                  {event.report.betterEquipped !== undefined && (
+                    <div className="bg-mongodb-mint/30 rounded-lg p-4">
+                      <div className="flex items-center gap-2 mb-2">
+                        <svg className="w-5 h-5 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
+                          <path d="M10.394 2.08a1 1 0 00-.788 0l-7 3a1 1 0 000 1.84L5.25 8.051a.999.999 0 01.356-.257l4-1.714a1 1 0 11.788 1.838L7.667 9.088l1.94.831a1 1 0 00.787 0l7-3a1 1 0 000-1.838l-7-3zM3.31 9.397L5 10.12v4.102a8.969 8.969 0 00-1.05-.174 1 1 0 01-.89-.89 11.115 11.115 0 01.25-3.762zM9.3 16.573A9.026 9.026 0 007 14.935v-3.957l1.818.78a3 3 0 002.364 0l5.508-2.361a11.026 11.026 0 01.25 3.762 1 1 0 01-.89.89 8.968 8.968 0 00-5.35 2.524 1 1 0 01-1.4 0zM6 18a1 1 0 001-1v-2.065a8.935 8.935 0 00-2-.712V17a1 1 0 001 1z"/>
+                        </svg>
+                        <span className="text-xs font-medium text-mongodb-slate uppercase">Better Equipped</span>
+                      </div>
+                      <p className="text-2xl font-bold text-mongodb-evergreen">{event.report.betterEquipped}%</p>
+                    </div>
+                  )}
+                </div>
+
+                {event.report.attendees && (
+                  <div className="flex gap-6 mb-6">
+                    {event.report.attendees.total !== undefined && (
+                      <div>
+                        <span className="text-sm text-mongodb-slate">Total Attendees:</span>
+                        <span className="ml-2 text-lg font-semibold text-mongodb-evergreen">{event.report.attendees.total}</span>
+                      </div>
+                    )}
+                    {event.report.attendees.badged !== undefined && (
+                      <div>
+                        <span className="text-sm text-mongodb-slate">Badged Attendees:</span>
+                        <span className="ml-2 text-lg font-semibold text-mongodb-evergreen">{event.report.attendees.badged}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {event.report.reviews && event.report.reviews.length > 0 && (
+                  <div className="mt-6">
+                    <h3 className="text-base font-semibold text-mongodb-evergreen mb-4">Reviews</h3>
+                    <div className="space-y-4">
+                      {event.report.reviews.map((review, index) => (
+                        <div key={index} className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                          <div className="flex items-start gap-4">
+                            <div className="flex-shrink-0 w-10 h-10 bg-mongodb-green/20 rounded-full flex items-center justify-center">
+                              <span className="text-mongodb-forest font-semibold">
+                                {review.attendee.name.charAt(0)}
+                              </span>
+                            </div>
+                            <div className="flex-1">
+                              <div className="flex items-baseline gap-2 mb-1">
+                                <span className="font-medium text-mongodb-evergreen">{review.attendee.name}</span>
+                                {review.attendee.email && (
+                                  <a
+                                    href={`mailto:${review.attendee.email}`}
+                                    className="text-sm text-mongodb-forest hover:text-mongodb-green transition-colors"
+                                  >
+                                    {review.attendee.email}
+                                  </a>
+                                )}
+                              </div>
+                              {review.attendee.company && (
+                                <p className="text-sm text-mongodb-slate mb-2">{review.attendee.company}</p>
+                              )}
+                              <p className="text-mongodb-evergreen">{review.text}</p>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* Files Section */}
+            {event.files && event.files.length > 0 && (
+              <section>
+                <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-4">Files</h2>
+                <div className="grid md:grid-cols-2 gap-3">
+                  {event.files.map((file, index) => (
+                    <a
+                      key={index}
+                      href={file.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-3 p-4 bg-gray-50 hover:bg-mongodb-mint/20 rounded-lg border border-gray-200 hover:border-mongodb-green transition-all group"
+                    >
+                      <svg className="w-5 h-5 text-mongodb-slate group-hover:text-mongodb-forest" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                      </svg>
+                      <span className="text-mongodb-evergreen group-hover:text-mongodb-forest font-medium">{file.name}</span>
+                      <svg className="w-4 h-4 ml-auto text-mongodb-slate group-hover:text-mongodb-forest" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                      </svg>
+                    </a>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Sessions Section */}
+            {event.sessions && event.sessions.length > 0 && (
+              <section>
+                <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-4">
+                  Sessions ({event.sessions.length})
+                </h2>
+                <div className="space-y-4">
+                  {event.sessions.map((session, index) => (
+                    <div key={session._id?.toString() || index} className="bg-gray-50 rounded-lg p-6 border border-gray-200">
+                      <div className="flex items-start justify-between gap-4 mb-4">
+                        <div className="flex-1">
+                          <h3 className="text-lg font-semibold text-mongodb-evergreen mb-2">
+                            {session.presentation.name}
+                          </h3>
+                          <div className="flex items-center gap-4 text-sm text-mongodb-slate">
+                            <div className="flex items-center gap-2">
+                              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
+                              </svg>
+                              <span>{session.presenter.name}</span>
+                            </div>
+                            <span className="px-2 py-0.5 bg-mongodb-mint text-mongodb-forest rounded text-xs font-medium">
+                              {session.presenter.role}
+                            </span>
+                          </div>
+                        </div>
+                        {session.link && (
+                          <a
+                            href={session.link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-2 px-4 py-2 bg-mongodb-green hover:bg-mongodb-green/90 text-mongodb-evergreen rounded-lg transition-colors text-sm font-medium"
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                            </svg>
+                            View Session
+                          </a>
+                        )}
+                      </div>
+
+                      {session.badges && session.badges.length > 0 && (
+                        <div className="mt-4 pt-4 border-t border-gray-300">
+                          <h4 className="text-sm font-semibold text-mongodb-slate mb-3">Badges Earned</h4>
+                          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                            {session.badges.map((badge, badgeIndex) => (
+                              <a
+                                key={badgeIndex}
+                                href={badge.link}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center justify-between p-3 bg-white rounded-lg border border-gray-200 hover:border-mongodb-green hover:shadow-md transition-all group"
+                              >
+                                <div className="flex items-center gap-2">
+                                  <svg className="w-5 h-5 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
+                                    <path fillRule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                                  </svg>
+                                  <div>
+                                    <p className="text-sm font-medium text-mongodb-evergreen group-hover:text-mongodb-forest">
+                                      {badge.name}
+                                    </p>
+                                    <p className="text-xs text-mongodb-slate">{badge.totalEarned} earned</p>
+                                  </div>
+                                </div>
+                                <svg className="w-4 h-4 text-mongodb-slate group-hover:text-mongodb-forest" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                                </svg>
+                              </a>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}

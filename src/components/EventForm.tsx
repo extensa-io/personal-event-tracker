@@ -16,11 +16,18 @@ interface FileItem {
   link: string;
 }
 
+interface Badge {
+  name: string;
+  link: string;
+  totalEarned: number;
+}
+
 interface SessionItem {
   presentationName: string;
   presenterName: string;
   presenterRole: string;
   link: string;
+  badges: Badge[];
 }
 
 interface EventFormProps {
@@ -44,6 +51,7 @@ interface EventFormProps {
       presentation?: { name: string };
       presenter?: { name: string; role: string };
       link: string;
+      badges?: Badge[];
     }[];
   };
 }
@@ -67,6 +75,7 @@ export function EventForm({ event }: EventFormProps) {
       presenterName: s.presenter?.name || '',
       presenterRole: s.presenter?.role || '',
       link: s.link || '',
+      badges: s.badges || [],
     })).filter(s => s.presentationName || s.link) || []
   );
 
@@ -106,7 +115,7 @@ export function EventForm({ event }: EventFormProps) {
   };
 
   const addSession = () => {
-    setSessions([...sessions, { presentationName: '', presenterName: '', presenterRole: '', link: '' }]);
+    setSessions([...sessions, { presentationName: '', presenterName: '', presenterRole: '', link: '', badges: [] }]);
   };
 
   const removeSession = (index: number) => {
@@ -116,6 +125,27 @@ export function EventForm({ event }: EventFormProps) {
   const updateSession = (index: number, field: keyof SessionItem, value: string) => {
     const updated = [...sessions];
     updated[index] = { ...updated[index], [field]: value };
+    setSessions(updated);
+  };
+
+  const addBadge = (sessionIndex: number) => {
+    const updated = [...sessions];
+    updated[sessionIndex].badges = [...updated[sessionIndex].badges, { name: '', link: '', totalEarned: 0 }];
+    setSessions(updated);
+  };
+
+  const removeBadge = (sessionIndex: number, badgeIndex: number) => {
+    const updated = [...sessions];
+    updated[sessionIndex].badges = updated[sessionIndex].badges.filter((_, i) => i !== badgeIndex);
+    setSessions(updated);
+  };
+
+  const updateBadge = (sessionIndex: number, badgeIndex: number, field: keyof Badge, value: string | number) => {
+    const updated = [...sessions];
+    updated[sessionIndex].badges[badgeIndex] = {
+      ...updated[sessionIndex].badges[badgeIndex],
+      [field]: field === 'totalEarned' ? Number(value) : value
+    };
     setSessions(updated);
   };
 
@@ -151,7 +181,7 @@ export function EventForm({ event }: EventFormProps) {
         presentation: { name: s.presentationName },
         presenter: { name: s.presenterName, role: s.presenterRole },
         link: s.link,
-        badges: [],
+        badges: s.badges.filter(b => b.name || b.link),
       })),
     };
 
@@ -614,7 +644,7 @@ export function EventForm({ event }: EventFormProps) {
                   className="block w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
                 />
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
                 <select
                   value={session.presenterName}
                   onChange={(e) => updateSession(index, 'presenterName', e.target.value)}
@@ -635,6 +665,66 @@ export function EventForm({ event }: EventFormProps) {
                     <option key={role} value={role}>{role}</option>
                   ))}
                 </select>
+              </div>
+
+              {/* Badges subsection */}
+              <div className="mt-4 pt-4 border-t border-gray-300">
+                <div className="flex items-center justify-between mb-3">
+                  <label className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider">
+                    Badges
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => addBadge(index)}
+                    className="text-xs text-mongodb-forest hover:text-mongodb-green transition-colors flex items-center gap-1"
+                  >
+                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                    </svg>
+                    Add Badge
+                  </button>
+                </div>
+
+                <div className="space-y-2">
+                  {session.badges.map((badge, badgeIndex) => (
+                    <div key={badgeIndex} className="flex items-center gap-2 bg-white p-3 rounded-lg border border-gray-200">
+                      <input
+                        type="text"
+                        value={badge.name}
+                        onChange={(e) => updateBadge(index, badgeIndex, 'name', e.target.value)}
+                        placeholder="Badge name"
+                        className="flex-1 px-3 py-1.5 bg-gray-50 border border-gray-200 rounded text-xs text-mongodb-evergreen focus:outline-none focus:ring-1 focus:ring-mongodb-green focus:border-transparent"
+                      />
+                      <input
+                        type="url"
+                        value={badge.link}
+                        onChange={(e) => updateBadge(index, badgeIndex, 'link', e.target.value)}
+                        placeholder="Badge URL"
+                        className="flex-1 px-3 py-1.5 bg-gray-50 border border-gray-200 rounded text-xs text-mongodb-evergreen focus:outline-none focus:ring-1 focus:ring-mongodb-green focus:border-transparent"
+                      />
+                      <input
+                        type="number"
+                        value={badge.totalEarned}
+                        onChange={(e) => updateBadge(index, badgeIndex, 'totalEarned', e.target.value)}
+                        placeholder="0"
+                        className="w-20 px-3 py-1.5 bg-gray-50 border border-gray-200 rounded text-xs text-mongodb-evergreen text-right focus:outline-none focus:ring-1 focus:ring-mongodb-green focus:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeBadge(index, badgeIndex)}
+                        className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded transition-colors"
+                        title="Remove badge"
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                      </button>
+                    </div>
+                  ))}
+                  {session.badges.length === 0 && (
+                    <p className="text-xs text-mongodb-slate text-center py-2">No badges added yet.</p>
+                  )}
+                </div>
               </div>
             </div>
           ))}

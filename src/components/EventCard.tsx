@@ -28,9 +28,11 @@ export function EventCard({ event }: EventCardProps) {
       <div className="bg-white rounded-xl p-6 border border-gray-100 hover:border-mongodb-green/30 hover:shadow-lg hover:shadow-mongodb-green/5 transition-all duration-200">
         <div className="flex justify-between items-start gap-4">
           <div className="flex-1 min-w-0">
-            <h3 className="text-lg font-semibold text-mongodb-evergreen truncate">
-              {event.name}
-            </h3>
+            <Link href={`/events/${event._id}`}>
+              <h3 className="text-lg font-semibold text-mongodb-evergreen truncate hover:text-mongodb-forest transition-colors cursor-pointer">
+                {event.name}
+              </h3>
+            </Link>
             <p className="text-sm text-mongodb-slate mt-1">
               {event.location.virtual ? 'Virtual' : `${event.location.city}, ${event.location.country}`}
             </p>
