@@ -47,6 +47,12 @@ export type EventFormData = {
 export async function createEvent(data: EventFormData) {
   const db = await getDb();
 
+  // Check if an event with this name already exists
+  const existingEvent = await db.collection<IEvent>('events').findOne({ name: data.name });
+  if (existingEvent) {
+    throw new Error(`An event with the name "${data.name}" already exists. Please choose a different name.`);
+  }
+
   // Calculate total badges from all sessions
   const totalBadges = (data.sessions || []).reduce((sum, session) => {
     const sessionBadges = (session.badges as { totalEarned?: number }[]).reduce(
@@ -83,6 +89,15 @@ export async function createEvent(data: EventFormData) {
 
 export async function updateEvent(id: string, data: EventFormData) {
   const db = await getDb();
+
+  // Check if another event with this name already exists (excluding current event)
+  const existingEvent = await db.collection<IEvent>('events').findOne({
+    name: data.name,
+    _id: { $ne: new ObjectId(id) }
+  });
+  if (existingEvent) {
+    throw new Error(`An event with the name "${data.name}" already exists. Please choose a different name.`);
+  }
 
   // Calculate total badges from all sessions
   const totalBadges = (data.sessions || []).reduce((sum, session) => {

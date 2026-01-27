@@ -54,11 +54,12 @@ interface EventFormProps {
       badges?: Badge[];
     }[];
   };
+  isDuplicate?: boolean;
 }
 
-export function EventForm({ event }: EventFormProps) {
+export function EventForm({ event, isDuplicate }: EventFormProps) {
   const router = useRouter();
-  const isEditing = !!event;
+  const isEditing = !!event && !isDuplicate;
   const fiscalYears = getFiscalYearOptions();
 
   const [reviews, setReviews] = useState<Review[]>(
@@ -210,7 +211,7 @@ export function EventForm({ event }: EventFormProps) {
               id="name"
               name="name"
               required
-              defaultValue={event?.name}
+              defaultValue={isDuplicate && event?.name ? `${event.name} (Copy)` : event?.name}
               className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
               placeholder="e.g., RBC MongoDB Day 2026"
             />

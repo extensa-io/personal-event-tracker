@@ -1,7 +1,20 @@
 import Link from 'next/link';
 import { EventForm } from '@/components/EventForm';
+import { getEventById } from '@/lib/actions/events';
 
-export default function NewEventPage() {
+interface PageProps {
+  searchParams: Promise<{ duplicate?: string }>;
+}
+
+export default async function NewEventPage({ searchParams }: PageProps) {
+  const params = await searchParams;
+  const duplicateId = params.duplicate;
+
+  let duplicateEvent = null;
+  if (duplicateId) {
+    duplicateEvent = await getEventById(duplicateId);
+  }
+
   return (
     <div className="max-w-3xl mx-auto">
       <div className="mb-8">
@@ -14,10 +27,12 @@ export default function NewEventPage() {
           </svg>
           Back to Events
         </Link>
-        <h1 className="text-2xl font-bold text-mongodb-evergreen mt-4">Create New Event</h1>
+        <h1 className="text-2xl font-bold text-mongodb-evergreen mt-4">
+          {duplicateId ? 'Duplicate Event' : 'Create New Event'}
+        </h1>
       </div>
 
-      <EventForm />
+      <EventForm event={duplicateEvent || undefined} isDuplicate={!!duplicateId} />
     </div>
   );
 }
