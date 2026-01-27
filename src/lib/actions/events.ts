@@ -47,14 +47,29 @@ export type EventFormData = {
 export async function createEvent(data: EventFormData) {
   const db = await getDb();
 
+  // Calculate total badges from all sessions
+  const totalBadges = (data.sessions || []).reduce((sum, session) => {
+    const sessionBadges = (session.badges as { totalEarned?: number }[]).reduce(
+      (badgeSum, badge) => badgeSum + (badge.totalEarned || 0),
+      0
+    );
+    return sum + sessionBadges;
+  }, 0);
+
   const event = {
     ...data,
-    report: data.report || {
-      nps: 0,
-      csat: 0,
-      betterEquipped: 0,
-      attendees: { total: 0, badged: 0 },
-      reviews: [],
+    report: {
+      ...(data.report || {
+        nps: 0,
+        csat: 0,
+        betterEquipped: 0,
+        attendees: { total: 0, badged: 0 },
+        reviews: [],
+      }),
+      attendees: {
+        ...(data.report?.attendees || { total: 0, badged: 0 }),
+        badges: totalBadges,
+      },
     },
     files: data.files || [],
     sessions: data.sessions || [],
@@ -69,9 +84,35 @@ export async function createEvent(data: EventFormData) {
 export async function updateEvent(id: string, data: EventFormData) {
   const db = await getDb();
 
+  // Calculate total badges from all sessions
+  const totalBadges = (data.sessions || []).reduce((sum, session) => {
+    const sessionBadges = (session.badges as { totalEarned?: number }[]).reduce(
+      (badgeSum, badge) => badgeSum + (badge.totalEarned || 0),
+      0
+    );
+    return sum + sessionBadges;
+  }, 0);
+
+  const updatedData = {
+    ...data,
+    report: {
+      ...(data.report || {
+        nps: 0,
+        csat: 0,
+        betterEquipped: 0,
+        attendees: { total: 0, badged: 0 },
+        reviews: [],
+      }),
+      attendees: {
+        ...(data.report?.attendees || { total: 0, badged: 0 }),
+        badges: totalBadges,
+      },
+    },
+  };
+
   await db.collection('events').updateOne(
     { _id: new ObjectId(id) },
-    { $set: data }
+    { $set: updatedData }
   );
 
   revalidatePath('/');

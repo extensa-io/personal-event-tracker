@@ -107,17 +107,6 @@ export default async function EventDetailPage({ params }: PageProps) {
               <section>
                 <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-4">Report</h2>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-                  {event.report.attendees?.badged !== undefined && (
-                    <div className="bg-mongodb-mint/30 rounded-lg p-4">
-                      <div className="flex items-center gap-2 mb-2">
-                        <svg className="w-5 h-5 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
-                          <path fillRule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                        </svg>
-                        <span className="text-xs font-medium text-mongodb-slate uppercase">Badges</span>
-                      </div>
-                      <p className="text-2xl font-bold text-mongodb-evergreen">{event.report.attendees.badged}</p>
-                    </div>
-                  )}
                   {event.report.nps !== undefined && (
                     <div className="bg-mongodb-mint/30 rounded-lg p-4">
                       <div className="flex items-center gap-2 mb-2">
@@ -151,6 +140,17 @@ export default async function EventDetailPage({ params }: PageProps) {
                       <p className="text-2xl font-bold text-mongodb-evergreen">{event.report.betterEquipped}%</p>
                     </div>
                   )}
+                  {event.report.attendees?.badges !== undefined && (
+                    <div className="bg-mongodb-mint/30 rounded-lg p-4">
+                      <div className="flex items-center gap-2 mb-2">
+                        <svg className="w-5 h-5 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                        </svg>
+                        <span className="text-xs font-medium text-mongodb-slate uppercase">Badges</span>
+                      </div>
+                      <p className="text-2xl font-bold text-mongodb-evergreen">{event.report.attendees.badges}</p>
+                    </div>
+                  )}
                 </div>
 
                 {event.report.attendees && (
@@ -165,6 +165,12 @@ export default async function EventDetailPage({ params }: PageProps) {
                       <div>
                         <span className="text-sm text-mongodb-slate">Badged Attendees:</span>
                         <span className="ml-2 text-lg font-semibold text-mongodb-evergreen">{event.report.attendees.badged}</span>
+                      </div>
+                    )}
+                    {event.report.attendees.badges !== undefined && (
+                      <div>
+                        <span className="text-sm text-mongodb-slate">Total Badges Earned:</span>
+                        <span className="ml-2 text-lg font-semibold text-mongodb-evergreen">{event.report.attendees.badges}</span>
                       </div>
                     )}
                   </div>
