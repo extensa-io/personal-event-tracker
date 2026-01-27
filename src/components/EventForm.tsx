@@ -250,7 +250,7 @@ export function EventForm({ event }: EventFormProps) {
           </label>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-2 gap-6 mb-6">
           <div>
             <label htmlFor="city" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
               City {!isVirtual && '*'}
@@ -282,7 +282,9 @@ export function EventForm({ event }: EventFormProps) {
               placeholder={isVirtual ? 'N/A' : 'e.g., Canada'}
             />
           </div>
+        </div>
 
+        <div className="grid grid-cols-2 gap-6">
           <div>
             <label htmlFor="region" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
               Region *
@@ -364,8 +366,8 @@ export function EventForm({ event }: EventFormProps) {
       <div className="bg-white rounded-xl p-6 border border-gray-100">
         <h2 className="text-lg font-semibold text-mongodb-evergreen mb-6">Report</h2>
 
-        <div className="grid grid-cols-3 gap-6 mb-6">
-          <div>
+        <div className="grid grid-cols-6 gap-6 mb-8">
+          <div className="col-span-2">
             <label htmlFor="nps" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
               NPS
             </label>
@@ -379,7 +381,7 @@ export function EventForm({ event }: EventFormProps) {
             />
           </div>
 
-          <div>
+          <div className="col-span-2">
             <label htmlFor="csat" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
               CSAT %
             </label>
@@ -393,7 +395,7 @@ export function EventForm({ event }: EventFormProps) {
             />
           </div>
 
-          <div>
+          <div className="col-span-2">
             <label htmlFor="betterEquipped" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
               Better Equipped %
             </label>
@@ -406,10 +408,8 @@ export function EventForm({ event }: EventFormProps) {
               placeholder="0"
             />
           </div>
-        </div>
 
-        <div className="grid grid-cols-2 gap-6 mb-8">
-          <div>
+          <div className="col-span-3">
             <label htmlFor="attendeesTotal" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
               Total Attendees
             </label>
@@ -423,7 +423,7 @@ export function EventForm({ event }: EventFormProps) {
             />
           </div>
 
-          <div>
+          <div className="col-span-3">
             <label htmlFor="attendeesBadged" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
               Badged Attendees
             </label>
