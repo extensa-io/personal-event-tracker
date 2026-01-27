@@ -364,7 +364,7 @@ export function EventForm({ event }: EventFormProps) {
       <div className="bg-white rounded-xl p-6 border border-gray-100">
         <h2 className="text-lg font-semibold text-mongodb-evergreen mb-6">Report</h2>
 
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-6 mb-8">
+        <div className="grid grid-cols-3 gap-6 mb-6">
           <div>
             <label htmlFor="nps" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
               NPS
@@ -374,7 +374,7 @@ export function EventForm({ event }: EventFormProps) {
               id="nps"
               name="nps"
               defaultValue={event?.report?.nps || ''}
-              className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
+              className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen text-right focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
               placeholder="0"
             />
           </div>
@@ -388,7 +388,7 @@ export function EventForm({ event }: EventFormProps) {
               id="csat"
               name="csat"
               defaultValue={event?.report?.csat || ''}
-              className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
+              className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen text-right focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
               placeholder="0"
             />
           </div>
@@ -402,11 +402,13 @@ export function EventForm({ event }: EventFormProps) {
               id="betterEquipped"
               name="betterEquipped"
               defaultValue={event?.report?.betterEquipped || ''}
-              className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
+              className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen text-right focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
               placeholder="0"
             />
           </div>
+        </div>
 
+        <div className="grid grid-cols-2 gap-6 mb-8">
           <div>
             <label htmlFor="attendeesTotal" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
               Total Attendees
@@ -416,7 +418,7 @@ export function EventForm({ event }: EventFormProps) {
               id="attendeesTotal"
               name="attendeesTotal"
               defaultValue={event?.report?.attendees?.total || ''}
-              className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
+              className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen text-right focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
               placeholder="0"
             />
           </div>
@@ -430,7 +432,7 @@ export function EventForm({ event }: EventFormProps) {
               id="attendeesBadged"
               name="attendeesBadged"
               defaultValue={event?.report?.attendees?.badged || ''}
-              className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
+              className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen text-right focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
               placeholder="0"
             />
           </div>
