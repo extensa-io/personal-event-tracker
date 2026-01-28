@@ -161,6 +161,32 @@ describe('Events API', () => {
       expect(body.error).toContain('Invalid event type');
     });
 
+    it('should reject event without status', async () => {
+      const request = createMockRequest('/api/events', {
+        method: 'POST',
+        headers: authHeader(apiKey),
+        body: { name: 'Test Event', period: { date: '2024-06-10', fiscalYear: 'FY25' }, type: EventType.Webinar, location: { city: 'NYC', country: 'USA', region: Region.AMER }, sessions: [VALID_SESSION] },
+      });
+      const response = await POST(request);
+      const body = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(body.error).toBe('Event status is required');
+    });
+
+    it('should reject event with invalid status', async () => {
+      const request = createMockRequest('/api/events', {
+        method: 'POST',
+        headers: authHeader(apiKey),
+        body: { name: 'Test Event', period: { date: '2024-06-10', fiscalYear: 'FY25' }, type: EventType.Webinar, status: 'Invalid Status', location: { city: 'NYC', country: 'USA', region: Region.AMER }, sessions: [VALID_SESSION] },
+      });
+      const response = await POST(request);
+      const body = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(body.error).toContain('Invalid event status');
+    });
+
     it('should reject event without sessions', async () => {
       const request = createMockRequest('/api/events', {
         method: 'POST',
