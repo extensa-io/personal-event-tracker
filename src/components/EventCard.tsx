@@ -9,6 +9,7 @@ interface EventCardProps {
     _id: string;
     name: string;
     type: string;
+    status: string;
     location: { virtual?: boolean; city: string; country: string; region: string };
     period: { date: string; fiscalYear: string; quarter: string };
     report?: {
@@ -23,17 +24,35 @@ interface EventCardProps {
 export function EventCard({ event }: EventCardProps) {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
 
+  const getStatusStyles = (status: string) => {
+    switch (status) {
+      case 'Scheduled':
+        return 'bg-blue-100 text-blue-700';
+      case 'In Progress':
+        return 'bg-amber-100 text-amber-700';
+      case 'Completed':
+        return 'bg-green-100 text-green-700';
+      default:
+        return 'bg-gray-100 text-gray-700';
+    }
+  };
+
   return (
     <>
       <div className="bg-white rounded-xl p-6 border border-gray-100 hover:border-mongodb-green/30 hover:shadow-lg hover:shadow-mongodb-green/5 transition-all duration-200">
         <div className="flex justify-between items-start gap-4">
           <div className="flex-1 min-w-0">
-            <Link href={`/events/${event._id}`}>
-              <h3 className="text-lg font-semibold text-mongodb-evergreen truncate hover:text-mongodb-forest transition-colors cursor-pointer">
-                {event.name}
-              </h3>
-            </Link>
-            <p className="text-sm text-mongodb-slate mt-1">
+            <div className="flex items-center gap-2 mb-1">
+              <Link href={`/events/${event._id}`}>
+                <h3 className="text-lg font-semibold text-mongodb-evergreen hover:text-mongodb-forest transition-colors cursor-pointer">
+                  {event.name}
+                </h3>
+              </Link>
+              <span className={`inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full ${getStatusStyles(event.status)}`}>
+                {event.status}
+              </span>
+            </div>
+            <p className="text-sm text-mongodb-slate">
               {event.location.virtual ? 'Virtual' : `${event.location.city}, ${event.location.country}`}
             </p>
           </div>

@@ -25,3 +25,9 @@ export enum Region {
   AMER= "AMER",
   EMEA= "EMEA",
 }
+
+export enum EventStatus {
+  InProgress = "In Progress",
+  Scheduled = "Scheduled",
+  Completed = "Completed",
+}

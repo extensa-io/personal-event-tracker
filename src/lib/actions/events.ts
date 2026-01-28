@@ -9,6 +9,7 @@ import { IEvent } from '@/server/models/event';
 export type EventFormData = {
   name: string;
   type: string;
+  status: string;
   location: {
     virtual: boolean;
     city: string;

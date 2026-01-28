@@ -1,11 +1,12 @@
 import { ObjectId } from 'mongodb';
 import {ISession} from "./session";
-import {EventType, Region} from "@/server/models/enums";
+import {EventStatus, EventType, Region} from "@/server/models/enums";
 
 export interface IEvent{
   _id?: ObjectId;
   name: string;
   type: EventType;
+  status: EventStatus;
   location: {
     virtual: boolean;
     city: string;

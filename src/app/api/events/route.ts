@@ -3,7 +3,7 @@ import { ObjectId } from 'mongodb';
 import { withAuth } from '@/lib/auth';
 import { findAllEvents, createEvent } from '@/server/repositories/eventRepository';
 import { findPresentationByName } from '@/server/repositories/presentationRepository';
-import { EventType, PresenterName, PresenterRole, Region } from '@/server/models/enums';
+import { EventType, EventStatus, PresenterName, PresenterRole, Region } from '@/server/models/enums';
 
 export async function GET(request: NextRequest) {
   return withAuth(request, async () => {
@@ -34,6 +34,21 @@ export async function POST(request: NextRequest) {
     if (!validTypes.includes(body.type)) {
       return NextResponse.json(
         { error: `Invalid event type. Valid values: ${validTypes.join(', ')}` },
+        { status: 400 }
+      );
+    }
+
+    if (!body.status) {
+      return NextResponse.json(
+        { error: 'Event status is required' },
+        { status: 400 }
+      );
+    }
+
+    const validStatuses = Object.values(EventStatus);
+    if (!validStatuses.includes(body.status)) {
+      return NextResponse.json(
+        { error: `Invalid event status. Valid values: ${validStatuses.join(', ')}` },
         { status: 400 }
       );
     }

@@ -39,6 +39,9 @@ export default async function EventDetailPage({ params }: PageProps) {
               <span className="inline-flex items-center px-3 py-1 bg-mongodb-forest/20 text-mongodb-mint rounded-full">
                 {event.period.fiscalYear} {event.period.quarter}
               </span>
+              <span className="inline-flex items-center px-3 py-1 bg-white/90 text-mongodb-evergreen rounded-full font-medium">
+                {event.status}
+              </span>
             </div>
           </div>
 

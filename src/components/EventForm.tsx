@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { EventType, Region, PresenterName, PresenterRole } from '@/server/models/enums';
+import { EventType, EventStatus, Region, PresenterName, PresenterRole } from '@/server/models/enums';
 import { QUARTERS, getFiscalYearOptions } from '@/lib/fiscal-year';
 import { createEvent, updateEvent, type EventFormData } from '@/lib/actions/events';
 
@@ -35,6 +35,7 @@ interface EventFormProps {
     _id: string;
     name: string;
     type: string;
+    status: string;
     location: { virtual?: boolean; city: string; country: string; region: string };
     language: string;
     period: { date: string; fiscalYear: string; quarter: string };
@@ -154,6 +155,7 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
     const data: EventFormData = {
       name: formData.get('name') as string,
       type: formData.get('type') as string,
+      status: formData.get('status') as string,
       location: {
         virtual: isVirtual,
         city: isVirtual ? '' : formData.get('city') as string,
@@ -231,6 +233,24 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
               <option value="">Select type...</option>
               {Object.values(EventType).map((type) => (
                 <option key={type} value={type}>{type}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="status" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
+              Status *
+            </label>
+            <select
+              id="status"
+              name="status"
+              required
+              defaultValue={event?.status || EventStatus.Scheduled}
+              className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent cursor-pointer"
+            >
+              <option value="">Select status...</option>
+              {Object.values(EventStatus).map((status) => (
+                <option key={status} value={status}>{status}</option>
               ))}
             </select>
           </div>

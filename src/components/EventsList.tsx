@@ -29,6 +29,7 @@ export function EventsList({ events }: EventsListProps) {
             _id: event._id.toString(),
             name: event.name,
             type: event.type,
+            status: event.status,
             location: event.location,
             period: event.period,
             report: event.report,
