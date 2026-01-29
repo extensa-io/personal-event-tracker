@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useOptimistic } from 'react';
+import { useState } from 'react';
 import { WithId } from 'mongodb';
 import { IUser, UserRole } from '@/server/models/user';
 import { getRoleBadgeColor, getRoleDisplayName } from '@/lib/client/permissions';
@@ -10,8 +10,8 @@ interface UserManagementTableProps {
   currentUserId: string;
 }
 
-export function UserManagementTable({ users, currentUserId }: UserManagementTableProps) {
-  const [optimisticUsers, setOptimisticUsers] = useOptimistic(users);
+export function UserManagementTable({ users: initialUsers, currentUserId }: UserManagementTableProps) {
+  const [users, setUsers] = useState(initialUsers);
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -20,11 +20,10 @@ export function UserManagementTable({ users, currentUserId }: UserManagementTabl
     setError(null);
 
     // Optimistic update
-    setOptimisticUsers((prevUsers) =>
-      prevUsers.map((user) =>
-        user._id.toString() === userId ? { ...user, role: newRole } : user
-      )
-    );
+    const previousUsers = users;
+    setUsers(users.map((user) =>
+      user._id.toString() === userId ? { ...user, role: newRole } : user
+    ));
 
     try {
       const response = await fetch(`/api/admin/users/${userId}/role`, {
@@ -38,11 +37,11 @@ export function UserManagementTable({ users, currentUserId }: UserManagementTabl
         throw new Error(data.error || 'Failed to update role');
       }
 
-      // Success - the optimistic update will persist
+      // Success - the optimistic update persists
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update role');
       // Revert optimistic update
-      setOptimisticUsers(users);
+      setUsers(previousUsers);
     } finally {
       setLoading(null);
     }
@@ -77,7 +76,7 @@ export function UserManagementTable({ users, currentUserId }: UserManagementTabl
           </tr>
         </thead>
         <tbody className="bg-white divide-y divide-gray-200">
-          {optimisticUsers.map((user) => {
+          {users.map((user) => {
             const userId = user._id.toString();
             const isCurrentUser = userId === currentUserId;
             const isLoading = loading === userId;
@@ -121,7 +120,7 @@ export function UserManagementTable({ users, currentUserId }: UserManagementTabl
         </tbody>
       </table>
 
-      {optimisticUsers.length === 0 && (
+      {users.length === 0 && (
         <div className="text-center py-12 text-mongodb-slate">
           No users found.
         </div>
