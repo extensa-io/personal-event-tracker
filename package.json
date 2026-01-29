@@ -15,7 +15,8 @@
     "add-event-name-index": "npx tsx src/scripts/addEventNameIndex.ts",
     "add-event-indexes": "npx tsx src/scripts/addEventIndexes.ts",
     "migrate-roles": "npx tsx src/scripts/migrateUserRoles.ts",
-    "seed-admin": "npx tsx src/scripts/seedAdmin.ts"
+    "seed-admin": "npx tsx src/scripts/seedAdmin.ts",
+    "check-user": "npx tsx src/scripts/checkUserRole.ts"
   },
   "dependencies": {
     "@heroicons/react": "^2.1.5",
