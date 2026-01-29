@@ -1,6 +1,14 @@
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { MongoClient, Db } from 'mongodb';
-import { beforeAll, afterAll, beforeEach } from 'vitest';
+import { beforeAll, afterAll, beforeEach, vi } from 'vitest';
+
+// Mock next-auth to avoid Next.js server dependency
+vi.mock('../src/auth', () => ({
+  auth: vi.fn(() => Promise.resolve(null)),
+  signIn: vi.fn(),
+  signOut: vi.fn(),
+  handlers: {},
+}));
 
 let mongod: MongoMemoryServer;
 let client: MongoClient;

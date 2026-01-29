@@ -1,33 +1,7 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
-import { MongoMemoryServer } from 'mongodb-memory-server';
-import { MongoClient, Db } from 'mongodb';
+import { describe, it, expect } from 'vitest';
 import { UserRole } from '../src/server/models/user';
 import { createUser, getAllUsers, updateUserRole } from '../src/server/repositories/userRepository';
-
-let mongoServer: MongoMemoryServer;
-let client: MongoClient;
-let db: Db;
-
-beforeAll(async () => {
-  mongoServer = await MongoMemoryServer.create();
-  const uri = mongoServer.getUri();
-  client = new MongoClient(uri);
-  await client.connect();
-  db = client.db('test');
-
-  // Mock getDb for repositories
-  const dbModule = await import('../src/lib/db');
-  dbModule.getDb = async () => db;
-});
-
-afterAll(async () => {
-  await client.close();
-  await mongoServer.stop();
-});
-
-beforeEach(async () => {
-  await db.collection('users').deleteMany({});
-});
+import { db } from './setup';
 
 describe('Admin User Management', () => {
   it('should get all users', async () => {
