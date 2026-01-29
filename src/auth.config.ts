@@ -1,6 +1,5 @@
 import type { NextAuthConfig } from 'next-auth';
 import Google from 'next-auth/providers/google';
-import { UserRole } from '@/server/models/user';
 
 export const authConfig: NextAuthConfig = {
   trustHost: true,
@@ -32,15 +31,9 @@ export const authConfig: NextAuthConfig = {
         return true;
       }
 
-      // Admin routes require admin role
+      // Admin routes require authentication (role check happens in the page)
       if (isAdminRoute) {
-        if (!isLoggedIn) {
-          return false;
-        }
-        if (auth?.user?.role !== UserRole.Admin) {
-          return Response.redirect(new URL('/', nextUrl));
-        }
-        return true;
+        return isLoggedIn;
       }
 
       return isLoggedIn;
