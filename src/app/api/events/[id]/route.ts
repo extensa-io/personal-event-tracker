@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { withAuth } from '@/lib/auth';
+import { withAuthorization } from '@/lib/auth';
+import { Permissions } from '@/lib/permissions';
 import {
   findEventById,
   updateEvent,
@@ -9,7 +10,7 @@ import {
 type RouteParams = { params: Promise<{ id: string }> };
 
 export async function GET(request: NextRequest, { params }: RouteParams) {
-  return withAuth(request, async () => {
+  return withAuthorization(request, Permissions.READ, async () => {
     const { id } = await params;
     const event = await findEventById(id);
 
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 }
 
 export async function PUT(request: NextRequest, { params }: RouteParams) {
-  return withAuth(request, async () => {
+  return withAuthorization(request, Permissions.UPDATE, async () => {
     const { id } = await params;
     const body = await request.json();
     const event = await updateEvent(id, body);
@@ -36,7 +37,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 }
 
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
-  return withAuth(request, async () => {
+  return withAuthorization(request, Permissions.DELETE, async () => {
     const { id } = await params;
     const deleted = await deleteEvent(id);
 

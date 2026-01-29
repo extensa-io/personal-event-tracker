@@ -13,7 +13,9 @@
     "seed-presentations": "npx tsx src/scripts/seedPresentations.ts",
     "seed-user": "npx tsx src/scripts/seedUser.ts",
     "add-event-name-index": "npx tsx src/scripts/addEventNameIndex.ts",
-    "add-event-indexes": "npx tsx src/scripts/addEventIndexes.ts"
+    "add-event-indexes": "npx tsx src/scripts/addEventIndexes.ts",
+    "migrate-roles": "npx tsx src/scripts/migrateUserRoles.ts",
+    "seed-admin": "npx tsx src/scripts/seedAdmin.ts"
   },
   "dependencies": {
     "@heroicons/react": "^2.1.5",

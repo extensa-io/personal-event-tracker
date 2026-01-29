@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { withAuth } from '@/lib/auth';
+import { withAuthorization } from '@/lib/auth';
+import { Permissions } from '@/lib/permissions';
 import { findSessionsByEventId } from '@/server/repositories/sessionRepository';
 import { findEventById } from '@/server/repositories/eventRepository';
 
 type RouteParams = { params: Promise<{ id: string }> };
 
 export async function GET(request: NextRequest, { params }: RouteParams) {
-  return withAuth(request, async () => {
+  return withAuthorization(request, Permissions.READ, async () => {
     const { id: eventId } = await params;
 
     const event = await findEventById(eventId);

@@ -1,6 +1,6 @@
-import { WithId } from 'mongodb';
+import { ObjectId, WithId } from 'mongodb';
 import { getDb } from '@/lib/db';
-import { IUser } from '@/server/models/user';
+import { IUser, UserRole } from '@/server/models/user';
 
 const COLLECTION = 'users';
 
@@ -21,4 +21,19 @@ export async function createUser(data: Omit<IUser, '_id'>): Promise<WithId<IUser
   const db = await getDb();
   const result = await db.collection<IUser>(COLLECTION).insertOne(data as IUser);
   return { ...data, _id: result.insertedId } as WithId<IUser>;
+}
+
+export async function getAllUsers(): Promise<WithId<IUser>[]> {
+  const db = await getDb();
+  return db.collection<IUser>(COLLECTION).find().sort({ createdAt: -1 }).toArray();
+}
+
+export async function updateUserRole(userId: string, role: UserRole): Promise<WithId<IUser> | null> {
+  const db = await getDb();
+  const result = await db.collection<IUser>(COLLECTION).findOneAndUpdate(
+    { _id: new ObjectId(userId) },
+    { $set: { role } },
+    { returnDocument: 'after' }
+  );
+  return result;
 }

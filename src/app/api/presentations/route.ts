@@ -1,19 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { withAuth } from '@/lib/auth';
+import { withAuthorization } from '@/lib/auth';
+import { Permissions } from '@/lib/permissions';
 import {
   findAllPresentations,
   createPresentation,
 } from '@/server/repositories/presentationRepository';
 
 export async function GET(request: NextRequest) {
-  return withAuth(request, async () => {
+  return withAuthorization(request, Permissions.READ, async () => {
     const presentations = await findAllPresentations();
     return NextResponse.json(presentations);
   });
 }
 
 export async function POST(request: NextRequest) {
-  return withAuth(request, async () => {
+  return withAuthorization(request, Permissions.CREATE, async () => {
     const body = await request.json();
 
     if (!body.name) {

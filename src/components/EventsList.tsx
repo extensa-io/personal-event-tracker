@@ -1,12 +1,14 @@
 import { WithId } from 'mongodb';
 import { IEvent } from '@/server/models/event';
+import { UserRole } from '@/server/models/user';
 import { EventCard } from './EventCard';
 
 interface EventsListProps {
   events: WithId<IEvent>[];
+  userRole?: UserRole;
 }
 
-export function EventsList({ events }: EventsListProps) {
+export function EventsList({ events, userRole }: EventsListProps) {
   if (events.length === 0) {
     return (
       <div className="text-center py-16">
@@ -35,6 +37,7 @@ export function EventsList({ events }: EventsListProps) {
             report: event.report,
             sessions: event.sessions,
           }}
+          userRole={userRole}
         />
       ))}
     </div>

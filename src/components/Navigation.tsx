@@ -2,6 +2,11 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { UserRole } from '@/server/models/user';
+
+interface NavigationProps {
+  userRole?: UserRole;
+}
 
 const navItems = [
   { href: '/', label: 'Events', icon: 'calendar' },
@@ -19,10 +24,14 @@ const icons = {
   document: (
     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
   ),
+  users: (
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+  ),
 };
 
-export function Navigation() {
+export function Navigation({ userRole }: NavigationProps) {
   const pathname = usePathname();
+  const isAdmin = userRole === UserRole.Admin;
 
   return (
     <nav className="flex items-center gap-1">
@@ -62,6 +71,21 @@ export function Navigation() {
           </Link>
         );
       })}
+      {isAdmin && (
+        <Link
+          href="/admin/users"
+          className={`flex items-center gap-2 px-4 py-2 text-sm rounded-lg transition-colors ${
+            pathname.startsWith('/admin')
+              ? 'bg-mongodb-green/20 text-mongodb-green font-medium'
+              : 'text-mongodb-slate hover:text-white hover:bg-white/5'
+          }`}
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            {icons.users}
+          </svg>
+          Users
+        </Link>
+      )}
     </nav>
   );
 }

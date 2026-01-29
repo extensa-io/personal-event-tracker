@@ -1,5 +1,6 @@
 import { auth, signOut } from '@/auth';
 import { Navigation } from '@/components/Navigation';
+import { getRoleBadgeColor, getRoleDisplayName } from '@/lib/client/permissions';
 
 export default async function EventsLayout({
   children,
@@ -24,9 +25,14 @@ export default async function EventsLayout({
                   Event Tracker
                 </h1>
               </div>
-              <Navigation />
+              <Navigation userRole={session?.user?.role} />
             </div>
             <div className="flex items-center gap-6">
+              {session?.user?.role && (
+                <span className={`px-2 py-1 text-xs font-medium rounded-md ${getRoleBadgeColor(session.user.role)}`}>
+                  {getRoleDisplayName(session.user.role)}
+                </span>
+              )}
               <span className="text-sm text-mongodb-slate">{session?.user?.email}</span>
               <form
                 action={async () => {

@@ -1,19 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ObjectId } from 'mongodb';
-import { withAuth } from '@/lib/auth';
+import { withAuthorization } from '@/lib/auth';
+import { Permissions } from '@/lib/permissions';
 import { findAllEvents, createEvent } from '@/server/repositories/eventRepository';
 import { findPresentationByName } from '@/server/repositories/presentationRepository';
 import { EventType, EventStatus, PresenterName, PresenterRole, Region } from '@/server/models/enums';
 
 export async function GET(request: NextRequest) {
-  return withAuth(request, async () => {
+  return withAuthorization(request, Permissions.READ, async () => {
     const events = await findAllEvents();
     return NextResponse.json(events);
   });
 }
 
 export async function POST(request: NextRequest) {
-  return withAuth(request, async () => {
+  return withAuthorization(request, Permissions.CREATE, async () => {
     const body = await request.json();
 
     if (!body.name || !body.period?.date || !body.period?.fiscalYear) {

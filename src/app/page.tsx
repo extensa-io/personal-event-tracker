@@ -6,14 +6,16 @@ import { getCurrentFiscalYear, getFiscalYearOptions } from '@/lib/fiscal-year';
 import { FiltersDropdown } from '@/components/FiltersDropdown';
 import { EventsList } from '@/components/EventsList';
 import { Navigation } from '@/components/Navigation';
+import { canCreateContent, getRoleBadgeColor, getRoleDisplayName } from '@/lib/client/permissions';
 
 interface PageProps {
   searchParams: Promise<{ fy?: string; q?: string }>;
 }
 
 async function EventsContent({ fy, quarter }: { fy: string; quarter: string }) {
+  const session = await auth();
   const events = await getEventsByFiscalYear(fy, quarter);
-  return <EventsList events={events} />;
+  return <EventsList events={events} userRole={session?.user?.role} />;
 }
 
 export default async function HomePage({ searchParams }: PageProps) {
@@ -41,9 +43,14 @@ export default async function HomePage({ searchParams }: PageProps) {
                   Event Tracker
                 </h1>
               </div>
-              <Navigation />
+              <Navigation userRole={session?.user?.role} />
             </div>
             <div className="flex items-center gap-6">
+              {session?.user?.role && (
+                <span className={`px-2 py-1 text-xs font-medium rounded-md ${getRoleBadgeColor(session.user.role)}`}>
+                  {getRoleDisplayName(session.user.role)}
+                </span>
+              )}
               <span className="text-sm text-mongodb-slate">{session?.user?.email}</span>
               <form
                 action={async () => {
@@ -73,15 +80,17 @@ export default async function HomePage({ searchParams }: PageProps) {
             />
           </Suspense>
 
-          <Link
-            href="/events/new"
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-mongodb-green text-mongodb-evergreen font-medium rounded-lg hover:bg-mongodb-green/90 transition-colors"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-            </svg>
-            Add Event
-          </Link>
+          {canCreateContent(session?.user?.role) && (
+            <Link
+              href="/events/new"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-mongodb-green text-mongodb-evergreen font-medium rounded-lg hover:bg-mongodb-green/90 transition-colors"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+              </svg>
+              Add Event
+            </Link>
+          )}
         </div>
 
         <Suspense

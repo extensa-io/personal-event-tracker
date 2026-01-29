@@ -12,6 +12,8 @@ function ErrorContent() {
     switch (error) {
       case 'AccessDenied':
         return 'Your email is not authorized to access this application. Please contact the administrator.';
+      case 'InvalidDomain':
+        return 'Only @mongodb.com email addresses are allowed to sign in. Please use your MongoDB corporate account.';
       case 'Configuration':
         return 'There is a problem with the server configuration.';
       default:

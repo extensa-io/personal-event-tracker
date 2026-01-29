@@ -2,6 +2,9 @@ import { createHash, randomBytes } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getDb } from './db';
 import { IApiKey } from '@/server/models/apiKey';
+import { UserRole } from '@/server/models/user';
+import { Permission, hasPermission } from './permissions';
+import { auth } from '@/auth';
 
 export function hashApiKey(key: string): string {
   return createHash('sha256').update(key).digest('hex');
@@ -26,6 +29,70 @@ export async function validateApiKey(key: string): Promise<IApiKey | null> {
   return apiKey;
 }
 
+export interface AuthContext {
+  source: 'session' | 'apikey';
+  role: UserRole;
+  userId?: string;
+}
+
+export async function withAuthorization(
+  request: NextRequest,
+  requiredPermission: Permission,
+  handler: (context: AuthContext) => Promise<NextResponse>
+): Promise<NextResponse> {
+  // Try API key authentication first
+  const authHeader = request.headers.get('authorization');
+
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.substring(7);
+    const apiKey = await validateApiKey(token);
+
+    if (apiKey) {
+      // API keys have editor permissions (backward compatible)
+      const context: AuthContext = {
+        source: 'apikey',
+        role: UserRole.Editor
+      };
+
+      if (hasPermission(context.role, requiredPermission)) {
+        return handler(context);
+      }
+
+      return NextResponse.json(
+        { error: 'Insufficient permissions' },
+        { status: 403 }
+      );
+    }
+  }
+
+  // Fall back to session authentication
+  const session = await auth();
+
+  if (!session?.user) {
+    return NextResponse.json(
+      { error: 'Authentication required' },
+      { status: 401 }
+    );
+  }
+
+  const context: AuthContext = {
+    source: 'session',
+    role: session.user.role,
+    userId: session.user.id
+  };
+
+  // Check if user has required permission
+  if (!hasPermission(context.role, requiredPermission)) {
+    return NextResponse.json(
+      { error: 'Insufficient permissions' },
+      { status: 403 }
+    );
+  }
+
+  return handler(context);
+}
+
+// Keep withAuth for backward compatibility (maps to editor permissions)
 export async function withAuth(
   request: NextRequest,
   handler: () => Promise<NextResponse>
