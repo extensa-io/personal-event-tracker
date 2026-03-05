@@ -63,13 +63,13 @@ export async function createEvent(data: EventFormData) {
     try {
       const stats = await getBadgeStatsByUrls(badgeLinks);
       badgedUsers = stats.badgedUsers;
-      // Update badge totalEarned from skills DB
-      const badgeLookup = new Map(stats.badges.map(b => [b.link, b.totalEarned]));
+      // Update badge name and totalEarned from skills DB
+      const badgeLookup = new Map(stats.badges.map(b => [b.link, { totalEarned: b.totalEarned, name: b.name }]));
       for (const session of data.sessions || []) {
-        session.badges = (session.badges as { name: string; link: string; totalEarned: number }[]).map(badge => ({
-          ...badge,
-          totalEarned: badge.link ? (badgeLookup.get(badge.link) ?? badge.totalEarned) : badge.totalEarned,
-        }));
+        session.badges = (session.badges as { name: string; link: string; totalEarned: number }[]).map(badge => {
+          const updated = badge.link ? badgeLookup.get(badge.link) : undefined;
+          return { ...badge, ...(updated ? { name: updated.name, totalEarned: updated.totalEarned } : {}) };
+        });
       }
     } catch {
       // Skills DB unavailable, continue with manual values
@@ -132,13 +132,13 @@ export async function updateEvent(id: string, data: EventFormData) {
     try {
       const stats = await getBadgeStatsByUrls(badgeLinks);
       badgedUsers = stats.badgedUsers;
-      // Update badge totalEarned from skills DB
-      const badgeLookup = new Map(stats.badges.map(b => [b.link, b.totalEarned]));
+      // Update badge name and totalEarned from skills DB
+      const badgeLookup = new Map(stats.badges.map(b => [b.link, { totalEarned: b.totalEarned, name: b.name }]));
       for (const session of data.sessions || []) {
-        session.badges = (session.badges as { name: string; link: string; totalEarned: number }[]).map(badge => ({
-          ...badge,
-          totalEarned: badge.link ? (badgeLookup.get(badge.link) ?? badge.totalEarned) : badge.totalEarned,
-        }));
+        session.badges = (session.badges as { name: string; link: string; totalEarned: number }[]).map(badge => {
+          const updated = badge.link ? badgeLookup.get(badge.link) : undefined;
+          return { ...badge, ...(updated ? { name: updated.name, totalEarned: updated.totalEarned } : {}) };
+        });
       }
     } catch {
       // Skills DB unavailable, continue with manual values

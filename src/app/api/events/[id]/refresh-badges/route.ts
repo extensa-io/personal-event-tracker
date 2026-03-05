@@ -30,14 +30,17 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
     const { badges: updatedBadges, badgedUsers } = await getBadgeStatsByUrls(badgeLinks);
 
-    const badgeLookup = new Map(updatedBadges.map(b => [b.link, b.totalEarned]));
+    const badgeLookup = new Map(updatedBadges.map(b => [b.link, { totalEarned: b.totalEarned, name: b.name }]));
 
     const updatedSessions = event.sessions.map(session => ({
       ...session,
-      badges: (session.badges || []).map(badge => ({
-        ...badge,
-        totalEarned: badge.link ? (badgeLookup.get(badge.link) ?? badge.totalEarned) : badge.totalEarned,
-      })),
+      badges: (session.badges || []).map(badge => {
+        const updated = badge.link ? badgeLookup.get(badge.link) : undefined;
+        return {
+          ...badge,
+          ...(updated ? { name: updated.name, totalEarned: updated.totalEarned } : {}),
+        };
+      }),
     }));
 
     const totalBadges = updatedSessions.reduce((sum, session) =>

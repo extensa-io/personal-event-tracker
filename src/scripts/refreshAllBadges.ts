@@ -109,12 +109,18 @@ async function main() {
 
         const oldCount = event.sessions[bl.sessionIdx].badges[bl.badgeIdx].totalEarned || 0;
         const newCount = uniqueEmails.size;
+        const officialName = deliveries.length > 0 ? (deliveries[0].badge as string) : bl.name;
+        const oldName = event.sessions[bl.sessionIdx].badges[bl.badgeIdx].name;
 
-        badgeResults.push({ link: bl.link, oldCount, newCount, name: bl.name });
+        badgeResults.push({ link: bl.link, oldCount, newCount, name: officialName });
 
         if (oldCount !== newCount) {
           anyChanged = true;
           event.sessions[bl.sessionIdx].badges[bl.badgeIdx].totalEarned = newCount;
+        }
+        if (oldName !== officialName) {
+          anyChanged = true;
+          event.sessions[bl.sessionIdx].badges[bl.badgeIdx].name = officialName;
         }
       }
 
