@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { auth } from '@/auth';
 import { getEventById } from '@/lib/events';
-import { canManageUsers } from '@/lib/client/permissions';
+import { canEditContent } from '@/lib/client/permissions';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -35,7 +35,7 @@ export default async function EventDetailPage({ params }: PageProps) {
           <div className="bg-mongodb-evergreen px-8 py-6">
             <div className="flex items-start justify-between gap-4 mb-2">
               <h1 className="text-3xl font-bold text-white">{event.name}</h1>
-              {canManageUsers(session?.user?.role) && (
+              {canEditContent(session?.user?.role) && (
                 <Link
                   href={`/events/${id}/edit`}
                   className="inline-flex items-center gap-2 px-4 py-2 bg-mongodb-green text-mongodb-evergreen text-sm font-medium rounded-lg hover:bg-mongodb-green/90 transition-colors shrink-0"
