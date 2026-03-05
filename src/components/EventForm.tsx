@@ -165,24 +165,19 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
         return;
       }
       const data = await res.json();
-      // Update sessions with refreshed badge counts
-      const updatedSessions = sessions.map(s => {
-        const matchingSession = data.sessions?.find(
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          (ds: any) => ds.badges?.some((b: Badge) =>
-            s.badges.some(sb => sb.link === b.link)
-          )
-        );
-        if (!matchingSession) return s;
-        return {
-          ...s,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          badges: s.badges.map(b => {
-            const updated = matchingSession.badges?.find((ub: Badge) => ub.link === b.link);
-            return updated ? { ...b, name: updated.name, totalEarned: updated.totalEarned } : b;
-          }),
-        };
-      });
+      // Replace sessions state with refreshed data from the API
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const updatedSessions: SessionItem[] = (data.sessions || []).map((ds: any) => ({
+        presentationName: ds.presentation?.name || '',
+        presenterName: ds.presenter?.name || '',
+        presenterRole: ds.presenter?.role || '',
+        link: ds.link || '',
+        badges: (ds.badges || []).map((b: Badge) => ({
+          name: b.name || '',
+          link: b.link || '',
+          totalEarned: b.totalEarned || 0,
+        })),
+      }));
       setSessions(updatedSessions);
       setBadgedAttendees(data.badgedUsers);
     } finally {
