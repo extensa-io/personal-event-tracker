@@ -71,8 +71,8 @@ export async function createEvent(data: EventFormData) {
           return { ...badge, ...(updated ? { name: updated.name, totalEarned: updated.totalEarned } : {}) };
         });
       }
-    } catch {
-      // Skills DB unavailable, continue with manual values
+    } catch (err) {
+      console.error('[createEvent] Skills DB fetch failed:', err);
     }
   }
 
@@ -140,8 +140,8 @@ export async function updateEvent(id: string, data: EventFormData) {
           return { ...badge, ...(updated ? { name: updated.name, totalEarned: updated.totalEarned } : {}) };
         });
       }
-    } catch {
-      // Skills DB unavailable, continue with manual values
+    } catch (err) {
+      console.error('[updateEvent] Skills DB fetch failed:', err);
     }
   }
 
