@@ -80,10 +80,7 @@ export default async function PlansPage() {
 
       <main className="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between mb-8">
-          <div>
-            <h2 className="text-2xl font-bold text-mongodb-evergreen">Enablement Plans</h2>
-            <p className="text-sm text-mongodb-slate mt-1">Group related events to see consolidated stats</p>
-          </div>
+          <h2 className="text-2xl font-bold text-mongodb-evergreen">Enablement Plans</h2>
 
           {canCreateContent(session?.user?.role) && (
             <Link

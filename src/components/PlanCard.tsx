@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import type { PlanWithStats } from '@/lib/plans';
 import { UserRole } from '@/server/models/user';
 import { canDeleteContent } from '@/lib/client/permissions';
@@ -109,22 +110,30 @@ export function PlanCard({ plan, userRole }: PlanCardProps) {
         {showEvents && (
           <div className="mt-3 space-y-2 pl-6">
             {plan.events.map(event => (
-              <div key={event._id} className="flex items-center justify-between py-2 px-3 bg-gray-50 rounded-lg">
-                <div>
+              <Link key={event._id} href={`/events/${event._id}`} className="flex items-center justify-between py-2 px-3 bg-gray-50 rounded-lg hover:bg-mongodb-green/5 transition-colors">
+                <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-mongodb-evergreen">{event.name}</p>
                   <p className="text-xs text-mongodb-slate">
                     {event.location.virtual ? 'Virtual' : `${event.location.city}, ${event.location.country}`}
                     {' · '}{event.period.date}
                   </p>
                 </div>
-                <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full ${
-                  event.status === 'Completed' ? 'bg-green-100 text-green-700' :
-                  event.status === 'In Progress' ? 'bg-amber-100 text-amber-700' :
-                  'bg-blue-100 text-blue-700'
-                }`}>
-                  {event.status}
-                </span>
-              </div>
+                <div className="flex items-center gap-3 shrink-0">
+                  {event.stats.totalAttendees > 0 && (
+                    <span className="text-xs text-mongodb-slate">{event.stats.totalAttendees} att.</span>
+                  )}
+                  {event.stats.badgedAttendees > 0 && (
+                    <span className="text-xs text-mongodb-forest font-medium">{event.stats.badgedAttendees} badged</span>
+                  )}
+                  <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full ${
+                    event.status === 'Completed' ? 'bg-green-100 text-green-700' :
+                    event.status === 'In Progress' ? 'bg-amber-100 text-amber-700' :
+                    'bg-blue-100 text-blue-700'
+                  }`}>
+                    {event.status}
+                  </span>
+                </div>
+              </Link>
             ))}
           </div>
         )}

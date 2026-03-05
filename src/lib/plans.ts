@@ -40,6 +40,7 @@ export interface PlanWithStats {
     status: string;
     period: { date: string; fiscalYear: string; quarter: string };
     location: { virtual?: boolean; city: string; country: string };
+    stats: { totalAttendees: number; badgedAttendees: number; totalBadges: number };
   }[];
   stats: {
     totalAttendees: number;
@@ -57,7 +58,7 @@ export async function getPlansWithStats(): Promise<PlanWithStats[]> {
   for (const plan of plans) {
     const events = await db.collection<IEvent>('events')
       .find({ _id: { $in: plan.eventIds } })
-      .sort({ 'period.date': -1 })
+      .sort({ 'period.date': 1 })
       .toArray();
 
     // Consolidated stats: sum badges, deduplicate badged users by email
@@ -85,6 +86,11 @@ export async function getPlansWithStats(): Promise<PlanWithStats[]> {
         status: e.status,
         period: e.period,
         location: { virtual: e.location.virtual, city: e.location.city, country: e.location.country },
+        stats: {
+          totalAttendees: e.report?.attendees?.total || 0,
+          badgedAttendees: e.badgedUsers?.length || 0,
+          totalBadges: e.report?.attendees?.badges || 0,
+        },
       })),
       stats: {
         totalAttendees,
