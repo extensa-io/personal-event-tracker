@@ -293,15 +293,18 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
             <label htmlFor="language" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
               Language *
             </label>
-            <input
-              type="text"
+            <select
               id="language"
               name="language"
               required
               defaultValue={event?.language || 'English'}
-              className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
-              placeholder="e.g., English"
-            />
+              className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent cursor-pointer"
+            >
+              <option value="English">English</option>
+              <option value="Spanish">Spanish</option>
+              <option value="French">French</option>
+              <option value="Portuguese">Portuguese</option>
+            </select>
           </div>
 
           <div className="md:col-span-2">
