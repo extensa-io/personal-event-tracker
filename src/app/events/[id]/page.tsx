@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { auth } from '@/auth';
 import { getEventById } from '@/lib/events';
+import { canManageUsers } from '@/lib/client/permissions';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -8,7 +10,7 @@ interface PageProps {
 
 export default async function EventDetailPage({ params }: PageProps) {
   const { id } = await params;
-  const event = await getEventById(id);
+  const [event, session] = await Promise.all([getEventById(id), auth()]);
 
   if (!event) {
     notFound();
@@ -31,7 +33,20 @@ export default async function EventDetailPage({ params }: PageProps) {
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
           {/* Header */}
           <div className="bg-mongodb-evergreen px-8 py-6">
-            <h1 className="text-3xl font-bold text-white mb-2">{event.name}</h1>
+            <div className="flex items-start justify-between gap-4 mb-2">
+              <h1 className="text-3xl font-bold text-white">{event.name}</h1>
+              {canManageUsers(session?.user?.role) && (
+                <Link
+                  href={`/events/${id}/edit`}
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-mongodb-green text-mongodb-evergreen text-sm font-medium rounded-lg hover:bg-mongodb-green/90 transition-colors shrink-0"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                  </svg>
+                  Edit Event
+                </Link>
+              )}
+            </div>
             <div className="flex flex-wrap gap-4 text-sm">
               <span className="inline-flex items-center px-3 py-1 bg-mongodb-green text-mongodb-evergreen rounded-full font-medium">
                 {event.type}
