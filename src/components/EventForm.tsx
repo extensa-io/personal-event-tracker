@@ -179,7 +179,7 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           badges: s.badges.map(b => {
             const updated = matchingSession.badges?.find((ub: Badge) => ub.link === b.link);
-            return updated ? { ...b, totalEarned: updated.totalEarned } : b;
+            return updated ? { ...b, name: updated.name, totalEarned: updated.totalEarned } : b;
           }),
         };
       });
