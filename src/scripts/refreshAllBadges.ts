@@ -34,6 +34,16 @@ function extractCourseSlug(badgeLink: string): string {
   return match ? match[1] : path;
 }
 
+function humanizeSlug(slug: string): string {
+  const namepart = slug.replace(/-(on-demand|instructor-led)-.+$/, '');
+  const lowercaseWords = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'from', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
+  const uppercaseWords: Record<string, string> = { mongodb: 'MongoDB', crud: 'CRUD', sql: 'SQL', api: 'API', nosql: 'NoSQL', rdbms: 'RDBMS' };
+  return namepart
+    .split('-')
+    .map((w, i) => uppercaseWords[w] || (i > 0 && lowercaseWords.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(' ');
+}
+
 function buildPrefixFilter(slug: string) {
   const prefix = `/learn/course/${slug}/`;
   return {
@@ -109,7 +119,7 @@ async function main() {
 
         const oldCount = event.sessions[bl.sessionIdx].badges[bl.badgeIdx].totalEarned || 0;
         const newCount = uniqueEmails.size;
-        const officialName = deliveries.length > 0 ? (deliveries[0].badge as string) : bl.name;
+        const officialName = deliveries.length > 0 ? (deliveries[0].badge as string) : humanizeSlug(slug);
         const oldName = event.sessions[bl.sessionIdx].badges[bl.badgeIdx].name;
 
         badgeResults.push({ link: bl.link, oldCount, newCount, name: officialName });

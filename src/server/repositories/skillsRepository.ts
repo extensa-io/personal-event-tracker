@@ -32,6 +32,16 @@ function extractCourseSlug(badgeLink: string): string {
   return match ? match[1] : path;
 }
 
+function humanizeSlug(slug: string): string {
+  const namepart = slug.replace(/-(on-demand|instructor-led)-.+$/, '');
+  const lowercase = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'from', 'in', 'of', 'on', 'or', 'the', 'to', 'with']);
+  const uppercase: Record<string, string> = { mongodb: 'MongoDB', crud: 'CRUD', sql: 'SQL', api: 'API', nosql: 'NoSQL', rdbms: 'RDBMS' };
+  return namepart
+    .split('-')
+    .map((w, i) => uppercase[w] || (i > 0 && lowercase.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(' ');
+}
+
 function buildPrefixFilter(slug: string) {
   // Index range scan: uses {assessmentUrl, passed} compound index on deliveries.
   // Prefix "/learn/course/{slug}/" is bounded by $gte and $lt with next ascii char after "/".
@@ -83,8 +93,8 @@ export async function getBadgeStatsByUrls(
       }
     }
 
-    // Use the official badge name from the skills DB if available
-    const officialName = deliveries.length > 0 ? deliveries[0].badge : badge.name;
+    // Use the official badge name from the skills DB, or derive from slug
+    const officialName = deliveries.length > 0 ? deliveries[0].badge : humanizeSlug(slug);
 
     badges.push({
       name: officialName,
