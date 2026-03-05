@@ -1,0 +1,1311 @@
+{
+  "_id": {
+    "$oid": "687f711798243ac9449f0253"
+  },
+  "assessmentUrl": "/learn/course/skill-trainer/skill-trainer/skill-check",
+  "badge": "Skill Trainer",
+  "completedAt": {
+    "$date": "2025-07-22T11:08:06.361Z"
+  },
+  "details": {
+    "accommodations": {},
+    "agreement_responses": [],
+    "change_logs": [],
+    "comments": [],
+    "completed_at": "2025-07-22T11:08:06.361822",
+    "created_at": "2025-07-22T11:05:25.641747",
+    "cutscore": {
+      "description": "Cutscore Skill Trainer MongoDB Skill Badge",
+      "name": "Cutscore Skill Trainer MongoDB Skill Badge",
+      "score": 80
+    },
+    "estimated_ability": null,
+    "exam": {
+      "display_name": "",
+      "id": "f16d028e-b3ff-494f-b407-9eba2b2b0278",
+      "meta": {
+        "scorpion": {
+          "custom": {
+            "37666738-b213-45e2-bfa1-dd9cae7f3387": {
+              "by_option": false,
+              "description": "",
+              "extendable": false,
+              "force_version": false,
+              "id": "37666738-b213-45e2-bfa1-dd9cae7f3387",
+              "name": "Overall Rationale",
+              "option_order": [],
+              "pinned": true,
+              "preview": false,
+              "replaced_options": {},
+              "required": false,
+              "set_content_area": false,
+              "set_difficulty": false,
+              "type": "text"
+            },
+            "798f323b-f441-4bf2-a5e8-53f41950c86d": {
+              "by_option": false,
+              "description": "",
+              "extendable": false,
+              "force_version": false,
+              "id": "798f323b-f441-4bf2-a5e8-53f41950c86d",
+              "name": "Objective",
+              "option_order": [
+                "32cabec3-51c1-43ca-952f-7dac94fa7b1b",
+                "945f5a5f-9ef5-4f43-9a26-1a6c2241e212",
+                "a5771195-b20e-457c-b296-0fa2f0331a49",
+                "e8ba1adf-f76a-4ad5-af38-8bfbcc1c8830",
+                "1753a5a5-8ed7-404d-a834-d20bdb2380bd",
+                "bd7b2e7f-d13b-4411-9dca-7dc78bb991ec",
+                "4c0db4ed-f2f3-4717-a617-e9a8d148e316",
+                "6ff1b6fb-d05c-4879-9eae-05f1e561e0ab",
+                "b497d180-6915-45a0-a8ad-bd4fb740acd5",
+                "f184d99d-af31-4617-b5e1-c62cab804f6b",
+                "54026ec8-4042-4284-b79b-35d7f7577b95",
+                "056fc907-21b9-455c-9dfd-2c47828ce9e0"
+              ],
+              "options": {
+                "056fc907-21b9-455c-9dfd-2c47828ce9e0": {
+                  "color": null,
+                  "description": "",
+                  "id": "056fc907-21b9-455c-9dfd-2c47828ce9e0",
+                  "lock": false,
+                  "preview_text": "",
+                  "target": null,
+                  "text": "3.2 Implement short-term memory for AI-agent using MongoDB."
+                },
+                "1753a5a5-8ed7-404d-a834-d20bdb2380bd": {
+                  "id": "1753a5a5-8ed7-404d-a834-d20bdb2380bd",
+                  "is_divider": true,
+                  "text": "Understand how tools are called by agents"
+                },
+                "32cabec3-51c1-43ca-952f-7dac94fa7b1b": {
+                  "id": "32cabec3-51c1-43ca-952f-7dac94fa7b1b",
+                  "is_divider": true,
+                  "text": "Create a multi-tool AI-Agent that leverages MongoDB Vector Search"
+                },
+                "4c0db4ed-f2f3-4717-a617-e9a8d148e316": {
+                  "color": null,
+                  "description": "",
+                  "id": "4c0db4ed-f2f3-4717-a617-e9a8d148e316",
+                  "lock": false,
+                  "preview_text": "",
+                  "target": null,
+                  "text": "2.2 Understand the role of retrieval tools in an AI agent"
+                },
+                "54026ec8-4042-4284-b79b-35d7f7577b95": {
+                  "color": null,
+                  "description": "",
+                  "id": "54026ec8-4042-4284-b79b-35d7f7577b95",
+                  "lock": false,
+                  "preview_text": "",
+                  "target": null,
+                  "text": "3.1 Define what short-term and long-term is for AI-agents."
+                },
+                "6ff1b6fb-d05c-4879-9eae-05f1e561e0ab": {
+                  "color": null,
+                  "description": "",
+                  "id": "6ff1b6fb-d05c-4879-9eae-05f1e561e0ab",
+                  "lock": false,
+                  "preview_text": "",
+                  "target": null,
+                  "text": "2.3 Define what function calling is in the context LLMs."
+                },
+                "945f5a5f-9ef5-4f43-9a26-1a6c2241e212": {
+                  "color": null,
+                  "description": "",
+                  "id": "945f5a5f-9ef5-4f43-9a26-1a6c2241e212",
+                  "lock": false,
+                  "preview_text": "",
+                  "target": null,
+                  "text": "1.1 Define the core elements of an AI agent: reasoning, tools, memory."
+                },
+                "a5771195-b20e-457c-b296-0fa2f0331a49": {
+                  "color": null,
+                  "description": "",
+                  "id": "a5771195-b20e-457c-b296-0fa2f0331a49",
+                  "lock": false,
+                  "preview_text": "",
+                  "target": null,
+                  "text": "1.2 Understand how MongoDB can be used with AI agents."
+                },
+                "b497d180-6915-45a0-a8ad-bd4fb740acd5": {
+                  "color": null,
+                  "description": "",
+                  "id": "b497d180-6915-45a0-a8ad-bd4fb740acd5",
+                  "lock": false,
+                  "preview_text": "",
+                  "target": null,
+                  "text": "2.4 Define what a cyclical graph is."
+                },
+                "bd7b2e7f-d13b-4411-9dca-7dc78bb991ec": {
+                  "color": null,
+                  "description": "",
+                  "id": "bd7b2e7f-d13b-4411-9dca-7dc78bb991ec",
+                  "lock": false,
+                  "preview_text": "",
+                  "target": null,
+                  "text": "2.1 Define what a tool is in the context of an AI agent."
+                },
+                "e8ba1adf-f76a-4ad5-af38-8bfbcc1c8830": {
+                  "color": null,
+                  "description": "",
+                  "id": "e8ba1adf-f76a-4ad5-af38-8bfbcc1c8830",
+                  "lock": false,
+                  "preview_text": "",
+                  "target": null,
+                  "text": "1.3 Plan what an AI Agent’s tasks will be and identify the data needed to perform the tasks."
+                },
+                "f184d99d-af31-4617-b5e1-c62cab804f6b": {
+                  "id": "f184d99d-af31-4617-b5e1-c62cab804f6b",
+                  "is_divider": true,
+                  "text": "Define what is memory for AI-agents"
+                }
+              },
+              "pinned": true,
+              "preview": true,
+              "replaced_options": {},
+              "required": false,
+              "set_content_area": true,
+              "set_difficulty": false,
+              "type": "select_one"
+            },
+            "acff7091-5c65-4b5e-9bef-99027256c8ea": {
+              "by_option": false,
+              "description": "",
+              "extendable": false,
+              "force_version": true,
+              "id": "acff7091-5c65-4b5e-9bef-99027256c8ea",
+              "name": "Status",
+              "option_order": [
+                "9e352fbd-2d95-41f7-9199-d0baeda7e71b",
+                "006b1134-988f-4e61-b44e-b61a763c1bbb",
+                "c8255fbd-830e-44ab-8bd1-006583abaf16",
+                "79726e6d-cccd-4328-bba3-a93ef047d0f2"
+              ],
+              "options": {
+                "006b1134-988f-4e61-b44e-b61a763c1bbb": {
+                  "color": null,
+                  "description": "",
+                  "id": "006b1134-988f-4e61-b44e-b61a763c1bbb",
+                  "lock": false,
+                  "preview_text": "",
+                  "target": null,
+                  "text": "Ready for Review"
+                },
+                "79726e6d-cccd-4328-bba3-a93ef047d0f2": {
+                  "color": null,
+                  "description": "",
+                  "id": "79726e6d-cccd-4328-bba3-a93ef047d0f2",
+                  "lock": false,
+                  "preview_text": "",
+                  "target": null,
+                  "text": "Approved for Use"
+                },
+                "9e352fbd-2d95-41f7-9199-d0baeda7e71b": {
+                  "color": null,
+                  "description": "",
+                  "id": "9e352fbd-2d95-41f7-9199-d0baeda7e71b",
+                  "lock": false,
+                  "preview_text": "",
+                  "target": null,
+                  "text": "Draft"
+                },
+                "c8255fbd-830e-44ab-8bd1-006583abaf16": {
+                  "color": null,
+                  "description": "",
+                  "id": "c8255fbd-830e-44ab-8bd1-006583abaf16",
+                  "lock": false,
+                  "preview_text": "",
+                  "target": null,
+                  "text": "Final Review"
+                }
+              },
+              "pinned": true,
+              "preview": true,
+              "replaced_options": {},
+              "required": false,
+              "set_content_area": false,
+              "set_difficulty": false,
+              "type": "select_one"
+            },
+            "e702b5fe-3c49-4f7c-a07c-b5129daf9731": {
+              "by_option": false,
+              "description": "",
+              "extendable": false,
+              "force_version": false,
+              "id": "e702b5fe-3c49-4f7c-a07c-b5129daf9731",
+              "name": "Internal Notes",
+              "option_order": [],
+              "pinned": true,
+              "preview": false,
+              "replaced_options": {},
+              "required": false,
+              "set_content_area": false,
+              "set_difficulty": false,
+              "type": "text"
+            }
+          },
+          "custom_field_order": [
+            "798f323b-f441-4bf2-a5e8-53f41950c86d",
+            "acff7091-5c65-4b5e-9bef-99027256c8ea",
+            "37666738-b213-45e2-bfa1-dd9cae7f3387",
+            "e702b5fe-3c49-4f7c-a07c-b5129daf9731"
+          ],
+          "description": "",
+          "identifier": "",
+          "status": "active"
+        }
+      },
+      "name": "Skill Badge: Skill Trainer",
+      "organization_id": "992944ff-cd12-45ad-92ed-3c2ab364ffcd",
+      "settings": {
+        "adjust_time_after_disconnect": true,
+        "background_color": "#e6f0ed",
+        "bulk_proctors": [],
+        "button_color": "#02684B",
+        "button_style": null,
+        "calculator": false,
+        "comments": false,
+        "content_area_split_char": "|",
+        "cutscores": [
+          {
+            "description": "Cutscore Skill Trainer MongoDB Skill Badge",
+            "name": "Cutscore Skill Trainer MongoDB Skill Badge",
+            "score": 80
+          }
+        ],
+        "default_language": "English",
+        "description": "",
+        "enable_sections": false,
+        "end_early": false,
+        "exam_review_enabled": false,
+        "examinee_schema": [
+          {
+            "key": "Exam Name",
+            "preview": false,
+            "required": false,
+            "type": "text"
+          },
+          {
+            "key": "firstName",
+            "preview": true,
+            "required": false,
+            "type": "name"
+          },
+          {
+            "key": "lastName",
+            "preview": true,
+            "required": false,
+            "type": "name"
+          },
+          {
+            "key": "email",
+            "preview": true,
+            "required": false,
+            "type": "text"
+          },
+          {
+            "key": "leanerid",
+            "preview": true,
+            "required": false,
+            "type": "text"
+          }
+        ],
+        "feedback_enabled": false,
+        "feedback_hide_key": false,
+        "flow": [
+          {
+            "agreement_id": null,
+            "form_order": null,
+            "settings": {
+              "connectivity_checks": [],
+              "readiness_checklist": []
+            },
+            "survey_id": null,
+            "type": "readiness_check"
+          },
+          {
+            "agreement_id": null,
+            "form_order": "random",
+            "settings": null,
+            "survey_id": null,
+            "type": "main"
+          },
+          {
+            "agreement_id": null,
+            "form_order": null,
+            "settings": {
+              "conditions": []
+            },
+            "survey_id": null,
+            "type": "conclusion"
+          }
+        ],
+        "font": null,
+        "hide_navigation": false,
+        "instructions": "",
+        "interface_version": null,
+        "item_defaults": {
+          "settings": {
+            "build_list": {
+              "key": [
+                null,
+                null,
+                null,
+                null
+              ],
+              "points": 1,
+              "presentation_order": "random",
+              "scoring": "default",
+              "type": "build_list",
+              "weights": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "domc": {
+              "correct_distractors": null,
+              "correct_keys": null,
+              "distractors_to_present": null,
+              "extra_option_prob": 0.5,
+              "key": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "keys_to_present": null,
+              "missed_distractors": 1,
+              "missed_keys": 1,
+              "points": 1,
+              "presentation_order": "random",
+              "scoring": "default",
+              "type": "domc"
+            },
+            "essay": {
+              "points": 1,
+              "scoring": "default",
+              "type": "essay"
+            },
+            "external": {
+              "key": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "points": 1,
+              "scoring": "default",
+              "type": "external"
+            },
+            "fill_in_the_blanks": {
+              "points": 1,
+              "scoring": "default",
+              "type": "fill_in_the_blanks"
+            },
+            "hotspot": {
+              "cutscore_min": null,
+              "key": [],
+              "num_selections": 0,
+              "points": 1,
+              "scoring": "default",
+              "spots": [],
+              "type": "hotspot",
+              "weights": []
+            },
+            "likert": {
+              "key": null,
+              "option_order": "desc",
+              "points": 1,
+              "scoring": "default",
+              "type": "likert"
+            },
+            "matching": {
+              "cutscore_min": null,
+              "key": [
+                null,
+                null,
+                null,
+                null
+              ],
+              "match_max_uses": [],
+              "points": 1,
+              "presentation_order": "random",
+              "scoring": "default",
+              "type": "matching",
+              "weights": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "multiple_choice": {
+              "cutscore_min": null,
+              "distractors_to_present": null,
+              "key": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "keys_to_present": null,
+              "points": 1,
+              "presentation_order": "default",
+              "scoring": "default",
+              "select_all_that_apply": false,
+              "type": "multiple_choice",
+              "weights": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "scale": {
+              "bounds": [
+                1,
+                10
+              ],
+              "key": null,
+              "method": null,
+              "points": 1,
+              "scoring": "default",
+              "type": "scale"
+            },
+            "short_answer": {
+              "key": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "method": "exact",
+              "points": 1,
+              "scoring": "default",
+              "type": "short_answer",
+              "weights": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "smart": {
+              "points": 1,
+              "type": "smart"
+            },
+            "true_false": {
+              "key": 1,
+              "points": 1,
+              "scoring": "default",
+              "type": "true_false"
+            }
+          }
+        },
+        "item_reference_required": false,
+        "item_writing_instructions": "",
+        "launchpads": [],
+        "lti_map": {
+          "lis_person_contact_email_primary": "",
+          "lis_person_name_family": "",
+          "lis_person_name_full": "",
+          "lis_person_name_given": ""
+        },
+        "lti_tags": [],
+        "mark_and_review": true,
+        "max_error": null,
+        "max_items": null,
+        "min_items": null,
+        "mode": "linear",
+        "naming_scheme_advanced": false,
+        "naming_scheme_compiled": "SBBAAWM {{ item_count() }}",
+        "naming_scheme_segments": [
+          {
+            "_padding": null,
+            "arg": "SBBAAWM ",
+            "type": "text"
+          },
+          {
+            "_padding": null,
+            "arg": "",
+            "type": "item_count"
+          }
+        ],
+        "navigation_color": "#02684B",
+        "pause_resume": true,
+        "prevent_section_mark_and_review": false,
+        "proctor_code": null,
+        "render_method": "markdown",
+        "score_display_type": "dec",
+        "score_ranges": [],
+        "score_report_content": "Do not refresh the page—Calculating Your Results 🚀  \n![Loading...](https://i.gifer.com/VAyR.gif)",
+        "score_report_fail_message": "Thank you for taking the Skill Trainer MongoDB Skill Badge Assessment. Unfortunately, you did not pass the assessment. If you plan to retake it, we recommend reviewing the skill badge content.",
+        "score_report_pass_message": "Congratulations! You have earned the Skill Trainer MongoDB Skill Badge. ",
+        "score_report_preface": "",
+        "score_report_reply_to_email": "",
+        "score_scale_lower": 0,
+        "score_scale_upper": 100,
+        "security_options": {
+          "allow_selection": false,
+          "block_extensions": false,
+          "block_screen": false,
+          "copy_paste": true,
+          "exam_in_background": false,
+          "fresh_token_each_launch": true,
+          "proctor_setting_overrides": false,
+          "start_paused": false,
+          "suspicious_event_threshold": 0
+        },
+        "selected_languages": [
+          "English",
+          "Español",
+          "Français",
+          "Português"
+        ],
+        "show_content_area_breakdown": false,
+        "show_content_area_breakdown_range_text": false,
+        "show_content_area_score": false,
+        "show_cutscore": false,
+        "show_email_button": false,
+        "show_pass_fail": false,
+        "show_print_button": false,
+        "show_score": false,
+        "show_score_scale": false,
+        "show_total_score": false,
+        "time_limit": 3600,
+        "use_org_schema": false
+      },
+      "slug": "skill-badge-building-ai-agents-with-mongodb-copy-m1kgo2"
+    },
+    "exam_id": "f16d028e-b3ff-494f-b407-9eba2b2b0278",
+    "examinee": {
+      "external_id": null,
+      "id": "d6f4a741-d3a6-4106-9b77-300b8fc25c8c",
+      "info": {
+        "email": "peter.peters@sample.com",
+        "firstName": "Peter",
+        "lastName": "Peters"
+      },
+      "sponsor_id": "992944ff-cd12-45ad-92ed-3c2ab364ffcd"
+    },
+    "examinee_id": "d6f4a741-d3a6-4106-9b77-300b8fc25c8c",
+    "examinee_preview": [
+      [
+        "firstName",
+        "Peter"
+      ],
+      [
+        "lastName",
+        "Peters"
+      ],
+      [
+        "email",
+        "peter.peters@sample.com"
+      ],
+      [
+        "leanerid",
+        ""
+      ]
+    ],
+    "form": {
+      "difficulty": 0,
+      "exam_id": "f16d028e-b3ff-494f-b407-9eba2b2b0278",
+      "id": "2b4ef6a7-db42-47fd-a788-deed6bb25b90",
+      "live_version_id": "bce06643-33da-4154-a327-243e6832300e",
+      "live_version_number": 1,
+      "name": "Skill Trainer Badge Skill Check",
+      "num_exposures": 46,
+      "num_items": 10,
+      "num_versions": 1,
+      "status": "active"
+    },
+    "form_id": "2b4ef6a7-db42-47fd-a788-deed6bb25b90",
+    "form_version_id": "bce06643-33da-4154-a327-243e6832300e",
+    "id": "41bde749-5fbd-48cb-8ff4-75d5b8cb268c",
+    "ip_address": "104.30.164.7",
+    "is_paused": false,
+    "item_responses": [
+      {
+        "durations": [
+          [
+            "2025-07-22T11:06:25.921919",
+            "2025-07-22T11:08:06.068869"
+          ]
+        ],
+        "final": [
+          1
+        ],
+        "group_id": "",
+        "group_name": "",
+        "id": "e4a4940a-441d-4a42-a92c-1020c0976875",
+        "is_excluded": false,
+        "item_id": "4499244c-ccca-429c-839d-2a7f4b955422",
+        "item_idx": 9,
+        "item_type": "multiple_choice",
+        "item_version_id": "810de1ed-d5b5-4c86-9a12-5179708ade6a",
+        "item_version_name": "1009_v3",
+        "manual_score": null,
+        "other": {
+          "key": [
+            0,
+            1,
+            0,
+            0
+          ],
+          "language_id": "English",
+          "stamps": [
+            92868,
+            93859,
+            94835
+          ],
+          "states": [
+            [
+              2
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        "points": 1,
+        "requires_manual_score": null,
+        "score": 1,
+        "seconds": 100.14695,
+        "type": "main"
+      },
+      {
+        "durations": [
+          [
+            "2025-07-22T11:06:25.916622",
+            "2025-07-22T11:08:06.068869"
+          ]
+        ],
+        "final": [
+          0
+        ],
+        "group_id": "",
+        "group_name": "",
+        "id": "8e5db7be-9ebb-4034-afc9-3d652914ce81",
+        "is_excluded": false,
+        "item_id": "1dd7cd73-806f-4ad7-a1ee-c2ab5810a1ee",
+        "item_idx": 8,
+        "item_type": "multiple_choice",
+        "item_version_id": "f2e36265-25f2-4ca4-92fc-e623a5c087e9",
+        "item_version_name": "1008_v3",
+        "manual_score": null,
+        "other": {
+          "key": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "language_id": "English",
+          "stamps": [
+            77043,
+            78065,
+            79321
+          ],
+          "states": [
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              0
+            ]
+          ]
+        },
+        "points": 1,
+        "requires_manual_score": null,
+        "score": 1,
+        "seconds": 100.152247,
+        "type": "main"
+      },
+      {
+        "durations": [
+          [
+            "2025-07-22T11:06:25.910306",
+            "2025-07-22T11:08:06.068869"
+          ]
+        ],
+        "final": [
+          2
+        ],
+        "group_id": "",
+        "group_name": "",
+        "id": "2df35e6b-1841-4e8c-820f-7ff6b842a5a2",
+        "is_excluded": false,
+        "item_id": "dec37521-0bcd-474e-8403-f0a166e25710",
+        "item_idx": 7,
+        "item_type": "multiple_choice",
+        "item_version_id": "bf656b84-dd55-47ef-b97a-aba9351a36bb",
+        "item_version_name": "1007_v3",
+        "manual_score": null,
+        "other": {
+          "key": [
+            0,
+            0,
+            1,
+            0
+          ],
+          "language_id": "English",
+          "stamps": [
+            67764
+          ],
+          "states": [
+            [
+              2
+            ]
+          ]
+        },
+        "points": 1,
+        "requires_manual_score": null,
+        "score": 1,
+        "seconds": 100.158563,
+        "type": "main"
+      },
+      {
+        "durations": [
+          [
+            "2025-07-22T11:06:25.904357",
+            "2025-07-22T11:08:06.068869"
+          ]
+        ],
+        "final": [
+          3,
+          4,
+          0
+        ],
+        "group_id": "",
+        "group_name": "",
+        "id": "f4594469-97d0-4432-9c97-72fc1c3677c1",
+        "is_excluded": false,
+        "item_id": "a5e6292f-6369-48c3-9967-283c57ee84e8",
+        "item_idx": 6,
+        "item_type": "multiple_choice",
+        "item_version_id": "41213dc6-89c7-4136-98fa-f3c443a37fcc",
+        "item_version_name": "1006_v3",
+        "manual_score": null,
+        "other": {
+          "key": [
+            1,
+            0,
+            0,
+            1,
+            1,
+            0
+          ],
+          "language_id": "English",
+          "stamps": [
+            54495,
+            55623,
+            56256
+          ],
+          "states": [
+            [
+              3
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              3,
+              4,
+              0
+            ]
+          ]
+        },
+        "points": 1,
+        "requires_manual_score": null,
+        "score": 1,
+        "seconds": 100.164512,
+        "type": "main"
+      },
+      {
+        "durations": [
+          [
+            "2025-07-22T11:06:25.898874",
+            "2025-07-22T11:08:06.068869"
+          ]
+        ],
+        "final": [
+          0
+        ],
+        "group_id": "",
+        "group_name": "",
+        "id": "2b0da4bb-58c4-4b3d-ac11-0d902ff7b85c",
+        "is_excluded": false,
+        "item_id": "b30eabc9-0418-44ee-a0fb-027ea720ce9f",
+        "item_idx": 5,
+        "item_type": "multiple_choice",
+        "item_version_id": "42456371-a18b-431b-a38f-b80e2ea97622",
+        "item_version_name": "1005_v3",
+        "manual_score": null,
+        "other": {
+          "key": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "language_id": "English",
+          "stamps": [
+            50094
+          ],
+          "states": [
+            [
+              0
+            ]
+          ]
+        },
+        "points": 1,
+        "requires_manual_score": null,
+        "score": 1,
+        "seconds": 100.169995,
+        "type": "main"
+      },
+      {
+        "durations": [
+          [
+            "2025-07-22T11:06:25.892083",
+            "2025-07-22T11:08:06.068869"
+          ]
+        ],
+        "final": [
+          0
+        ],
+        "group_id": "",
+        "group_name": "",
+        "id": "c95bf97f-75d1-44de-8eef-3a3924360319",
+        "is_excluded": false,
+        "item_id": "bc85cb39-1fd1-4166-9fb4-417c3b1eb432",
+        "item_idx": 4,
+        "item_type": "multiple_choice",
+        "item_version_id": "32fa5dc0-8015-4b8c-b183-20289574b1f2",
+        "item_version_name": "1004_v3",
+        "manual_score": null,
+        "other": {
+          "key": [
+            0,
+            0,
+            1,
+            0
+          ],
+          "language_id": "English",
+          "stamps": [
+            33362
+          ],
+          "states": [
+            [
+              0
+            ]
+          ]
+        },
+        "points": 1,
+        "requires_manual_score": null,
+        "score": 0,
+        "seconds": 100.176786,
+        "type": "main"
+      },
+      {
+        "durations": [
+          [
+            "2025-07-22T11:06:25.885882",
+            "2025-07-22T11:08:06.068869"
+          ]
+        ],
+        "final": [
+          0
+        ],
+        "group_id": "",
+        "group_name": "",
+        "id": "5996340c-f248-4d4e-878a-fbdb2d876386",
+        "is_excluded": false,
+        "item_id": "06be42fd-5440-4179-ac5f-22118133be93",
+        "item_idx": 3,
+        "item_type": "multiple_choice",
+        "item_version_id": "7e910220-d022-499e-95e5-4792e7122410",
+        "item_version_name": "1003_v3",
+        "manual_score": null,
+        "other": {
+          "key": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "language_id": "English",
+          "stamps": [
+            28599
+          ],
+          "states": [
+            [
+              0
+            ]
+          ]
+        },
+        "points": 1,
+        "requires_manual_score": null,
+        "score": 1,
+        "seconds": 100.182987,
+        "type": "main"
+      },
+      {
+        "durations": [
+          [
+            "2025-07-22T11:06:25.880785",
+            "2025-07-22T11:08:06.068869"
+          ]
+        ],
+        "final": [
+          3
+        ],
+        "group_id": "",
+        "group_name": "",
+        "id": "56f63820-c55f-48de-9250-85752293224a",
+        "is_excluded": false,
+        "item_id": "811817f1-6141-444c-b84b-130bc69e3bc2",
+        "item_idx": 2,
+        "item_type": "multiple_choice",
+        "item_version_id": "9023326f-b131-4201-a94f-c4703b0aca97",
+        "item_version_name": "1002_v3",
+        "manual_score": null,
+        "other": {
+          "key": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "language_id": "English",
+          "stamps": [
+            24592
+          ],
+          "states": [
+            [
+              3
+            ]
+          ]
+        },
+        "points": 1,
+        "requires_manual_score": null,
+        "score": 1,
+        "seconds": 100.188084,
+        "type": "main"
+      },
+      {
+        "durations": [
+          [
+            "2025-07-22T11:06:25.875287",
+            "2025-07-22T11:08:06.068869"
+          ]
+        ],
+        "final": [
+          0,
+          1,
+          4
+        ],
+        "group_id": "",
+        "group_name": "",
+        "id": "5f173090-b3b5-4b96-8b39-b37eea3e25bc",
+        "is_excluded": false,
+        "item_id": "ec7c8a75-72b8-4179-aa1e-a938490cbaf6",
+        "item_idx": 1,
+        "item_type": "multiple_choice",
+        "item_version_id": "383f7df8-451f-4433-b8ef-1e13a0ef4b32",
+        "item_version_name": "1001_v3",
+        "manual_score": null,
+        "other": {
+          "key": [
+            1,
+            1,
+            0,
+            0,
+            0,
+            1
+          ],
+          "language_id": "English",
+          "stamps": [
+            3749,
+            4641,
+            6254,
+            11099,
+            11831,
+            16731,
+            18190,
+            21696,
+            22555
+          ],
+          "states": [
+            [
+              0
+            ],
+            [
+              0,
+              3
+            ],
+            [
+              0,
+              3,
+              5
+            ],
+            [
+              0,
+              5
+            ],
+            [
+              0,
+              5,
+              1
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              1,
+              5
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              0,
+              1,
+              4
+            ]
+          ]
+        },
+        "points": 1,
+        "requires_manual_score": null,
+        "score": 0,
+        "seconds": 100.193582,
+        "type": "main"
+      },
+      {
+        "durations": [
+          [
+            "2025-07-22T11:06:25.864250",
+            "2025-07-22T11:08:06.068869"
+          ]
+        ],
+        "final": [
+          1
+        ],
+        "group_id": "",
+        "group_name": "",
+        "id": "45a705c2-ed94-4b37-a709-5683ad42456e",
+        "is_excluded": false,
+        "item_id": "ae99a161-3d1c-4d66-a016-4bfc53f0eefb",
+        "item_idx": 0,
+        "item_type": "multiple_choice",
+        "item_version_id": "bd665afb-906a-4348-8971-ea5067f2fa95",
+        "item_version_name": "1000_v3",
+        "manual_score": null,
+        "other": {
+          "key": [
+            0,
+            1,
+            0,
+            0
+          ],
+          "language_id": "English",
+          "stamps": [
+            1853
+          ],
+          "states": [
+            [
+              1
+            ]
+          ]
+        },
+        "points": 1,
+        "requires_manual_score": null,
+        "score": 1,
+        "seconds": 100.204619,
+        "type": "main"
+      }
+    ],
+    "logs": [
+      [
+        "2025-07-22T11:05:26.008302",
+        "User connected",
+        "default"
+      ],
+      [
+        "2025-07-22T11:05:26.324507",
+        "Exam launched",
+        "default"
+      ],
+      [
+        "2025-07-22T11:05:26.333822",
+        "Timer started",
+        "default"
+      ],
+      [
+        "2025-07-22T11:08:06.305358",
+        "Main page submitted",
+        "default"
+      ],
+      [
+        "2025-07-22T11:08:06.361872",
+        "Exam complete - user submitted exam",
+        "default"
+      ],
+      [
+        "2025-07-22T11:08:06.395198",
+        "Examinee redirected to score report. Session complete.",
+        "default"
+      ]
+    ],
+    "meta": {
+      "assessmentUrl": "/learn/course/skill-trainer/skill-trainer/skill-check",
+      "badgeTemplateId": "93e19f42-73e9-4eeb-bd58-42e4ce839175",
+      "callingEnvironment": "prod",
+      "externalCustomerId": "00u8iq1v79yAf2cNS297",
+      "tiAssignmentId": "8cdb9c3b-561d-424d-911e-e7349d4e095d",
+      "tiLearnerUserId": null,
+      "tiUserId": "59b27a48-a9eb-53ec-a334-22b0b4a3bfbc"
+    },
+    "modified_at": "2025-07-22T11:08:06.400253",
+    "outcome_ids": [],
+    "passed": true,
+    "points_available": 10,
+    "points_earned": 8,
+    "rescored_at": null,
+    "score": 80,
+    "score_scale": [
+      0,
+      100
+    ],
+    "score_token": "WyI0MWJkZTc0OS01ZmJkLTQ4Y2ItOGZmNC03NWQ1YjhjYjI2OGMiLHRydWVd.DEl09oX6dDvCOmI2v7tJVDwjvTA",
+    "settings": {
+      "adjust_time_after_disconnect": true,
+      "calculator": false,
+      "comments": false,
+      "content_area_split_char": "|",
+      "cutscores": [
+        {
+          "description": "Cutscore Skill Trainer MongoDB Skill Badge",
+          "name": "Cutscore Skill Trainer MongoDB Skill Badge",
+          "score": 80
+        }
+      ],
+      "default_language": "English",
+      "enable_sections": false,
+      "end_early": false,
+      "exam_review_enabled": false,
+      "feedback_enabled": false,
+      "feedback_hide_key": false,
+      "instructions": "",
+      "mark_and_review": true,
+      "max_error": null,
+      "max_items": null,
+      "min_items": null,
+      "mode": "linear",
+      "pause_resume": true,
+      "prevent_section_mark_and_review": false,
+      "proctor_code": null,
+      "score_display_type": "dec",
+      "score_ranges": [],
+      "score_report_content": "Do not refresh the page—Calculating Your Results 🚀  \n![Loading...](https://i.gifer.com/VAyR.gif)",
+      "score_report_fail_message": "Thank you for taking the Skill Trainer MongoDB Skill Badge Assessment. Unfortunately, you did not pass the assessment. If you plan to retake it, we recommend reviewing the skill badge content.",
+      "score_report_pass_message": "Congratulations! You have earned the Skill Trainer MongoDB Skill Badge. ",
+      "score_report_preface": "",
+      "score_scale_lower": 0,
+      "score_scale_upper": 100,
+      "security_options": {
+        "allow_selection": false,
+        "block_extensions": false,
+        "block_screen": false,
+        "copy_paste": true,
+        "exam_in_background": false,
+        "fresh_token_each_launch": true,
+        "proctor_setting_overrides": false,
+        "start_paused": false,
+        "suspicious_event_threshold": 0
+      },
+      "selected_languages": [
+        "English",
+        "Español",
+        "Français",
+        "Português"
+      ],
+      "show_content_area_breakdown": false,
+      "show_content_area_breakdown_range_text": false,
+      "show_content_area_score": false,
+      "show_cutscore": false,
+      "show_email_button": false,
+      "show_pass_fail": false,
+      "show_print_button": false,
+      "show_score": false,
+      "show_score_scale": false,
+      "show_total_score": false,
+      "time_limit": 3600
+    },
+    "status": "complete",
+    "submitted_at": "2025-07-22T11:08:06.361822",
+    "tags": [],
+    "used_seconds": 99,
+    "weight": 100
+  },
+  "email": "joel.lord@mongodb.com",
+  "firstName": "Joel",
+  "lastName": "Lord",
+  "passed": true,
+  "responses": [
+    {
+      "item_id": "1009_v3",
+      "score": 1
+    },
+    {
+      "item_id": "1008_v3",
+      "score": 1
+    },
+    {
+      "item_id": "1007_v3",
+      "score": 1
+    },
+    {
+      "item_id": "1006_v3",
+      "score": 1
+    },
+    {
+      "item_id": "1005_v3",
+      "score": 1
+    },
+    {
+      "item_id": "1004_v3",
+      "score": 0
+    },
+    {
+      "item_id": "1003_v3",
+      "score": 1
+    },
+    {
+      "item_id": "1002_v3",
+      "score": 1
+    },
+    {
+      "item_id": "1001_v3",
+      "score": 0
+    },
+    {
+      "item_id": "1000_v3",
+      "score": 1
+    }
+  ],
+  "score": 80
+}

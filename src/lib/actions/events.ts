@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/db';
 import { IEvent } from '@/server/models/event';
+import { getBadgeStatsByUrls } from '@/server/repositories/skillsRepository';
 
 export type EventFormData = {
   name: string;
@@ -54,6 +55,27 @@ export async function createEvent(data: EventFormData) {
     throw new Error(`An event with the name "${data.name}" already exists. Please choose a different name.`);
   }
 
+  // Collect badge links from all sessions and fetch stats from skills DB
+  const badgeLinks = collectBadgeLinks(data.sessions || []);
+  let badgedUsers: { name: string; email: string; badges: string[] }[] = [];
+
+  if (badgeLinks.length > 0) {
+    try {
+      const stats = await getBadgeStatsByUrls(badgeLinks);
+      badgedUsers = stats.badgedUsers;
+      // Update badge totalEarned from skills DB
+      const badgeLookup = new Map(stats.badges.map(b => [b.link, b.totalEarned]));
+      for (const session of data.sessions || []) {
+        session.badges = (session.badges as { name: string; link: string; totalEarned: number }[]).map(badge => ({
+          ...badge,
+          totalEarned: badge.link ? (badgeLookup.get(badge.link) ?? badge.totalEarned) : badge.totalEarned,
+        }));
+      }
+    } catch {
+      // Skills DB unavailable, continue with manual values
+    }
+  }
+
   // Calculate total badges from all sessions
   const totalBadges = (data.sessions || []).reduce((sum, session) => {
     const sessionBadges = (session.badges as { totalEarned?: number }[]).reduce(
@@ -75,11 +97,13 @@ export async function createEvent(data: EventFormData) {
       }),
       attendees: {
         ...(data.report?.attendees || { total: 0, badged: 0 }),
+        badged: badgedUsers.length || (data.report?.attendees?.badged || 0),
         badges: totalBadges,
       },
     },
     files: data.files || [],
     sessions: data.sessions || [],
+    badgedUsers: badgedUsers.length > 0 ? badgedUsers : undefined,
   };
 
   await db.collection('events').insertOne(event);
@@ -98,6 +122,27 @@ export async function updateEvent(id: string, data: EventFormData) {
   });
   if (existingEvent) {
     throw new Error(`An event with the name "${data.name}" already exists. Please choose a different name.`);
+  }
+
+  // Collect badge links from all sessions and fetch stats from skills DB
+  const badgeLinks = collectBadgeLinks(data.sessions || []);
+  let badgedUsers: { name: string; email: string; badges: string[] }[] = [];
+
+  if (badgeLinks.length > 0) {
+    try {
+      const stats = await getBadgeStatsByUrls(badgeLinks);
+      badgedUsers = stats.badgedUsers;
+      // Update badge totalEarned from skills DB
+      const badgeLookup = new Map(stats.badges.map(b => [b.link, b.totalEarned]));
+      for (const session of data.sessions || []) {
+        session.badges = (session.badges as { name: string; link: string; totalEarned: number }[]).map(badge => ({
+          ...badge,
+          totalEarned: badge.link ? (badgeLookup.get(badge.link) ?? badge.totalEarned) : badge.totalEarned,
+        }));
+      }
+    } catch {
+      // Skills DB unavailable, continue with manual values
+    }
   }
 
   // Calculate total badges from all sessions
@@ -121,9 +166,11 @@ export async function updateEvent(id: string, data: EventFormData) {
       }),
       attendees: {
         ...(data.report?.attendees || { total: 0, badged: 0 }),
+        badged: badgedUsers.length || (data.report?.attendees?.badged || 0),
         badges: totalBadges,
       },
     },
+    badgedUsers: badgedUsers.length > 0 ? badgedUsers : undefined,
   };
 
   await db.collection('events').updateOne(
@@ -134,6 +181,18 @@ export async function updateEvent(id: string, data: EventFormData) {
   revalidatePath('/');
   revalidatePath(`/events/${id}`);
   redirect('/');
+}
+
+function collectBadgeLinks(sessions: EventFormData['sessions']): { name: string; link: string }[] {
+  const links: { name: string; link: string }[] = [];
+  for (const session of sessions || []) {
+    for (const badge of session.badges as { name: string; link: string }[]) {
+      if (badge.link) {
+        links.push({ name: badge.name, link: badge.link });
+      }
+    }
+  }
+  return links;
 }
 
 export async function deleteEvent(id: string) {

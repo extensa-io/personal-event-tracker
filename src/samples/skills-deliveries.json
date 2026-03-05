@@ -1,0 +1,1218 @@
+{
+  "_id": {
+    "$oid": "6941075f3a4d554759c79a97"
+  },
+  "firstName": "Peter",
+  "lastName": "Peters",
+  "email": "peter.peters@sample.com",
+  "completedAt": {
+    "$date": "2025-12-16T07:16:46.476Z"
+  },
+  "badge": "Schema Patterns and Anti-patterns",
+  "passed": false,
+  "score": 60,
+  "assessmentUrl": "/learn/course/schema-design-patterns-and-antipatterns-on-demand-devrel-devday-20251216-pune/schema-design-patterns-and-anti-patterns/skill-check",
+  "responses": [
+    {
+      "item_id": "1012_v6",
+      "score": 1
+    },
+    {
+      "item_id": "1011_v4",
+      "score": 1
+    },
+    {
+      "item_id": "1010_v4",
+      "score": 1
+    },
+    {
+      "item_id": "1009_v4",
+      "score": 1
+    },
+    {
+      "item_id": "1008_v4",
+      "score": 0
+    },
+    {
+      "item_id": "1007_v4",
+      "score": 0
+    },
+    {
+      "item_id": "1006_v3",
+      "score": 1
+    },
+    {
+      "item_id": "1005_v5",
+      "score": 1
+    },
+    {
+      "item_id": "1004_v4",
+      "score": 0
+    },
+    {
+      "item_id": "1003_v5",
+      "score": 0
+    }
+  ],
+  "details": {
+    "accommodations": {},
+    "agreement_responses": [],
+    "change_logs": [],
+    "comments": [],
+    "completed_at": "2025-12-16T07:16:46.476120",
+    "created_at": "2025-12-16T07:09:35.927740",
+    "cutscore": {
+      "description": "Cutscore Schema Patterns and Antipatterns Skill Badge",
+      "name": "Cutscore Schema Patterns and Antipatterns Skill Badge",
+      "score": 80
+    },
+    "estimated_ability": null,
+    "exam": {
+      "display_name": "",
+      "id": "7100d93c-15f4-4ef5-8a49-22eeac9efbdc",
+      "meta": {
+        "scorpion": {
+          "custom": {
+            "2b27c730-cdaf-41e9-a121-c1c63584af78": {
+              "by_option": false,
+              "description": "",
+              "extendable": false,
+              "force_version": false,
+              "id": "2b27c730-cdaf-41e9-a121-c1c63584af78",
+              "name": "Overall Rationale and Link",
+              "option_order": [],
+              "pinned": true,
+              "preview": false,
+              "replaced_options": {},
+              "required": false,
+              "set_content_area": false,
+              "set_difficulty": false,
+              "type": "text"
+            },
+            "2e1fdb83-1690-401d-a5b7-9e3998c80ee1": {
+              "by_option": false,
+              "description": "",
+              "extendable": false,
+              "force_version": true,
+              "id": "2e1fdb83-1690-401d-a5b7-9e3998c80ee1",
+              "name": "Status",
+              "option_order": [
+                "1321733b-dd7e-4d6b-baf5-8d2e82eec9c7",
+                "a4d6df0b-71aa-4a5d-adaa-777c8ad0c221",
+                "bafb5093-c34d-4351-96e2-8a7c9dc1c18b",
+                "9b0e84f4-78b2-4143-a2db-bbe10a5fbac4",
+                "c41136b2-036f-4d01-b946-1b736e1a156c"
+              ],
+              "options": {
+                "1321733b-dd7e-4d6b-baf5-8d2e82eec9c7": {
+                  "color": null,
+                  "description": "",
+                  "id": "1321733b-dd7e-4d6b-baf5-8d2e82eec9c7",
+                  "lock": false,
+                  "preview_text": "",
+                  "target": null,
+                  "text": "Draft"
+                },
+                "9b0e84f4-78b2-4143-a2db-bbe10a5fbac4": {
+                  "color": null,
+                  "description": "",
+                  "id": "9b0e84f4-78b2-4143-a2db-bbe10a5fbac4",
+                  "lock": false,
+                  "preview_text": "",
+                  "target": null,
+                  "text": "Approved for Use"
+                },
+                "a4d6df0b-71aa-4a5d-adaa-777c8ad0c221": {
+                  "color": null,
+                  "description": "",
+                  "id": "a4d6df0b-71aa-4a5d-adaa-777c8ad0c221",
+                  "lock": false,
+                  "preview_text": "",
+                  "target": null,
+                  "text": "Ready for Review"
+                },
+                "bafb5093-c34d-4351-96e2-8a7c9dc1c18b": {
+                  "color": null,
+                  "description": "",
+                  "id": "bafb5093-c34d-4351-96e2-8a7c9dc1c18b",
+                  "lock": false,
+                  "preview_text": "",
+                  "target": null,
+                  "text": "Final Review"
+                },
+                "c41136b2-036f-4d01-b946-1b736e1a156c": {
+                  "color": null,
+                  "description": "",
+                  "id": "c41136b2-036f-4d01-b946-1b736e1a156c",
+                  "lock": false,
+                  "preview_text": "",
+                  "target": null,
+                  "text": "Approved Scored Item_Placed on Form"
+                }
+              },
+              "pinned": true,
+              "preview": true,
+              "replaced_options": {},
+              "required": false,
+              "set_content_area": false,
+              "set_difficulty": false,
+              "type": "select_one"
+            },
+            "364e9102-6143-4410-9e2d-7cc8103b1a73": {
+              "by_option": false,
+              "description": "",
+              "extendable": false,
+              "force_version": false,
+              "id": "364e9102-6143-4410-9e2d-7cc8103b1a73",
+              "name": "Internal Notes",
+              "option_order": [],
+              "pinned": true,
+              "preview": false,
+              "replaced_options": {},
+              "required": false,
+              "set_content_area": false,
+              "set_difficulty": false,
+              "type": "text"
+            },
+            "ce80619c-ae53-4f51-8e9d-4e7dbf9d3281": {
+              "by_option": false,
+              "description": "",
+              "extendable": false,
+              "force_version": false,
+              "id": "ce80619c-ae53-4f51-8e9d-4e7dbf9d3281",
+              "name": "Objective",
+              "option_order": [
+                "9543295b-b42f-40bf-a68e-52f1d31aaf67",
+                "0fc4deb9-6a18-4214-bfc8-6389aa8ce9b8",
+                "493ccc32-5953-4e55-9b89-77789252912d",
+                "511b4d1c-dd27-4291-b759-d8257498c36e",
+                "7072e1f8-7639-408d-9fc4-549ee5f610ef",
+                "39d7f74a-fe55-4c59-9442-e1ce1f1ef90c",
+                "751106b5-2936-45f0-9e77-6a4a3ffea2ee"
+              ],
+              "options": {
+                "0fc4deb9-6a18-4214-bfc8-6389aa8ce9b8": {
+                  "color": null,
+                  "description": "",
+                  "id": "0fc4deb9-6a18-4214-bfc8-6389aa8ce9b8",
+                  "lock": false,
+                  "preview_text": "",
+                  "target": null,
+                  "text": "1.1 -Define the inheritance pattern -Recognize the typical situations where the inheritance pattern can be applied"
+                },
+                "39d7f74a-fe55-4c59-9442-e1ce1f1ef90c": {
+                  "color": null,
+                  "description": "",
+                  "id": "39d7f74a-fe55-4c59-9442-e1ce1f1ef90c",
+                  "lock": false,
+                  "preview_text": "",
+                  "target": null,
+                  "text": "2.1 -Identify an unbounded array and why it is problematic in MongoDB -Identify solutions for dealing with massive arrays"
+                },
+                "493ccc32-5953-4e55-9b89-77789252912d": {
+                  "color": null,
+                  "description": "",
+                  "id": "493ccc32-5953-4e55-9b89-77789252912d",
+                  "lock": false,
+                  "preview_text": "",
+                  "target": null,
+                  "text": "1.2 -Define the Computed Pattern, including mathematical operations, fan-out operations, and roll-out operations -Recognize the typical situations where the Computed Pattern can be applied"
+                },
+                "511b4d1c-dd27-4291-b759-d8257498c36e": {
+                  "color": null,
+                  "description": "",
+                  "id": "511b4d1c-dd27-4291-b759-d8257498c36e",
+                  "lock": false,
+                  "preview_text": "",
+                  "target": null,
+                  "text": "1.3  -Explain the extended reference pattern as a solution to avoid joins or lookups -Recognize the typical situations where the extended reference pattern can be applied"
+                },
+                "7072e1f8-7639-408d-9fc4-549ee5f610ef": {
+                  "id": "7072e1f8-7639-408d-9fc4-549ee5f610ef",
+                  "is_divider": true,
+                  "text": "Identify Antipatterns"
+                },
+                "751106b5-2936-45f0-9e77-6a4a3ffea2ee": {
+                  "color": null,
+                  "description": "",
+                  "id": "751106b5-2936-45f0-9e77-6a4a3ffea2ee",
+                  "lock": false,
+                  "preview_text": "",
+                  "target": null,
+                  "text": "2.2 -Identify a bloated document and explain why it is problematic in MongoDB -Identify solutions for dealing with bloated documents"
+                },
+                "9543295b-b42f-40bf-a68e-52f1d31aaf67": {
+                  "id": "9543295b-b42f-40bf-a68e-52f1d31aaf67",
+                  "is_divider": true,
+                  "text": "Apply Schema Design Patterns "
+                }
+              },
+              "pinned": true,
+              "preview": true,
+              "replaced_options": {},
+              "required": false,
+              "set_content_area": true,
+              "set_difficulty": false,
+              "type": "select_one"
+            }
+          },
+          "custom_field_order": [
+            "ce80619c-ae53-4f51-8e9d-4e7dbf9d3281",
+            "2e1fdb83-1690-401d-a5b7-9e3998c80ee1",
+            "2b27c730-cdaf-41e9-a121-c1c63584af78",
+            "364e9102-6143-4410-9e2d-7cc8103b1a73"
+          ],
+          "description": "",
+          "identifier": "",
+          "status": "active"
+        },
+        "status": "active"
+      },
+      "name": "Skill Badge: Schema Patterns and Anti-patterns",
+      "organization_id": "992944ff-cd12-45ad-92ed-3c2ab364ffcd",
+      "settings": {
+        "adjust_time_after_disconnect": true,
+        "background_color": "#e6f0ed",
+        "bulk_proctors": [],
+        "button_color": "#02684B",
+        "button_style": null,
+        "calculator": false,
+        "comments": false,
+        "content_area_split_char": "|",
+        "cutscores": [
+          {
+            "description": "Cutscore Schema Patterns and Antipatterns Skill Badge",
+            "name": "Cutscore Schema Patterns and Antipatterns Skill Badge",
+            "score": 80
+          }
+        ],
+        "default_language": "English",
+        "description": "",
+        "enable_sections": false,
+        "end_early": false,
+        "exam_review_enabled": false,
+        "examinee_schema": [
+          {
+            "key": "Exam Name",
+            "preview": true,
+            "required": false,
+            "type": "text"
+          },
+          {
+            "key": "firstName",
+            "preview": true,
+            "required": false,
+            "type": "name"
+          },
+          {
+            "key": "lastName",
+            "preview": true,
+            "required": false,
+            "type": "name"
+          },
+          {
+            "key": "email",
+            "preview": true,
+            "required": false,
+            "type": "text"
+          },
+          {
+            "key": "learnerId",
+            "preview": true,
+            "required": false,
+            "type": "text"
+          }
+        ],
+        "feedback_enabled": false,
+        "feedback_hide_key": false,
+        "flow": [
+          {
+            "agreement_id": null,
+            "form_order": null,
+            "settings": {
+              "connectivity_checks": [],
+              "readiness_checklist": []
+            },
+            "survey_id": null,
+            "type": "readiness_check"
+          },
+          {
+            "agreement_id": null,
+            "form_order": "in_order",
+            "settings": null,
+            "survey_id": null,
+            "type": "main"
+          },
+          {
+            "agreement_id": null,
+            "form_order": null,
+            "settings": {
+              "conditions": []
+            },
+            "survey_id": null,
+            "type": "conclusion"
+          }
+        ],
+        "font": null,
+        "hide_navigation": false,
+        "instructions": "",
+        "interface_version": null,
+        "item_defaults": {
+          "settings": {
+            "build_list": {
+              "key": [
+                null,
+                null,
+                null,
+                null
+              ],
+              "points": 1,
+              "presentation_order": "random",
+              "scoring": "default",
+              "type": "build_list",
+              "weights": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "domc": {
+              "correct_distractors": null,
+              "correct_keys": null,
+              "distractors_to_present": null,
+              "extra_option_prob": 0.5,
+              "key": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "keys_to_present": null,
+              "missed_distractors": 1,
+              "missed_keys": 1,
+              "points": 1,
+              "presentation_order": "random",
+              "scoring": "default",
+              "type": "domc"
+            },
+            "essay": {
+              "points": 1,
+              "scoring": "default",
+              "type": "essay"
+            },
+            "external": {
+              "key": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "points": 1,
+              "scoring": "default",
+              "type": "external"
+            },
+            "fill_in_the_blanks": {
+              "points": 1,
+              "scoring": "default",
+              "type": "fill_in_the_blanks"
+            },
+            "hotspot": {
+              "cutscore_min": null,
+              "key": [],
+              "num_selections": 0,
+              "points": 1,
+              "scoring": "default",
+              "spots": [],
+              "type": "hotspot",
+              "weights": []
+            },
+            "likert": {
+              "key": null,
+              "option_order": "desc",
+              "points": 1,
+              "scoring": "default",
+              "type": "likert"
+            },
+            "matching": {
+              "cutscore_min": null,
+              "key": [
+                null,
+                null,
+                null,
+                null
+              ],
+              "match_max_uses": [],
+              "points": 1,
+              "presentation_order": "random",
+              "scoring": "default",
+              "type": "matching",
+              "weights": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "multiple_choice": {
+              "cutscore_min": null,
+              "distractors_to_present": null,
+              "key": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "keys_to_present": null,
+              "points": 1,
+              "presentation_order": "random",
+              "scoring": "default",
+              "select_all_that_apply": false,
+              "type": "multiple_choice",
+              "weights": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "scale": {
+              "bounds": [
+                1,
+                10
+              ],
+              "key": null,
+              "method": null,
+              "points": 1,
+              "scoring": "default",
+              "type": "scale"
+            },
+            "short_answer": {
+              "key": [
+                0,
+                0,
+                0,
+                0
+              ],
+              "method": "exact",
+              "points": 1,
+              "scoring": "default",
+              "type": "short_answer",
+              "weights": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            "smart": {
+              "points": 1,
+              "type": "smart"
+            },
+            "true_false": {
+              "key": 1,
+              "points": 1,
+              "scoring": "default",
+              "type": "true_false"
+            }
+          }
+        },
+        "item_reference_required": false,
+        "item_writing_instructions": "",
+        "launchpads": [],
+        "lti_map": {
+          "lis_person_contact_email_primary": "Email",
+          "lis_person_name_family": "Last Name",
+          "lis_person_name_full": "",
+          "lis_person_name_given": "First Name"
+        },
+        "lti_tags": [],
+        "mark_and_review": true,
+        "max_error": null,
+        "max_items": 51,
+        "min_items": 50,
+        "mode": "linear",
+        "naming_scheme_advanced": false,
+        "naming_scheme_compiled": "MADAE {{ custom_field_preview(\"ce80619c-ae53-4f51-8e9d-4e7dbf9d3281\") }}{{ item_count(\"ce80619c-ae53-4f51-8e9d-4e7dbf9d3281\") }}",
+        "naming_scheme_segments": [
+          {
+            "_padding": null,
+            "arg": "MADAE ",
+            "type": "text"
+          },
+          {
+            "_padding": null,
+            "arg": "ce80619c-ae53-4f51-8e9d-4e7dbf9d3281",
+            "type": "custom_field_preview"
+          },
+          {
+            "_padding": null,
+            "arg": "ce80619c-ae53-4f51-8e9d-4e7dbf9d3281",
+            "type": "item_count"
+          }
+        ],
+        "navigation_color": "#02684B",
+        "pause_resume": true,
+        "prevent_section_mark_and_review": false,
+        "proctor_code": null,
+        "render_method": "markdown",
+        "score_display_type": "dec",
+        "score_ranges": [],
+        "score_report_content": "Do not refresh the page—Calculating Your Results 🚀  \n\n![Loading...](https://i.gifer.com/VAyR.gif)",
+        "score_report_fail_message": "Thank you for taking the Schema Patterns and Antipatterns Skill Badge Assessment. Unfortunately, you did not pass the assessment. If you plan to retake it, we recommend reviewing the skill badge content.",
+        "score_report_pass_message": "Congratulations! You have earned the Schema Patterns and Antipatterns Skill Badge. ",
+        "score_report_preface": "",
+        "score_scale_lower": 0,
+        "score_scale_upper": 100,
+        "security_options": {
+          "allow_selection": false,
+          "block_extensions": false,
+          "block_screen": false,
+          "copy_paste": true,
+          "exam_in_background": false,
+          "fresh_token_each_launch": true,
+          "proctor_setting_overrides": false,
+          "start_paused": false,
+          "suspicious_event_threshold": 0
+        },
+        "selected_languages": [
+          "1d9327f2-e8ef-4ab1-a0a6-88ffac9b2b9e",
+          "84b773ed-b49b-4d3e-afcd-0312c42a5d2c",
+          "4889d79f-ca39-4960-9e93-b9ca1a933d80",
+          "d15cc451-de63-44c3-b8b6-a4801458ae84",
+          "72b76de3-bae9-4427-8327-a3a608ce4ffa",
+          "f1d7d8cd-79d5-4c21-90e6-37fc5eab64c2",
+          "English"
+        ],
+        "show_content_area_breakdown": false,
+        "show_content_area_breakdown_range_text": false,
+        "show_content_area_score": false,
+        "show_cutscore": false,
+        "show_email_button": false,
+        "show_pass_fail": false,
+        "show_print_button": false,
+        "show_score": false,
+        "show_score_scale": false,
+        "show_total_score": false,
+        "time_limit": 3600,
+        "use_org_schema": false
+      },
+      "slug": "schema-patterns-and-antipatterns-skill-badge"
+    },
+    "exam_id": "7100d93c-15f4-4ef5-8a49-22eeac9efbdc",
+    "examinee": {
+      "external_id": null,
+      "id": "d0d16796-c6f8-4eb4-a16a-81e5b9c530d3",
+      "info": {
+        "email": "samit.das@gds.ey.com",
+        "firstName": "samit",
+        "lastName": "das"
+      },
+      "sponsor_id": "992944ff-cd12-45ad-92ed-3c2ab364ffcd"
+    },
+    "examinee_id": "d0d16796-c6f8-4eb4-a16a-81e5b9c530d3",
+    "examinee_preview": [
+      [
+        "Exam Name",
+        ""
+      ],
+      [
+        "firstName",
+        "samit"
+      ],
+      [
+        "lastName",
+        "das"
+      ],
+      [
+        "email",
+        "samit.das@gds.ey.com"
+      ],
+      [
+        "learnerId",
+        ""
+      ]
+    ],
+    "form": {
+      "difficulty": 0,
+      "exam_id": "7100d93c-15f4-4ef5-8a49-22eeac9efbdc",
+      "id": "45b9c1d5-33c7-4937-8dea-873a0726ebf2",
+      "live_version_id": "7639cc2d-d9e5-4a51-9634-e88978d15eab",
+      "live_version_number": 1,
+      "name": "Schema Patterns and Antipatterns Skill Badge Skill Check",
+      "num_exposures": 115762,
+      "num_items": 10,
+      "num_versions": 1,
+      "status": "active"
+    },
+    "form_id": "45b9c1d5-33c7-4937-8dea-873a0726ebf2",
+    "form_version_id": "7639cc2d-d9e5-4a51-9634-e88978d15eab",
+    "id": "3cb228e3-cc96-4e3a-ac7a-78afb4554a85",
+    "ip_address": "42.104.219.52",
+    "is_paused": false,
+    "item_responses": [
+      {
+        "durations": [
+          [
+            "2025-12-16T07:09:44.537127",
+            "2025-12-16T07:16:46.167803"
+          ]
+        ],
+        "final": [
+          1
+        ],
+        "group_id": "",
+        "group_name": "",
+        "id": "8c5f47db-7868-4916-ac30-1b63da5cc0b5",
+        "is_excluded": false,
+        "item_id": "f8be0724-741e-475f-a299-6cdd2a82a86d",
+        "item_idx": 9,
+        "item_type": "multiple_choice",
+        "item_version_id": "5648766c-2b98-47f3-b1bd-ce908f5be139",
+        "item_version_name": "1012_v6",
+        "manual_score": null,
+        "other": {
+          "key": [
+            0,
+            1,
+            0,
+            0
+          ],
+          "language_id": "English",
+          "stamps": [
+            413714
+          ],
+          "states": [
+            [
+              1
+            ]
+          ]
+        },
+        "points": 1,
+        "requires_manual_score": null,
+        "score": 1,
+        "seconds": 421.630676,
+        "type": "main"
+      },
+      {
+        "durations": [
+          [
+            "2025-12-16T07:09:44.532747",
+            "2025-12-16T07:16:46.167803"
+          ]
+        ],
+        "final": [
+          0
+        ],
+        "group_id": "",
+        "group_name": "",
+        "id": "32c8d6a0-76c9-4799-a496-af81aefa8c99",
+        "is_excluded": false,
+        "item_id": "02fd462b-23b3-42b5-ac64-b3dae730fb92",
+        "item_idx": 8,
+        "item_type": "multiple_choice",
+        "item_version_id": "9518f53a-d6b1-408f-9c25-b1f276daa5c8",
+        "item_version_name": "1011_v4",
+        "manual_score": null,
+        "other": {
+          "key": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "language_id": "English",
+          "stamps": [
+            388260
+          ],
+          "states": [
+            [
+              0
+            ]
+          ]
+        },
+        "points": 1,
+        "requires_manual_score": null,
+        "score": 1,
+        "seconds": 421.635056,
+        "type": "main"
+      },
+      {
+        "durations": [
+          [
+            "2025-12-16T07:09:44.528472",
+            "2025-12-16T07:16:46.167803"
+          ]
+        ],
+        "final": [
+          1
+        ],
+        "group_id": "",
+        "group_name": "",
+        "id": "20ac5367-79e5-4a7e-b08f-a3e0d5477a35",
+        "is_excluded": false,
+        "item_id": "77755941-46a1-4923-a2fe-1b548576e8a8",
+        "item_idx": 7,
+        "item_type": "multiple_choice",
+        "item_version_id": "df517ea8-3c6c-4df8-8b7b-a5a6d4ff5134",
+        "item_version_name": "1010_v4",
+        "manual_score": null,
+        "other": {
+          "key": [
+            0,
+            1,
+            0,
+            0
+          ],
+          "language_id": "English",
+          "stamps": [
+            375362
+          ],
+          "states": [
+            [
+              1
+            ]
+          ]
+        },
+        "points": 1,
+        "requires_manual_score": null,
+        "score": 1,
+        "seconds": 421.639331,
+        "type": "main"
+      },
+      {
+        "durations": [
+          [
+            "2025-12-16T07:09:44.524101",
+            "2025-12-16T07:16:46.167803"
+          ]
+        ],
+        "final": [
+          2
+        ],
+        "group_id": "",
+        "group_name": "",
+        "id": "86f7d3e1-ca15-4486-a098-a456a7cb48de",
+        "is_excluded": false,
+        "item_id": "719386fb-f19d-4669-a4ac-1b806275987c",
+        "item_idx": 6,
+        "item_type": "multiple_choice",
+        "item_version_id": "3e7c0a28-a34b-4f90-994d-cdc4d5806c3f",
+        "item_version_name": "1009_v4",
+        "manual_score": null,
+        "other": {
+          "key": [
+            0,
+            0,
+            1,
+            0
+          ],
+          "language_id": "English",
+          "stamps": [
+            365464
+          ],
+          "states": [
+            [
+              2
+            ]
+          ]
+        },
+        "points": 1,
+        "requires_manual_score": null,
+        "score": 1,
+        "seconds": 421.643702,
+        "type": "main"
+      },
+      {
+        "durations": [
+          [
+            "2025-12-16T07:09:44.519636",
+            "2025-12-16T07:16:46.167803"
+          ]
+        ],
+        "final": [
+          1
+        ],
+        "group_id": "",
+        "group_name": "",
+        "id": "2f1733f1-5469-4480-ab2f-42fe8f5d31f1",
+        "is_excluded": false,
+        "item_id": "0b9843eb-a6eb-4f21-af95-8be56be1a8cc",
+        "item_idx": 5,
+        "item_type": "multiple_choice",
+        "item_version_id": "d4368d4f-e7b6-46ab-be8e-7382262099b2",
+        "item_version_name": "1008_v4",
+        "manual_score": null,
+        "other": {
+          "key": [
+            0,
+            0,
+            1,
+            0
+          ],
+          "language_id": "English",
+          "stamps": [
+            357812
+          ],
+          "states": [
+            [
+              1
+            ]
+          ]
+        },
+        "points": 1,
+        "requires_manual_score": null,
+        "score": 0,
+        "seconds": 421.648167,
+        "type": "main"
+      },
+      {
+        "durations": [
+          [
+            "2025-12-16T07:09:44.515325",
+            "2025-12-16T07:16:46.167803"
+          ]
+        ],
+        "final": [
+          2
+        ],
+        "group_id": "",
+        "group_name": "",
+        "id": "bc93e67e-f584-427e-984a-685ab6e10b2e",
+        "is_excluded": false,
+        "item_id": "7154bc03-e61f-4dcc-951a-e4deac5c8ff0",
+        "item_idx": 4,
+        "item_type": "multiple_choice",
+        "item_version_id": "3f0a09f4-ed5d-474b-b582-09b7b6ff7fe5",
+        "item_version_name": "1007_v4",
+        "manual_score": null,
+        "other": {
+          "key": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "language_id": "English",
+          "stamps": [
+            350697
+          ],
+          "states": [
+            [
+              2
+            ]
+          ]
+        },
+        "points": 1,
+        "requires_manual_score": null,
+        "score": 0,
+        "seconds": 421.652478,
+        "type": "main"
+      },
+      {
+        "durations": [
+          [
+            "2025-12-16T07:09:44.510966",
+            "2025-12-16T07:16:46.167803"
+          ]
+        ],
+        "final": [
+          2
+        ],
+        "group_id": "",
+        "group_name": "",
+        "id": "42e5aa6f-8cc3-47d4-8787-4534beead4ab",
+        "is_excluded": false,
+        "item_id": "a57f7dab-27f4-433f-9e35-20cd516124e3",
+        "item_idx": 3,
+        "item_type": "multiple_choice",
+        "item_version_id": "a28bcb48-c2f2-4d08-b422-e5bed51d7a85",
+        "item_version_name": "1006_v3",
+        "manual_score": null,
+        "other": {
+          "key": [
+            0,
+            0,
+            1,
+            0
+          ],
+          "language_id": "English",
+          "stamps": [
+            262530
+          ],
+          "states": [
+            [
+              2
+            ]
+          ]
+        },
+        "points": 1,
+        "requires_manual_score": null,
+        "score": 1,
+        "seconds": 421.656837,
+        "type": "main"
+      },
+      {
+        "durations": [
+          [
+            "2025-12-16T07:09:44.506643",
+            "2025-12-16T07:16:46.167803"
+          ]
+        ],
+        "final": [
+          1
+        ],
+        "group_id": "",
+        "group_name": "",
+        "id": "c313baf7-48a9-489c-8ff7-8932dec75c63",
+        "is_excluded": false,
+        "item_id": "8a96ed54-add3-41b2-89a8-5571d2bdcc21",
+        "item_idx": 2,
+        "item_type": "multiple_choice",
+        "item_version_id": "5bbaf288-f995-430d-8453-895ef43f7189",
+        "item_version_name": "1005_v5",
+        "manual_score": null,
+        "other": {
+          "key": [
+            0,
+            1,
+            0,
+            0
+          ],
+          "language_id": "English",
+          "stamps": [
+            246350
+          ],
+          "states": [
+            [
+              1
+            ]
+          ]
+        },
+        "points": 1,
+        "requires_manual_score": null,
+        "score": 1,
+        "seconds": 421.66116,
+        "type": "main"
+      },
+      {
+        "durations": [
+          [
+            "2025-12-16T07:09:44.502091",
+            "2025-12-16T07:16:46.167803"
+          ]
+        ],
+        "final": [
+          2
+        ],
+        "group_id": "",
+        "group_name": "",
+        "id": "e92f5ef0-ac69-499c-b9be-bd7df27aaa4a",
+        "is_excluded": false,
+        "item_id": "392237e7-b26b-4f12-a673-48a1e0499fc9",
+        "item_idx": 1,
+        "item_type": "multiple_choice",
+        "item_version_id": "18b1e7ed-1667-478b-9406-9b1fa98410c1",
+        "item_version_name": "1004_v4",
+        "manual_score": null,
+        "other": {
+          "key": [
+            1,
+            0,
+            0,
+            0
+          ],
+          "language_id": "English",
+          "stamps": [
+            212195
+          ],
+          "states": [
+            [
+              2
+            ]
+          ]
+        },
+        "points": 1,
+        "requires_manual_score": null,
+        "score": 0,
+        "seconds": 421.665712,
+        "type": "main"
+      },
+      {
+        "durations": [
+          [
+            "2025-12-16T07:09:44.494000",
+            "2025-12-16T07:16:46.167803"
+          ]
+        ],
+        "final": [
+          3
+        ],
+        "group_id": "",
+        "group_name": "",
+        "id": "7f0da683-4c78-4251-af31-815245ef442e",
+        "is_excluded": false,
+        "item_id": "5ba66381-4752-483a-b5cf-e7f155c364f5",
+        "item_idx": 0,
+        "item_type": "multiple_choice",
+        "item_version_id": "9ee3d31b-d771-4bdc-8f6e-1f2b614d02ef",
+        "item_version_name": "1003_v5",
+        "manual_score": null,
+        "other": {
+          "key": [
+            0,
+            1,
+            0,
+            0
+          ],
+          "language_id": "English",
+          "stamps": [
+            29208
+          ],
+          "states": [
+            [
+              3
+            ]
+          ]
+        },
+        "points": 1,
+        "requires_manual_score": null,
+        "score": 0,
+        "seconds": 421.673803,
+        "type": "main"
+      }
+    ],
+    "logs": [
+      [
+        "2025-12-16T07:09:38.887769",
+        "User connected",
+        "default"
+      ],
+      [
+        "2025-12-16T07:09:40.017014",
+        "Exam launched",
+        "default"
+      ],
+      [
+        "2025-12-16T07:09:40.024095",
+        "Timer started",
+        "default"
+      ],
+      [
+        "2025-12-16T07:16:46.407720",
+        "Main page submitted",
+        "default"
+      ],
+      [
+        "2025-12-16T07:16:46.476187",
+        "Exam complete - user submitted exam",
+        "default"
+      ],
+      [
+        "2025-12-16T07:16:46.510019",
+        "Examinee redirected to score report. Session complete.",
+        "default"
+      ],
+      [
+        "2025-12-16T07:16:47.115239",
+        "User disconnected",
+        "default"
+      ]
+    ],
+    "meta": {
+      "alternativeEmail": "",
+      "assessmentUrl": "/learn/course/schema-design-patterns-and-antipatterns-on-demand-devrel-devday-20251216-pune/schema-design-patterns-and-anti-patterns/skill-check",
+      "badgeTemplateId": "d58d30c8-7946-4271-ae4b-a1af2258997d",
+      "callingEnvironment": "prod",
+      "company": "",
+      "externalCustomerId": null,
+      "tiAssignmentId": "67c43954-7c8f-4939-8685-ab9e565fc550",
+      "tiLearnerUserId": null,
+      "tiUserId": "56c1d4ba-e3f5-4012-9d6f-1af088044eee"
+    },
+    "modified_at": "2025-12-16T07:16:46.710442",
+    "outcome_ids": [],
+    "passed": false,
+    "points_available": 10,
+    "points_earned": 6,
+    "rescored_at": null,
+    "score": 60,
+    "score_scale": [
+      0,
+      100
+    ],
+    "score_token": "WyIzY2IyMjhlMy1jYzk2LTRlM2EtYWM3YS03OGFmYjQ1NTRhODUiLHRydWVd.kPKJnN4nLD4ytXWSXw4Dm7RQqFY",
+    "settings": {
+      "adjust_time_after_disconnect": true,
+      "calculator": false,
+      "comments": false,
+      "content_area_split_char": "|",
+      "cutscores": [
+        {
+          "description": "Cutscore Schema Patterns and Antipatterns Skill Badge",
+          "name": "Cutscore Schema Patterns and Antipatterns Skill Badge",
+          "score": 80
+        }
+      ],
+      "default_language": "English",
+      "enable_sections": false,
+      "end_early": false,
+      "exam_review_enabled": false,
+      "feedback_enabled": false,
+      "feedback_hide_key": false,
+      "instructions": "",
+      "mark_and_review": true,
+      "max_error": null,
+      "max_items": 51,
+      "min_items": 50,
+      "mode": "linear",
+      "pause_resume": true,
+      "prevent_section_mark_and_review": false,
+      "proctor_code": null,
+      "score_display_type": "dec",
+      "score_ranges": [],
+      "score_report_content": "Do not refresh the page—Calculating Your Results 🚀  \n\n![Loading...](https://i.gifer.com/VAyR.gif)",
+      "score_report_fail_message": "Thank you for taking the Schema Patterns and Antipatterns Skill Badge Assessment. Unfortunately, you did not pass the assessment. If you plan to retake it, we recommend reviewing the skill badge content.",
+      "score_report_pass_message": "Congratulations! You have earned the Schema Patterns and Antipatterns Skill Badge. ",
+      "score_report_preface": "",
+      "score_scale_lower": 0,
+      "score_scale_upper": 100,
+      "security_options": {
+        "allow_selection": false,
+        "block_extensions": false,
+        "block_screen": false,
+        "copy_paste": true,
+        "exam_in_background": false,
+        "fresh_token_each_launch": true,
+        "proctor_setting_overrides": false,
+        "start_paused": false,
+        "suspicious_event_threshold": 0
+      },
+      "selected_languages": [
+        "1d9327f2-e8ef-4ab1-a0a6-88ffac9b2b9e",
+        "84b773ed-b49b-4d3e-afcd-0312c42a5d2c",
+        "4889d79f-ca39-4960-9e93-b9ca1a933d80",
+        "d15cc451-de63-44c3-b8b6-a4801458ae84",
+        "72b76de3-bae9-4427-8327-a3a608ce4ffa",
+        "f1d7d8cd-79d5-4c21-90e6-37fc5eab64c2",
+        "English"
+      ],
+      "show_content_area_breakdown": false,
+      "show_content_area_breakdown_range_text": false,
+      "show_content_area_score": false,
+      "show_cutscore": false,
+      "show_email_button": false,
+      "show_pass_fail": false,
+      "show_print_button": false,
+      "show_score": false,
+      "show_score_scale": false,
+      "show_total_score": false,
+      "time_limit": 3600
+    },
+    "status": "complete",
+    "submitted_at": "2025-12-16T07:16:46.476120",
+    "tags": [],
+    "used_seconds": 419,
+    "weight": 100
+  }
+}

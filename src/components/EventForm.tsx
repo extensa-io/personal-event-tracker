@@ -54,6 +54,7 @@ interface EventFormProps {
       link: string;
       badges?: Badge[];
     }[];
+    badgedUsers?: { name: string; email: string; badges: string[] }[];
   };
   isDuplicate?: boolean;
 }
@@ -82,6 +83,8 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
   );
 
   const [isVirtual, setIsVirtual] = useState(event?.location?.virtual || false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [badgedAttendees, setBadgedAttendees] = useState(event?.report?.attendees?.badged || 0);
 
   const addReview = () => {
     setReviews([...reviews, { attendee: { name: '', email: '', company: '' }, text: '' }]);
@@ -151,6 +154,42 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
     setSessions(updated);
   };
 
+  const refreshBadges = async () => {
+    if (!event?._id || isRefreshing) return;
+    setIsRefreshing(true);
+    try {
+      const res = await fetch(`/api/events/${event._id}/refresh-badges`, { method: 'POST' });
+      if (!res.ok) {
+        const err = await res.json();
+        alert(err.error || 'Failed to refresh badges');
+        return;
+      }
+      const data = await res.json();
+      // Update sessions with refreshed badge counts
+      const updatedSessions = sessions.map(s => {
+        const matchingSession = data.sessions?.find(
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (ds: any) => ds.badges?.some((b: Badge) =>
+            s.badges.some(sb => sb.link === b.link)
+          )
+        );
+        if (!matchingSession) return s;
+        return {
+          ...s,
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          badges: s.badges.map(b => {
+            const updated = matchingSession.badges?.find((ub: Badge) => ub.link === b.link);
+            return updated ? { ...b, totalEarned: updated.totalEarned } : b;
+          }),
+        };
+      });
+      setSessions(updatedSessions);
+      setBadgedAttendees(data.badgedUsers);
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
   const handleSubmit = async (prevState: unknown, formData: FormData) => {
     const data: EventFormData = {
       name: formData.get('name') as string,
@@ -175,7 +214,7 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
         betterEquipped: Number(formData.get('betterEquipped')) || 0,
         attendees: {
           total: Number(formData.get('attendeesTotal')) || 0,
-          badged: Number(formData.get('attendeesBadged')) || 0,
+          badged: badgedAttendees,
         },
         reviews: reviews.filter(r => r.text || r.attendee.name),
       },
@@ -483,13 +522,14 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
 
           <div>
             <label htmlFor="attendeesBadged" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
-              Badged Attendees
+              Badged Attendees (unique)
             </label>
             <input
               type="number"
               id="attendeesBadged"
               name="attendeesBadged"
-              defaultValue={event?.report?.attendees?.badged || ''}
+              value={badgedAttendees}
+              onChange={(e) => setBadgedAttendees(Number(e.target.value))}
               className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen text-right focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
               placeholder="0"
             />
@@ -622,16 +662,31 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
       <div className="bg-white rounded-xl p-6 border border-gray-100">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-lg font-semibold text-mongodb-evergreen">Sessions</h2>
-          <button
-            type="button"
-            onClick={addSession}
-            className="text-sm text-mongodb-forest hover:text-mongodb-green transition-colors flex items-center gap-1"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-            </svg>
-            Add Session
-          </button>
+          <div className="flex items-center gap-3">
+            {isEditing && (
+              <button
+                type="button"
+                onClick={refreshBadges}
+                disabled={isRefreshing}
+                className="text-sm text-mongodb-forest hover:text-mongodb-green transition-colors flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <svg className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                {isRefreshing ? 'Refreshing...' : 'Refresh Badges'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={addSession}
+              className="text-sm text-mongodb-forest hover:text-mongodb-green transition-colors flex items-center gap-1"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+              </svg>
+              Add Session
+            </button>
+          </div>
         </div>
 
         <div className="space-y-4">

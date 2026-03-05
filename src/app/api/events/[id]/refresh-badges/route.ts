@@ -1,0 +1,67 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { withAuthorization } from '@/lib/auth';
+import { Permissions } from '@/lib/permissions';
+import { findEventById, updateEvent } from '@/server/repositories/eventRepository';
+import { getBadgeStatsByUrls } from '@/server/repositories/skillsRepository';
+
+type RouteParams = { params: Promise<{ id: string }> };
+
+export async function POST(request: NextRequest, { params }: RouteParams) {
+  return withAuthorization(request, Permissions.UPDATE, async () => {
+    const { id } = await params;
+    const event = await findEventById(id);
+
+    if (!event) {
+      return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+    }
+
+    const badgeLinks: { name: string; link: string }[] = [];
+    for (const session of event.sessions || []) {
+      for (const badge of session.badges || []) {
+        if (badge.link) {
+          badgeLinks.push({ name: badge.name, link: badge.link });
+        }
+      }
+    }
+
+    if (badgeLinks.length === 0) {
+      return NextResponse.json({ error: 'No badge links found in sessions' }, { status: 400 });
+    }
+
+    const { badges: updatedBadges, badgedUsers } = await getBadgeStatsByUrls(badgeLinks);
+
+    const badgeLookup = new Map(updatedBadges.map(b => [b.link, b.totalEarned]));
+
+    const updatedSessions = event.sessions.map(session => ({
+      ...session,
+      badges: (session.badges || []).map(badge => ({
+        ...badge,
+        totalEarned: badge.link ? (badgeLookup.get(badge.link) ?? badge.totalEarned) : badge.totalEarned,
+      })),
+    }));
+
+    const totalBadges = updatedSessions.reduce((sum, session) =>
+      sum + (session.badges || []).reduce((bSum, b) => bSum + (b.totalEarned || 0), 0), 0
+    );
+
+    await updateEvent(id, {
+      sessions: updatedSessions,
+      badgedUsers,
+      report: {
+        ...event.report,
+        attendees: {
+          ...event.report?.attendees,
+          badged: badgedUsers.length,
+          badges: totalBadges,
+        },
+      },
+    } as never);
+
+    return NextResponse.json({
+      badgedUsers: badgedUsers.length,
+      totalBadges,
+      sessions: updatedSessions,
+      badgedUsersList: badgedUsers,
+    });
+  });
+}

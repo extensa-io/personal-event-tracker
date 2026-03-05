@@ -1,0 +1,14 @@
+{
+  "_id": {
+    "$oid": "68a4d672f6b89ffaaf398e96"
+  },
+  "assessmentUrl": "/learn/course/secure-mongodb-atlas-authn-and-authz-on-demand-derel-dotlocal-20250722-sao-paulo/secure-mongodb-atlas-authn-and-authz/skill-check",
+  "badge": "Securing MongoDB Atlas: Authentication & Authorization",
+  "examId": "dd58dd19-3450-420c-b2f9-7f7c3c87571d",
+  "eventDate": {
+    "$date": "2025-07-22T04:00:00.000Z"
+  },
+  "identifier": "sao paulo",
+  "program": "dotlocal",
+  "team": "derel"
+}

@@ -44,5 +44,10 @@ export interface IEvent{
     name: string;
     link: string;
   }];
-  sessions: [ISession]
+  sessions: [ISession];
+  badgedUsers?: [{
+    name: string;
+    email: string;
+    badges: string[];
+  }];
 }
