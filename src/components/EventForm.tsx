@@ -245,11 +245,9 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
     if (data.csat !== null) setCsat(data.csat);
     if (data.betterEquipped !== null) setBetterEquipped(data.betterEquipped);
     if (data.totalAttendees !== null) setAttendeesTotal(data.totalAttendees);
-    if (data.reviews.length > 0) {
-      setReviews(prev => [...prev, ...data.reviews]);
-    }
+    setReviews(data.reviews);
     if (data.insights.length > 0) {
-      setInsights(prev => [...prev, ...data.insights]);
+      setInsights(data.insights);
     }
   };
 
