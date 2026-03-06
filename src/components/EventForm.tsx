@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { EventType, EventStatus, Region, PresenterName, PresenterRole } from '@/server/models/enums';
 import { QUARTERS, getFiscalYearOptions } from '@/lib/fiscal-year';
 import { createEvent, updateEvent, type EventFormData } from '@/lib/actions/events';
-import { SurveyImport } from './SurveyImport';
+import { ImportDropdown } from './ImportDropdown';
 import type { SurveyExtraction } from '@/lib/survey-prompt';
 
 interface Review {
@@ -249,6 +249,10 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
     if (data.insights.length > 0) {
       setInsights(data.insights);
     }
+  };
+
+  const handleAttendeesImported = (result: { checkedIn: number; registered: number }) => {
+    setAttendeesTotal(result.checkedIn);
   };
 
   const handleSubmit = async (prevState: unknown, formData: FormData) => {
@@ -527,11 +531,12 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-lg font-semibold text-mongodb-evergreen">Report</h2>
           {isEditing && (
-            <SurveyImport
+            <ImportDropdown
               eventId={event._id}
               currentValues={{ nps, csat, betterEquipped }}
-              onApply={handleSurveyImport}
-              onAnalyzingChange={setIsAnalyzingSurvey}
+              onSurveyApply={handleSurveyImport}
+              onAttendeesImported={handleAttendeesImported}
+              onBusyChange={setIsAnalyzingSurvey}
             />
           )}
         </div>

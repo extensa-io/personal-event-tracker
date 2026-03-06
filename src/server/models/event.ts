@@ -2,6 +2,11 @@ import { ObjectId } from 'mongodb';
 import {ISession} from "./session";
 import {EventStatus, EventType, Region} from "@/server/models/enums";
 
+export interface IEventAttendee {
+  attendeeId: ObjectId;
+  status: 'checked_in' | 'registered';
+}
+
 export interface IEvent{
   _id?: ObjectId;
   name: string;
@@ -52,6 +57,7 @@ export interface IEvent{
     link: string;
   }];
   sessions: [ISession];
+  eventAttendees?: IEventAttendee[];
   badgedUsers?: [{
     name: string;
     email: string;
