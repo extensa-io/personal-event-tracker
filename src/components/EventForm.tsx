@@ -676,7 +676,7 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
                   value={review.text}
                   onChange={(e) => updateReview(index, 'text', e.target.value)}
                   placeholder="Review text..."
-                  rows={2}
+                  rows={4}
                   className="block w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
                 />
               </div>
@@ -741,7 +741,7 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
                     value={insight.text}
                     onChange={(e) => updateInsight(index, 'text', e.target.value)}
                     placeholder="Insight text..."
-                    rows={2}
+                    rows={4}
                     className="block w-full px-3 py-2 pr-9 bg-white border border-gray-200 rounded-lg text-sm text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
                   />
                   <button
