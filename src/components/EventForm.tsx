@@ -245,7 +245,6 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
     if (data.nps !== null) setNps(data.nps);
     if (data.csat !== null) setCsat(data.csat);
     if (data.betterEquipped !== null) setBetterEquipped(data.betterEquipped);
-    if (data.totalAttendees !== null) setAttendeesTotal(data.totalAttendees);
     setReviews(data.reviews);
     if (data.insights.length > 0) {
       setInsights(data.insights);
@@ -530,7 +529,7 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
           {isEditing && (
             <SurveyImport
               eventId={event._id}
-              currentValues={{ nps, csat, betterEquipped, attendeesTotal }}
+              currentValues={{ nps, csat, betterEquipped }}
               onApply={handleSurveyImport}
               onAnalyzingChange={setIsAnalyzingSurvey}
             />

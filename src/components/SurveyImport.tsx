@@ -9,7 +9,6 @@ interface SurveyImportProps {
     nps: number;
     csat: number;
     betterEquipped: number;
-    attendeesTotal: number;
   };
   onApply: (data: SurveyExtraction) => void;
   onAnalyzingChange?: (analyzing: boolean) => void;
@@ -65,7 +64,6 @@ export function SurveyImport({ eventId, currentValues, onApply, onAnalyzingChang
     { label: 'NPS', current: currentValues.nps, extracted: extracted.nps },
     { label: 'CSAT %', current: currentValues.csat, extracted: extracted.csat },
     { label: 'Better Equipped %', current: currentValues.betterEquipped, extracted: extracted.betterEquipped },
-    { label: 'Total Attendees', current: currentValues.attendeesTotal, extracted: extracted.totalAttendees },
   ] : [];
 
   return (
