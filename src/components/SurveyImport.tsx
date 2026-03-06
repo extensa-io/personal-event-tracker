@@ -12,9 +12,10 @@ interface SurveyImportProps {
     attendeesTotal: number;
   };
   onApply: (data: SurveyExtraction) => void;
+  onAnalyzingChange?: (analyzing: boolean) => void;
 }
 
-export function SurveyImport({ eventId, currentValues, onApply }: SurveyImportProps) {
+export function SurveyImport({ eventId, currentValues, onApply, onAnalyzingChange }: SurveyImportProps) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [extracted, setExtracted] = useState<SurveyExtraction | null>(null);
@@ -25,6 +26,7 @@ export function SurveyImport({ eventId, currentValues, onApply }: SurveyImportPr
     if (!file) return;
 
     setIsAnalyzing(true);
+    onAnalyzingChange?.(true);
     setError(null);
     setExtracted(null);
 
@@ -47,6 +49,7 @@ export function SurveyImport({ eventId, currentValues, onApply }: SurveyImportPr
       setError(err instanceof Error ? err.message : 'Failed to analyze survey');
     } finally {
       setIsAnalyzing(false);
+      onAnalyzingChange?.(false);
       if (fileRef.current) fileRef.current.value = '';
     }
   };

@@ -122,6 +122,7 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
     setReviews(updated);
   };
 
+  const [isAnalyzingSurvey, setIsAnalyzingSurvey] = useState(false);
   const [polishingInsight, setPolishingInsight] = useState<number | null>(null);
 
   const polishInsight = async (index: number) => {
@@ -531,10 +532,12 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
               eventId={event._id}
               currentValues={{ nps, csat, betterEquipped, attendeesTotal }}
               onApply={handleSurveyImport}
+              onAnalyzingChange={setIsAnalyzingSurvey}
             />
           )}
         </div>
 
+        <div className={`transition-opacity ${isAnalyzingSurvey ? 'opacity-30 pointer-events-none' : ''}`}>
         <div className="grid grid-cols-3 gap-6 mb-6">
           <div>
             <label htmlFor="nps" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
@@ -766,6 +769,7 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
               <p className="text-sm text-mongodb-slate text-center py-4">No insights added yet.</p>
             )}
           </div>
+        </div>
         </div>
       </div>
 
