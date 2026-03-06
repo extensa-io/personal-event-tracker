@@ -45,7 +45,12 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
     let extracted: SurveyExtraction;
     try {
-      extracted = JSON.parse(textBlock.text);
+      let jsonText = textBlock.text.trim();
+      // Strip markdown code fences if present
+      if (jsonText.startsWith('```')) {
+        jsonText = jsonText.replace(/^```(?:json)?\s*\n?/, '').replace(/\n?```\s*$/, '');
+      }
+      extracted = JSON.parse(jsonText);
     } catch {
       return NextResponse.json(
         { error: 'Failed to parse AI response', raw: textBlock.text },
