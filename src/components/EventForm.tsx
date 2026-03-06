@@ -5,9 +5,17 @@ import { useRouter } from 'next/navigation';
 import { EventType, EventStatus, Region, PresenterName, PresenterRole } from '@/server/models/enums';
 import { QUARTERS, getFiscalYearOptions } from '@/lib/fiscal-year';
 import { createEvent, updateEvent, type EventFormData } from '@/lib/actions/events';
+import { SurveyImport } from './SurveyImport';
+import type { SurveyExtraction } from '@/lib/survey-prompt';
 
 interface Review {
   attendee: { name: string; email: string; company: string };
+  text: string;
+}
+
+interface Insight {
+  name: string;
+  email: string;
   text: string;
 }
 
@@ -46,6 +54,7 @@ interface EventFormProps {
       betterEquipped?: number;
       attendees?: { total?: number; badged?: number };
       reviews?: Review[];
+      insights?: Insight[];
     };
     files?: FileItem[];
     sessions?: {
@@ -68,6 +77,10 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
     event?.report?.reviews?.filter(r => r.text || r.attendee?.name) || []
   );
 
+  const [insights, setInsights] = useState<Insight[]>(
+    event?.report?.insights?.filter(i => i.text) || []
+  );
+
   const [files, setFiles] = useState<FileItem[]>(
     event?.files?.filter(f => f.name || f.link) || []
   );
@@ -85,6 +98,10 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
   const [isVirtual, setIsVirtual] = useState(event?.location?.virtual || false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [badgedAttendees, setBadgedAttendees] = useState(event?.report?.attendees?.badged || 0);
+  const [nps, setNps] = useState(event?.report?.nps || 0);
+  const [csat, setCsat] = useState(event?.report?.csat || 0);
+  const [betterEquipped, setBetterEquipped] = useState(event?.report?.betterEquipped || 0);
+  const [attendeesTotal, setAttendeesTotal] = useState(event?.report?.attendees?.total || 0);
 
   const addReview = () => {
     setReviews([...reviews, { attendee: { name: '', email: '', company: '' }, text: '' }]);
@@ -103,6 +120,44 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
       updated[index] = { ...updated[index], [field]: value };
     }
     setReviews(updated);
+  };
+
+  const [polishingInsight, setPolishingInsight] = useState<number | null>(null);
+
+  const polishInsight = async (index: number) => {
+    const text = insights[index]?.text;
+    if (!text?.trim() || polishingInsight !== null) return;
+    setPolishingInsight(index);
+    try {
+      const res = await fetch('/api/polish-insight', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        alert(err.error || 'Failed to polish insight');
+        return;
+      }
+      const data = await res.json();
+      updateInsight(index, 'text', data.text);
+    } finally {
+      setPolishingInsight(null);
+    }
+  };
+
+  const addInsight = () => {
+    setInsights([...insights, { name: '', email: '', text: '' }]);
+  };
+
+  const removeInsight = (index: number) => {
+    setInsights(insights.filter((_, i) => i !== index));
+  };
+
+  const updateInsight = (index: number, field: keyof Insight, value: string) => {
+    const updated = [...insights];
+    updated[index] = { ...updated[index], [field]: value };
+    setInsights(updated);
   };
 
   const addFile = () => {
@@ -185,6 +240,19 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
     }
   };
 
+  const handleSurveyImport = (data: SurveyExtraction) => {
+    if (data.nps !== null) setNps(data.nps);
+    if (data.csat !== null) setCsat(data.csat);
+    if (data.betterEquipped !== null) setBetterEquipped(data.betterEquipped);
+    if (data.totalAttendees !== null) setAttendeesTotal(data.totalAttendees);
+    if (data.reviews.length > 0) {
+      setReviews(prev => [...prev, ...data.reviews]);
+    }
+    if (data.insights.length > 0) {
+      setInsights(prev => [...prev, ...data.insights]);
+    }
+  };
+
   const handleSubmit = async (prevState: unknown, formData: FormData) => {
     const data: EventFormData = {
       name: formData.get('name') as string,
@@ -204,14 +272,15 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
       },
       landingPage: formData.get('landingPage') as string,
       report: {
-        nps: Number(formData.get('nps')) || 0,
-        csat: Number(formData.get('csat')) || 0,
-        betterEquipped: Number(formData.get('betterEquipped')) || 0,
+        nps,
+        csat,
+        betterEquipped,
         attendees: {
-          total: Number(formData.get('attendeesTotal')) || 0,
+          total: attendeesTotal,
           badged: badgedAttendees,
         },
         reviews: reviews.filter(r => r.text || r.attendee.name),
+        insights: insights.filter(i => i.text),
       },
       files: files.filter(f => f.name || f.link),
       sessions: sessions.filter(s => s.presentationName || s.link).map(s => ({
@@ -457,7 +526,16 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
 
       {/* Report */}
       <div className="bg-white rounded-xl p-6 border border-gray-100">
-        <h2 className="text-lg font-semibold text-mongodb-evergreen mb-6">Report</h2>
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-lg font-semibold text-mongodb-evergreen">Report</h2>
+          {isEditing && (
+            <SurveyImport
+              eventId={event._id}
+              currentValues={{ nps, csat, betterEquipped, attendeesTotal }}
+              onApply={handleSurveyImport}
+            />
+          )}
+        </div>
 
         <div className="grid grid-cols-3 gap-6 mb-6">
           <div>
@@ -468,7 +546,8 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
               type="number"
               id="nps"
               name="nps"
-              defaultValue={event?.report?.nps || ''}
+              value={nps || ''}
+              onChange={(e) => setNps(Number(e.target.value))}
               className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen text-right focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
               placeholder="0"
             />
@@ -482,7 +561,8 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
               type="number"
               id="csat"
               name="csat"
-              defaultValue={event?.report?.csat || ''}
+              value={csat || ''}
+              onChange={(e) => setCsat(Number(e.target.value))}
               className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen text-right focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
               placeholder="0"
             />
@@ -496,7 +576,8 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
               type="number"
               id="betterEquipped"
               name="betterEquipped"
-              defaultValue={event?.report?.betterEquipped || ''}
+              value={betterEquipped || ''}
+              onChange={(e) => setBetterEquipped(Number(e.target.value))}
               className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen text-right focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
               placeholder="0"
             />
@@ -512,7 +593,8 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
               type="number"
               id="attendeesTotal"
               name="attendeesTotal"
-              defaultValue={event?.report?.attendees?.total || ''}
+              value={attendeesTotal || ''}
+              onChange={(e) => setAttendeesTotal(Number(e.target.value))}
               className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen text-right focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
               placeholder="0"
             />
@@ -601,6 +683,89 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
             ))}
             {reviews.length === 0 && (
               <p className="text-sm text-mongodb-slate text-center py-4">No reviews added yet.</p>
+            )}
+          </div>
+        </div>
+
+        {/* Insights */}
+        <div className="mt-8 pt-8 border-t border-gray-200">
+          <div className="flex items-center justify-between mb-4">
+            <label className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider">
+              Insights
+            </label>
+            <button
+              type="button"
+              onClick={addInsight}
+              className="text-sm text-mongodb-forest hover:text-mongodb-green transition-colors flex items-center gap-1"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+              </svg>
+              Add Insight
+            </button>
+          </div>
+
+          <div className="space-y-4">
+            {insights.map((insight, index) => (
+              <div key={index} className="p-4 bg-gray-50 rounded-lg">
+                <div className="flex justify-between items-start mb-3">
+                  <span className="text-xs font-medium text-mongodb-slate">Insight {index + 1}</span>
+                  <button
+                    type="button"
+                    onClick={() => removeInsight(index)}
+                    className="text-red-500 hover:text-red-700 transition-colors"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+                  <input
+                    type="text"
+                    value={insight.name}
+                    onChange={(e) => updateInsight(index, 'name', e.target.value)}
+                    placeholder="Attendee name (optional)"
+                    className="block w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
+                  />
+                  <input
+                    type="email"
+                    value={insight.email}
+                    onChange={(e) => updateInsight(index, 'email', e.target.value)}
+                    placeholder="Email (optional)"
+                    className="block w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
+                  />
+                </div>
+                <div className="relative">
+                  <textarea
+                    value={insight.text}
+                    onChange={(e) => updateInsight(index, 'text', e.target.value)}
+                    placeholder="Insight text..."
+                    rows={2}
+                    className="block w-full px-3 py-2 pr-9 bg-white border border-gray-200 rounded-lg text-sm text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => polishInsight(index)}
+                    disabled={polishingInsight !== null || !insight.text?.trim()}
+                    title="Polish with AI"
+                    className="absolute right-2 top-2 p-1 text-mongodb-slate hover:text-mongodb-forest transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                  >
+                    {polishingInsight === index ? (
+                      <svg className="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                      </svg>
+                    ) : (
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                      </svg>
+                    )}
+                  </button>
+                </div>
+              </div>
+            ))}
+            {insights.length === 0 && (
+              <p className="text-sm text-mongodb-slate text-center py-4">No insights added yet.</p>
             )}
           </div>
         </div>

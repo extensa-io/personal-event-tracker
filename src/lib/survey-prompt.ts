@@ -1,0 +1,48 @@
+export interface SurveyExtraction {
+  nps: number | null;
+  csat: number | null;
+  betterEquipped: number | null;
+  totalAttendees: number | null;
+  reviews: { attendee: { name: string; email: string; company: string }; text: string }[];
+  insights: { name: string; email: string; text: string }[];
+}
+
+export function buildSurveyPrompt(csvContent: string) {
+  const systemPrompt = `You are a data extraction assistant. You receive raw CSV exports from event survey dashboards. These CSVs have irregular structure: section headers, mixed formats, and may be in Spanish or English.
+
+Extract the following metrics from the CSV:
+
+1. **NPS** (Net Promoter Score): A number, typically 0-100. Look for "NPS", "Net Promoter Score", or similar labels.
+2. **CSAT** (Customer Satisfaction): Sum the top-2 positive response percentages (e.g., "Very Satisfied" + "Satisfied", or "Muy satisfecho" + "Satisfecho"). Return as a whole number (e.g., 100 if 85% + 15%).
+3. **Better Equipped**: Sum the top-2 agreement percentages (e.g., "Strongly Agree" + "Agree", or "Totalmente de acuerdo" + "De acuerdo"). Look for questions about feeling better equipped, more prepared, or similar. Return as a whole number.
+4. **Total Attendees**: The respondent count or total number of survey responses. Look for "Respondents", "Responses", "Total", "Encuestados", or similar.
+5. **Reviews**: Free-text responses from attendees. Extract each review with the attendee's name, email, and company if available. Look for open-ended feedback sections.
+6. **Insights**: Synthesize 1-2 specific, practical takeaways from the open-text survey responses. Each insight should highlight a concrete technical learning, product feature discovery, or actionable realization that an attendee expressed. If you can attribute it to a specific attendee (name/email), include that info. These are NOT summaries — they are real quotes or lightly polished versions of genuine attendee comments that capture specific value. Examples: "A really practical takeaway was the importance of the $set operator in update operations." or "Atlas makes vector search so much easier than a separate vector DB." If there are no meaningful open-text responses, return an empty array.
+
+Return ONLY valid JSON matching this exact shape:
+{
+  "nps": <number or null>,
+  "csat": <number or null>,
+  "betterEquipped": <number or null>,
+  "totalAttendees": <number or null>,
+  "reviews": [
+    { "attendee": { "name": "", "email": "", "company": "" }, "text": "" }
+  ],
+  "insights": [
+    { "name": "", "email": "", "text": "" }
+  ]
+}
+
+Rules:
+- Use null for any metric you cannot find
+- Round percentages to whole numbers
+- For CSAT and betterEquipped, sum the top-2 positive categories only
+- For reviews, skip empty or blank responses
+- For insights, extract or lightly build 1-2 from the most specific/practical open-text responses
+- Do NOT include any text outside the JSON object`;
+
+  return {
+    systemPrompt,
+    userMessage: `Extract metrics from this survey CSV export:\n\n${csvContent}`,
+  };
+}

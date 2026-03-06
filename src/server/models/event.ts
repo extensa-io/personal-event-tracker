@@ -38,6 +38,13 @@ export interface IEvent{
         };
         text: string;
       }
+    ];
+    insights: [
+      {
+        name: string;
+        email: string;
+        text: string;
+      }
     ]
   };
   files: [{

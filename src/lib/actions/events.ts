@@ -36,6 +36,11 @@ export type EventFormData = {
       attendee: { name: string; email: string; company: string };
       text: string;
     }[];
+    insights: {
+      name: string;
+      email: string;
+      text: string;
+    }[];
   };
   files?: { name: string; link: string }[];
   sessions?: {
