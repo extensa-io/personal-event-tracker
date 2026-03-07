@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import type { SurveyExtraction } from '@/lib/survey-prompt';
+import type { IZoomStats } from '@/server/models/event';
 
 interface ImportDropdownProps {
   eventId: string;
@@ -11,7 +12,7 @@ interface ImportDropdownProps {
     betterEquipped: number;
   };
   onSurveyApply: (data: SurveyExtraction) => void;
-  onAttendeesImported: (result: { checkedIn: number; registered: number }) => void;
+  onAttendeesImported: (result: { checkedIn: number; registered: number; zoomStats?: IZoomStats }) => void;
   onBusyChange?: (busy: boolean) => void;
 }
 
@@ -89,7 +90,7 @@ export function ImportDropdown({
       }
       const data = await res.json();
       setAttendeeResult({ checkedIn: data.checkedIn, registered: data.registered });
-      onAttendeesImported({ checkedIn: data.checkedIn, registered: data.registered });
+      onAttendeesImported({ checkedIn: data.checkedIn, registered: data.registered, zoomStats: data.zoomStats });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to import attendees');
     } finally {

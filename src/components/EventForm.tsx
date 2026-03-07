@@ -7,6 +7,7 @@ import { QUARTERS, getFiscalYearOptions } from '@/lib/fiscal-year';
 import { createEvent, updateEvent, type EventFormData } from '@/lib/actions/events';
 import { ImportDropdown } from './ImportDropdown';
 import type { SurveyExtraction } from '@/lib/survey-prompt';
+import type { IZoomStats } from '@/server/models/event';
 
 interface Review {
   attendee: { name: string; email: string; company: string };
@@ -44,6 +45,7 @@ interface EventFormProps {
     name: string;
     type: string;
     status: string;
+    duration?: { hours: number; minutes: number };
     location: { virtual?: boolean; city: string; country: string; region: string };
     language: string;
     period: { date: string; fiscalYear: string; quarter: string };
@@ -64,6 +66,7 @@ interface EventFormProps {
       badges?: Badge[];
     }[];
     badgedUsers?: { name: string; email: string; badges: string[] }[];
+    zoomStats?: IZoomStats;
   };
   isDuplicate?: boolean;
 }
@@ -95,6 +98,10 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
     })).filter(s => s.presentationName || s.link) || []
   );
 
+  const [eventType, setEventType] = useState(event?.type || '');
+  const [durationHours, setDurationHours] = useState(event?.duration?.hours ?? 0);
+  const [durationMinutes, setDurationMinutes] = useState(event?.duration?.minutes ?? 0);
+  const [zoomStats, setZoomStats] = useState<IZoomStats | null>(event?.zoomStats || null);
   const [isVirtual, setIsVirtual] = useState(event?.location?.virtual || false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [badgedAttendees, setBadgedAttendees] = useState(event?.report?.attendees?.badged || 0);
@@ -251,15 +258,17 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
     }
   };
 
-  const handleAttendeesImported = (result: { checkedIn: number; registered: number }) => {
+  const handleAttendeesImported = (result: { checkedIn: number; registered: number; zoomStats?: IZoomStats }) => {
     setAttendeesTotal(result.checkedIn);
+    if (result.zoomStats) setZoomStats(result.zoomStats);
   };
 
   const handleSubmit = async (prevState: unknown, formData: FormData) => {
     const data: EventFormData = {
       name: formData.get('name') as string,
-      type: formData.get('type') as string,
+      type: eventType,
       status: formData.get('status') as string,
+      duration: { hours: durationHours, minutes: durationMinutes },
       location: {
         virtual: isVirtual,
         city: isVirtual ? '' : formData.get('city') as string,
@@ -332,7 +341,8 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
               id="type"
               name="type"
               required
-              defaultValue={event?.type}
+              value={eventType}
+              onChange={(e) => setEventType(e.target.value)}
               className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent cursor-pointer"
             >
               <option value="">Select type...</option>
@@ -358,6 +368,32 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
                 <option key={status} value={status}>{status}</option>
               ))}
             </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
+              Duration
+            </label>
+            <div className="flex gap-2">
+              <select
+                value={durationHours}
+                onChange={(e) => setDurationHours(Number(e.target.value))}
+                className="flex-1 px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent cursor-pointer"
+              >
+                {Array.from({ length: 13 }, (_, i) => i).map(h => (
+                  <option key={h} value={h}>{h}h</option>
+                ))}
+              </select>
+              <select
+                value={durationMinutes}
+                onChange={(e) => setDurationMinutes(Number(e.target.value))}
+                className="flex-1 px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent cursor-pointer"
+              >
+                {[0, 15, 30, 45].map(m => (
+                  <option key={m} value={m}>{m}m</option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div>
@@ -620,6 +656,36 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
             />
           </div>
         </div>
+
+        {/* Zoom Stats (webinars only) */}
+        {eventType === EventType.Webinar && zoomStats && (
+          <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-xl">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-xs font-semibold text-blue-800 uppercase tracking-wider">Zoom Engagement Analysis</h3>
+              <span className="text-xs text-blue-500">
+                Window: {zoomStats.effectiveWindow.start} – {zoomStats.effectiveWindow.end}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="text-center">
+                <div className="text-2xl font-bold text-blue-700">{zoomStats.totalParticipants}</div>
+                <div className="text-xs text-blue-600 mt-0.5">Total Participants</div>
+              </div>
+              <div className="text-center">
+                <div className="text-2xl font-bold text-blue-700">{zoomStats.meaningfulEngagement}</div>
+                <div className="text-xs text-blue-600 mt-0.5">≥50% Engaged</div>
+              </div>
+              <div className="text-center">
+                <div className="text-2xl font-bold text-blue-700">{zoomStats.premiumEngagement}</div>
+                <div className="text-xs text-blue-600 mt-0.5">≥75% Engaged</div>
+              </div>
+              <div className="text-center">
+                <div className="text-2xl font-bold text-blue-700">{zoomStats.attendanceRate}%</div>
+                <div className="text-xs text-blue-600 mt-0.5">Attendance Rate</div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Reviews */}
         <div>

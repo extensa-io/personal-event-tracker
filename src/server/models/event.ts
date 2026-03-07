@@ -2,6 +2,15 @@ import { ObjectId } from 'mongodb';
 import {ISession} from "./session";
 import {EventStatus, EventType, Region} from "@/server/models/enums";
 
+export interface IZoomStats {
+  effectiveWindow: { start: string; end: string };
+  totalParticipants: number;
+  meaningfulEngagement: number;
+  premiumEngagement: number;
+  attendanceRate: number;
+  importedAt: string;
+}
+
 export interface IEventAttendee {
   attendeeId: ObjectId;
   status: 'checked_in' | 'registered';
@@ -12,6 +21,10 @@ export interface IEvent{
   name: string;
   type: EventType;
   status: EventStatus;
+  duration?: {
+    hours: number;
+    minutes: number;
+  };
   location: {
     virtual: boolean;
     city: string;
@@ -63,4 +76,5 @@ export interface IEvent{
     email: string;
     badges: string[];
   }];
+  zoomStats?: IZoomStats;
 }

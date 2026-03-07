@@ -11,6 +11,10 @@ export type EventFormData = {
   name: string;
   type: string;
   status: string;
+  duration?: {
+    hours: number;
+    minutes: number;
+  };
   location: {
     virtual: boolean;
     city: string;
