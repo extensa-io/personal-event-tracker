@@ -33,16 +33,17 @@ CORE REQUIREMENTS:
 
 2. ENGAGEMENT THRESHOLDS
    - For each participant, calculate their overlap with the effective window as a percentage of the window duration
-   - Primary threshold: ≥50% of window = meaningful engagement
-   - Secondary threshold: ≥75% of window = premium engagement
+   - Also determine whether the participant stayed until the end of the window (leave time >= window end)
+   - Meaningful engagement: >=50% overlap
+   - Premium engagement: (>=66% overlap) OR (>=50% overlap AND stayed until the end of the window)
 
 3. OUTPUT
    Return ONLY valid JSON matching this exact shape:
    {
      "effectiveWindow": { "start": "HH:MM AM/PM", "end": "HH:MM AM/PM" },
      "totalParticipants": <total count of all participants>,
-     "meaningfulEngagement": <count with ≥50% overlap>,
-     "premiumEngagement": <count with ≥75% overlap>,
+     "meaningfulEngagement": <count with >=50% overlap>,
+     "premiumEngagement": <count qualifying as premium: >=66% OR (>=50% AND stayed to end)>,
      "attendanceRate": <premiumEngagement / totalParticipants * 100, rounded to 1 decimal>,
      "premiumAttendees": [
        { "name": "<name>", "email": "<email>", "engagementPct": <rounded to 1 decimal> }
@@ -53,6 +54,8 @@ Rules:
 - Times are on the same day; treat them as 12-hour clock with AM/PM
 - Participants who joined before the window started count from the window start
 - Participants who left after the window ended count through the window end
+- "Stayed to end" means leave time is at or after the window end time
+- In premiumAttendees, include all participants who qualify as premium
 - Do NOT include any text outside the JSON object`;
 
   const userMessage = `Meeting: ${meetingTopic}
