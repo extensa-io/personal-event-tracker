@@ -685,6 +685,7 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
               </div>
             </div>
           </div>
+          <hr className="mt-6 border-gray-200" />
         )}
 
         {/* Reviews */}
