@@ -1,0 +1,153 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { ObjectId } from 'mongodb';
+import { getDb } from '@/lib/db';
+import { createTestApiKey, createMockRequest, authHeader } from './helpers';
+import { POST } from '@/app/api/events/[id]/import-attendees/route';
+import { EventType, EventStatus, Region } from '@/server/models/enums';
+
+describe('Import Attendees (CSV)', () => {
+  let apiKey: string;
+  let eventId: string;
+
+  beforeEach(async () => {
+    apiKey = await createTestApiKey();
+    const db = await getDb();
+    const result = await db.collection('events').insertOne({
+      name: 'Test Event',
+      type: EventType.IndustryEvent,
+      status: EventStatus.Completed,
+      location: { virtual: false, city: 'NYC', country: 'USA', region: Region.AMER },
+      period: { date: '2025-01-01', fiscalYear: 'FY25' },
+    });
+    eventId = result.insertedId.toString();
+  });
+
+  function makeCSV(rows: { status: string; name: string; email: string }[]): string {
+    const header = 'Status,Full Name,Email,Custom: Company,Custom: Job Title';
+    const lines = rows.map(r => `${r.status},${r.name},${r.email},Acme,Engineer`);
+    return [header, ...lines].join('\n');
+  }
+
+  async function importCSV(csvContent: string) {
+    const request = createMockRequest(`/api/events/${eventId}/import-attendees`, {
+      method: 'POST',
+      headers: authHeader(apiKey),
+      body: { csvContent },
+    });
+    return POST(request, { params: Promise.resolve({ id: eventId }) });
+  }
+
+  async function getEventAttendees() {
+    const db = await getDb();
+    const event = await db.collection('events').findOne({ _id: new ObjectId(eventId) });
+    return event!.eventAttendees as Array<{ attendeeId: ObjectId; engagement: string }>;
+  }
+
+  it('only imports checked-in attendees', async () => {
+    const csv = makeCSV([
+      { status: 'Checked In', name: 'Alice', email: 'alice@test.com' },
+      { status: 'Registered', name: 'Bob', email: 'bob@test.com' },
+      { status: 'No Show', name: 'Carol', email: 'carol@test.com' },
+      { status: 'Checked In', name: 'Dave', email: 'dave@test.com' },
+    ]);
+
+    const response = await importCSV(csv);
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.premium).toBe(2);
+    expect(body.registered).toBe(0);
+    expect(body.total).toBe(2);
+    expect(await getEventAttendees()).toHaveLength(2);
+  });
+
+  it('sets all checked-in attendees as premium engagement', async () => {
+    const csv = makeCSV([
+      { status: 'Checked In', name: 'Alice', email: 'alice@test.com' },
+    ]);
+
+    await importCSV(csv);
+
+    const attendees = await getEventAttendees();
+    expect(attendees).toHaveLength(1);
+    expect(attendees[0].engagement).toBe('premium');
+  });
+
+  it('accepts checked_in (underscore) as a valid checked-in status', async () => {
+    const csv = makeCSV([
+      { status: 'checked_in', name: 'Alice', email: 'alice@test.com' },
+    ]);
+
+    const response = await importCSV(csv);
+    const body = await response.json();
+
+    expect(body.premium).toBe(1);
+  });
+
+  it('is case-insensitive for checked in status', async () => {
+    const csv = makeCSV([
+      { status: 'checked in', name: 'Alice', email: 'alice@test.com' },
+      { status: 'CHECKED IN', name: 'Bob', email: 'bob@test.com' },
+    ]);
+
+    const response = await importCSV(csv);
+    const body = await response.json();
+
+    expect(body.premium).toBe(2);
+  });
+
+  it('returns zero totals when no one is checked in', async () => {
+    const csv = makeCSV([
+      { status: 'Registered', name: 'Alice', email: 'alice@test.com' },
+      { status: 'No Show', name: 'Bob', email: 'bob@test.com' },
+    ]);
+
+    const response = await importCSV(csv);
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.premium).toBe(0);
+    expect(body.total).toBe(0);
+    expect(await getEventAttendees()).toHaveLength(0);
+  });
+
+  it('does not create attendee records for non-checked-in people', async () => {
+    const csv = makeCSV([
+      { status: 'Checked In', name: 'Alice', email: 'alice@test.com' },
+      { status: 'Registered', name: 'Bob', email: 'bob@test.com' },
+    ]);
+
+    await importCSV(csv);
+
+    const db = await getDb();
+    const allAttendees = await db.collection('attendees').find().toArray();
+    expect(allAttendees).toHaveLength(1);
+    expect(allAttendees[0].emails).toContain('alice@test.com');
+  });
+
+  it('replaces the attendee list on reimport', async () => {
+    const csv1 = makeCSV([
+      { status: 'Checked In', name: 'Alice', email: 'alice@test.com' },
+      { status: 'Checked In', name: 'Bob', email: 'bob@test.com' },
+    ]);
+    await importCSV(csv1);
+    expect(await getEventAttendees()).toHaveLength(2);
+
+    const csv2 = makeCSV([
+      { status: 'Checked In', name: 'Carol', email: 'carol@test.com' },
+    ]);
+    await importCSV(csv2);
+    expect(await getEventAttendees()).toHaveLength(1);
+  });
+
+  it('returns 404 for a non-existent event', async () => {
+    const fakeId = new ObjectId().toString();
+    const request = createMockRequest(`/api/events/${fakeId}/import-attendees`, {
+      method: 'POST',
+      headers: authHeader(apiKey),
+      body: { csvContent: makeCSV([{ status: 'Checked In', name: 'X', email: 'x@test.com' }]) },
+    });
+    const response = await POST(request, { params: Promise.resolve({ id: fakeId }) });
+    expect(response.status).toBe(404);
+  });
+});
