@@ -1,6 +1,7 @@
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/db';
 import { IAttendee } from '@/server/models/attendee';
+import { IEventAttendee } from '@/server/models/event';
 
 const COLLECTION = 'attendees';
 
@@ -52,6 +53,26 @@ export async function upsertAttendee(input: UpsertAttendeeInput): Promise<Object
   });
 
   return result.insertedId;
+}
+
+export async function getEventAttendees(
+  eventAttendees: IEventAttendee[]
+): Promise<{ name: string; email: string; status: 'checked_in' | 'registered' }[]> {
+  if (!eventAttendees?.length) return [];
+  const db = await getDb();
+  const ids = eventAttendees.map(a => new ObjectId(a.attendeeId));
+  const statusMap = new Map(eventAttendees.map(a => [a.attendeeId.toString(), a.status]));
+  const attendees = await db.collection<IAttendee>(COLLECTION).find({ _id: { $in: ids } }).toArray();
+  return attendees
+    .map(a => ({
+      name: a.name,
+      email: a.emails[0] || '',
+      status: statusMap.get(a._id!.toString()) ?? 'registered',
+    }))
+    .sort((a, b) => {
+      if (a.status !== b.status) return a.status === 'checked_in' ? -1 : 1;
+      return a.name.localeCompare(b.name);
+    });
 }
 
 export async function upsertAttendees(

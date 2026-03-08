@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { auth } from '@/auth';
 import { getEventById } from '@/lib/events';
 import { canEditContent } from '@/lib/client/permissions';
+import { getEventAttendees } from '@/server/repositories/attendeeRepository';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -11,6 +12,9 @@ interface PageProps {
 export default async function EventDetailPage({ params }: PageProps) {
   const { id } = await params;
   const [event, session] = await Promise.all([getEventById(id), auth()]);
+  const attendees = event?.eventAttendees?.length
+    ? await getEventAttendees(event.eventAttendees)
+    : [];
 
   if (!event) {
     notFound();
@@ -229,6 +233,46 @@ export default async function EventDetailPage({ params }: PageProps) {
                     </div>
                   </div>
                 )}
+              </section>
+            )}
+
+            {/* Attendees Section */}
+            {attendees.length > 0 && (
+              <section>
+                <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-4">
+                  Attendees ({attendees.filter(a => a.status === 'checked_in').length} premium
+                  {attendees.some(a => a.status === 'registered') && `, ${attendees.filter(a => a.status === 'registered').length} no-show`})
+                </h2>
+                <div className="overflow-hidden rounded-lg border border-gray-200">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="bg-gray-50 border-b border-gray-200">
+                        <th className="text-left px-4 py-2.5 text-xs font-semibold text-mongodb-slate uppercase tracking-wider">Name</th>
+                        <th className="text-left px-4 py-2.5 text-xs font-semibold text-mongodb-slate uppercase tracking-wider">Email</th>
+                        <th className="text-right px-4 py-2.5 text-xs font-semibold text-mongodb-slate uppercase tracking-wider">Engagement</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {attendees.map((a, i) => (
+                        <tr key={i} className="hover:bg-gray-50 transition-colors">
+                          <td className="px-4 py-2.5 text-mongodb-evergreen font-medium">{a.name}</td>
+                          <td className="px-4 py-2.5">
+                            {a.email
+                              ? <a href={`mailto:${a.email}`} className="text-mongodb-forest hover:text-mongodb-green transition-colors">{a.email}</a>
+                              : <span className="text-gray-400">—</span>
+                            }
+                          </td>
+                          <td className="px-4 py-2.5 text-right">
+                            {a.status === 'checked_in'
+                              ? <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-mongodb-green text-mongodb-evergreen">Premium</span>
+                              : <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500">No-show</span>
+                            }
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </section>
             )}
 
