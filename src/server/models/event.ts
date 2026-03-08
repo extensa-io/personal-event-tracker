@@ -13,7 +13,7 @@ export interface IZoomStats {
 
 export interface IEventAttendee {
   attendeeId: ObjectId;
-  status: 'checked_in' | 'registered';
+  engagement: 'premium' | 'meaningful' | 'low' | 'registered';
 }
 
 export interface IEvent{

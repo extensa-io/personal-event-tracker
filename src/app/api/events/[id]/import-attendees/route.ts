@@ -45,11 +45,6 @@ function resolveName(row: Record<string, string>): string {
   return [first, last].filter(Boolean).join(' ');
 }
 
-function resolveStatus(row: Record<string, string>): 'checked_in' | 'registered' {
-  const raw = resolveField(row, ['Status', 'status']).toLowerCase();
-  return raw === 'checked in' || raw === 'checked_in' ? 'checked_in' : 'registered';
-}
-
 // ─── Zoom QoS CSV detection & parsing ────────────────────────────────────────
 
 function isZoomQosCsv(lines: string[]): boolean {
@@ -57,7 +52,6 @@ function isZoomQosCsv(lines: string[]): boolean {
 }
 
 function extractTimeString(raw: string): string {
-  // Leave time can be "10:14:29 AM(reason text...)" — extract just the time
   const match = raw.match(/^(\d{1,2}:\d{2}(?::\d{2})?\s*[AaPp][Mm])/);
   return match ? match[1].trim() : raw.trim();
 }
@@ -67,12 +61,10 @@ function parseZoomCsv(lines: string[]): {
   meetingStart: string;
   participants: ZoomParticipant[];
 } {
-  // Row 0: meeting headers, Row 1: meeting values
   const metaValues = parseRow(lines[1]);
   const topic = metaValues[1] || 'Webinar';
   const meetingStart = metaValues[10] || '';
 
-  // Find the participant header row (starts with "Participant")
   const headerIdx = lines.findIndex(l => parseRow(l)[0]?.trim() === 'Participant');
   if (headerIdx === -1) return { topic, meetingStart, participants: [] };
 
@@ -124,15 +116,14 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
       const { topic, meetingStart, participants } = parseZoomCsv(lines);
       const durationHours = event.duration?.hours ?? 1;
-      const durationMinutes = (durationHours * 60) + (event.duration?.minutes ?? 0);
-      const effectiveDuration = durationMinutes > 0 ? durationMinutes : 60;
+      const effectiveDuration = (durationHours * 60) + (event.duration?.minutes ?? 0) || 60;
 
       const { systemPrompt, userMessage } = buildZoomPrompt(topic, meetingStart, effectiveDuration, participants);
       const client = new Anthropic({ apiKey });
 
       const message = await client.messages.create({
         model: 'claude-sonnet-4-20250514',
-        max_tokens: 8192,
+        max_tokens: 16384,
         system: systemPrompt,
         messages: [{ role: 'user', content: userMessage }],
       });
@@ -153,17 +144,23 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         return NextResponse.json({ error: 'Failed to parse AI response', raw: textBlock.text }, { status: 500 });
       }
 
-      // Import premium attendees (≥75% engagement) as checked_in
-      const premiumAttendees = (analysis.premiumAttendees || []).map(a => ({
+      // Upsert all participants into the attendees collection
+      const attendeeInputs = (analysis.attendees || []).map(a => ({
         name: a.name,
         email: a.email,
         company: '',
         jobTitle: '',
-        status: 'checked_in' as const,
       }));
+      const attendeeIds = await upsertAttendees(attendeeInputs);
 
-      const checkedInIds = await upsertAttendees(premiumAttendees);
-      const eventAttendees = checkedInIds.map(aid => ({ attendeeId: aid, status: 'checked_in' as const }));
+      // Build eventAttendees with engagement tier from analysis
+      const tierMap = new Map(
+        (analysis.attendees || []).map((a, i) => [i, a.tier])
+      );
+      const eventAttendees = attendeeIds.map((aid, i) => ({
+        attendeeId: aid,
+        engagement: tierMap.get(i) ?? 'low' as const,
+      }));
 
       const zoomStats = {
         effectiveWindow: analysis.effectiveWindow,
@@ -186,12 +183,11 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         },
       } as never);
 
-      return NextResponse.json({
-        checkedIn: analysis.premiumEngagement,
-        registered: 0,
-        total: analysis.totalParticipants,
-        zoomStats,
-      });
+      const premium = eventAttendees.filter(a => a.engagement === 'premium').length;
+      const meaningful = eventAttendees.filter(a => a.engagement === 'meaningful').length;
+      const low = eventAttendees.filter(a => a.engagement === 'low').length;
+
+      return NextResponse.json({ premium, meaningful, low, registered: 0, total: analysis.totalParticipants, zoomStats });
     }
 
     // ── Regular guest list CSV branch ─────────────────────────────────────────
@@ -207,23 +203,27 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'No data rows found in CSV' }, { status: 400 });
     }
 
-    const attendees = rows.map(row => ({
-      name: resolveName(row),
-      email: resolveField(row, ['Email', 'email']),
-      company: resolveField(row, ['Custom: Company', 'Company', 'company']),
-      jobTitle: resolveField(row, ['Custom: Job Title', 'Job Title', 'job title']),
-      status: resolveStatus(row),
-    })).filter(a => a.name || a.email);
+    const attendees = rows.map(row => {
+      const rawStatus = resolveField(row, ['Status', 'status']).toLowerCase();
+      const isCheckedIn = rawStatus === 'checked in' || rawStatus === 'checked_in';
+      return {
+        name: resolveName(row),
+        email: resolveField(row, ['Email', 'email']),
+        company: resolveField(row, ['Custom: Company', 'Company', 'company']),
+        jobTitle: resolveField(row, ['Custom: Job Title', 'Job Title', 'job title']),
+        engagement: (isCheckedIn ? 'premium' : 'registered') as 'premium' | 'registered',
+      };
+    }).filter(a => a.name || a.email);
 
-    const checkedIn = attendees.filter(a => a.status === 'checked_in');
-    const registered = attendees.filter(a => a.status === 'registered');
+    const premiumList = attendees.filter(a => a.engagement === 'premium');
+    const registeredList = attendees.filter(a => a.engagement === 'registered');
 
-    const checkedInIds = await upsertAttendees(checkedIn);
-    const registeredIds = await upsertAttendees(registered);
+    const premiumIds = await upsertAttendees(premiumList);
+    const registeredIds = await upsertAttendees(registeredList);
 
     const eventAttendees = [
-      ...checkedInIds.map(aid => ({ attendeeId: aid, status: 'checked_in' as const })),
-      ...registeredIds.map(aid => ({ attendeeId: aid, status: 'registered' as const })),
+      ...premiumIds.map(aid => ({ attendeeId: aid, engagement: 'premium' as const })),
+      ...registeredIds.map(aid => ({ attendeeId: aid, engagement: 'registered' as const })),
     ];
 
     await updateEvent(id, {
@@ -232,14 +232,16 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         ...event.report,
         attendees: {
           ...event.report?.attendees,
-          total: checkedIn.length,
+          total: premiumList.length,
         },
       },
     } as never);
 
     return NextResponse.json({
-      checkedIn: checkedIn.length,
-      registered: registered.length,
+      premium: premiumList.length,
+      meaningful: 0,
+      low: 0,
+      registered: registeredList.length,
       total: attendees.length,
     });
   });

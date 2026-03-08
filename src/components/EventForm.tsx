@@ -258,8 +258,8 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
     }
   };
 
-  const handleAttendeesImported = (result: { checkedIn: number; registered: number; zoomStats?: IZoomStats }) => {
-    setAttendeesTotal(result.checkedIn);
+  const handleAttendeesImported = (result: { premium: number; meaningful: number; low: number; registered: number; zoomStats?: IZoomStats }) => {
+    setAttendeesTotal(result.premium);
     if (result.zoomStats) setZoomStats(result.zoomStats);
   };
 

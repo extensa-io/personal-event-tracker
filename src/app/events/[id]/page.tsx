@@ -237,44 +237,57 @@ export default async function EventDetailPage({ params }: PageProps) {
             )}
 
             {/* Attendees Section */}
-            {attendees.length > 0 && (
-              <section>
-                <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-4">
-                  Attendees ({attendees.filter(a => a.status === 'checked_in').length} premium
-                  {attendees.some(a => a.status === 'registered') && `, ${attendees.filter(a => a.status === 'registered').length} no-show`})
-                </h2>
-                <div className="overflow-hidden rounded-lg border border-gray-200">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="bg-gray-50 border-b border-gray-200">
-                        <th className="text-left px-4 py-2.5 text-xs font-semibold text-mongodb-slate uppercase tracking-wider">Name</th>
-                        <th className="text-left px-4 py-2.5 text-xs font-semibold text-mongodb-slate uppercase tracking-wider">Email</th>
-                        <th className="text-right px-4 py-2.5 text-xs font-semibold text-mongodb-slate uppercase tracking-wider">Engagement</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100">
-                      {attendees.map((a, i) => (
-                        <tr key={i} className="hover:bg-gray-50 transition-colors">
-                          <td className="px-4 py-2.5 text-mongodb-evergreen font-medium">{a.name}</td>
-                          <td className="px-4 py-2.5">
-                            {a.email
-                              ? <a href={`mailto:${a.email}`} className="text-mongodb-forest hover:text-mongodb-green transition-colors">{a.email}</a>
-                              : <span className="text-gray-400">—</span>
-                            }
-                          </td>
-                          <td className="px-4 py-2.5 text-right">
-                            {a.status === 'checked_in'
-                              ? <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-mongodb-green text-mongodb-evergreen">Premium</span>
-                              : <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500">No-show</span>
-                            }
-                          </td>
+            {attendees.length > 0 && (() => {
+              const counts = {
+                premium: attendees.filter(a => a.engagement === 'premium').length,
+                meaningful: attendees.filter(a => a.engagement === 'meaningful').length,
+                low: attendees.filter(a => a.engagement === 'low').length,
+                registered: attendees.filter(a => a.engagement === 'registered').length,
+              };
+              const summary = [
+                counts.premium && `${counts.premium} premium`,
+                counts.meaningful && `${counts.meaningful} meaningful`,
+                counts.low && `${counts.low} low`,
+                counts.registered && `${counts.registered} no-show`,
+              ].filter(Boolean).join(', ');
+              return (
+                <section>
+                  <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-4">
+                    Attendees ({summary})
+                  </h2>
+                  <div className="overflow-hidden rounded-lg border border-gray-200">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="bg-gray-50 border-b border-gray-200">
+                          <th className="text-left px-4 py-2.5 text-xs font-semibold text-mongodb-slate uppercase tracking-wider">Name</th>
+                          <th className="text-left px-4 py-2.5 text-xs font-semibold text-mongodb-slate uppercase tracking-wider">Email</th>
+                          <th className="text-right px-4 py-2.5 text-xs font-semibold text-mongodb-slate uppercase tracking-wider">Engagement</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            )}
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {attendees.map((a, i) => (
+                          <tr key={i} className="hover:bg-gray-50 transition-colors">
+                            <td className="px-4 py-2.5 text-mongodb-evergreen font-medium">{a.name}</td>
+                            <td className="px-4 py-2.5">
+                              {a.email
+                                ? <a href={`mailto:${a.email}`} className="text-mongodb-forest hover:text-mongodb-green transition-colors">{a.email}</a>
+                                : <span className="text-gray-400">—</span>
+                              }
+                            </td>
+                            <td className="px-4 py-2.5 text-right">
+                              {a.engagement === 'premium' && <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-mongodb-green text-mongodb-evergreen">Premium</span>}
+                              {a.engagement === 'meaningful' && <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">Meaningful</span>}
+                              {a.engagement === 'low' && <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500">Low</span>}
+                              {a.engagement === 'registered' && <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-gray-50 text-gray-400">No-show</span>}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              );
+            })()}
 
             {/* Files Section */}
             {event.files && event.files.length > 0 && (

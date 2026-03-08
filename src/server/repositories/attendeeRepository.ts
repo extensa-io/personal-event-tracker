@@ -55,23 +55,25 @@ export async function upsertAttendee(input: UpsertAttendeeInput): Promise<Object
   return result.insertedId;
 }
 
+const ENGAGEMENT_ORDER = { premium: 0, meaningful: 1, low: 2, registered: 3 };
+
 export async function getEventAttendees(
   eventAttendees: IEventAttendee[]
-): Promise<{ name: string; email: string; status: 'checked_in' | 'registered' }[]> {
+): Promise<{ name: string; email: string; engagement: IEventAttendee['engagement'] }[]> {
   if (!eventAttendees?.length) return [];
   const db = await getDb();
   const ids = eventAttendees.map(a => new ObjectId(a.attendeeId));
-  const statusMap = new Map(eventAttendees.map(a => [a.attendeeId.toString(), a.status]));
+  const engagementMap = new Map(eventAttendees.map(a => [a.attendeeId.toString(), a.engagement]));
   const attendees = await db.collection<IAttendee>(COLLECTION).find({ _id: { $in: ids } }).toArray();
   return attendees
     .map(a => ({
       name: a.name,
       email: a.emails[0] || '',
-      status: statusMap.get(a._id!.toString()) ?? 'registered',
+      engagement: engagementMap.get(a._id!.toString()) ?? 'low',
     }))
     .sort((a, b) => {
-      if (a.status !== b.status) return a.status === 'checked_in' ? -1 : 1;
-      return a.name.localeCompare(b.name);
+      const diff = ENGAGEMENT_ORDER[a.engagement] - ENGAGEMENT_ORDER[b.engagement];
+      return diff !== 0 ? diff : a.name.localeCompare(b.name);
     });
 }
 

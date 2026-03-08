@@ -12,7 +12,7 @@ interface ImportDropdownProps {
     betterEquipped: number;
   };
   onSurveyApply: (data: SurveyExtraction) => void;
-  onAttendeesImported: (result: { checkedIn: number; registered: number; zoomStats?: IZoomStats }) => void;
+  onAttendeesImported: (result: { premium: number; meaningful: number; low: number; registered: number; zoomStats?: IZoomStats }) => void;
   onBusyChange?: (busy: boolean) => void;
 }
 
@@ -28,7 +28,7 @@ export function ImportDropdown({
   const [busyLabel, setBusyLabel] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [surveyResult, setSurveyResult] = useState<SurveyExtraction | null>(null);
-  const [attendeeResult, setAttendeeResult] = useState<{ checkedIn: number; registered: number } | null>(null);
+  const [attendeeResult, setAttendeeResult] = useState<{ premium: number; meaningful: number; low: number; registered: number } | null>(null);
   const surveyFileRef = useRef<HTMLInputElement>(null);
   const attendeeFileRef = useRef<HTMLInputElement>(null);
 
@@ -89,8 +89,8 @@ export function ImportDropdown({
         throw new Error(err.error || 'Failed to import attendees');
       }
       const data = await res.json();
-      setAttendeeResult({ checkedIn: data.checkedIn, registered: data.registered });
-      onAttendeesImported({ checkedIn: data.checkedIn, registered: data.registered, zoomStats: data.zoomStats });
+      setAttendeeResult({ premium: data.premium, meaningful: data.meaningful, low: data.low, registered: data.registered });
+      onAttendeesImported({ premium: data.premium, meaningful: data.meaningful, low: data.low, registered: data.registered, zoomStats: data.zoomStats });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to import attendees');
     } finally {
@@ -232,13 +232,27 @@ export function ImportDropdown({
           <h4 className="text-sm font-semibold text-mongodb-evergreen mb-3">Attendees Imported</h4>
           <div className="space-y-2 mb-3 text-sm">
             <div className="flex justify-between">
-              <span className="text-mongodb-slate">Checked in</span>
-              <span className="font-medium text-mongodb-evergreen">{attendeeResult.checkedIn}</span>
+              <span className="text-mongodb-slate">Premium</span>
+              <span className="font-medium text-mongodb-evergreen">{attendeeResult.premium}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-mongodb-slate">Registered (no-show)</span>
-              <span className="font-medium text-mongodb-evergreen">{attendeeResult.registered}</span>
-            </div>
+            {attendeeResult.meaningful > 0 && (
+              <div className="flex justify-between">
+                <span className="text-mongodb-slate">Meaningful</span>
+                <span className="font-medium text-mongodb-evergreen">{attendeeResult.meaningful}</span>
+              </div>
+            )}
+            {attendeeResult.low > 0 && (
+              <div className="flex justify-between">
+                <span className="text-mongodb-slate">Low engagement</span>
+                <span className="font-medium text-mongodb-evergreen">{attendeeResult.low}</span>
+              </div>
+            )}
+            {attendeeResult.registered > 0 && (
+              <div className="flex justify-between">
+                <span className="text-mongodb-slate">No-show</span>
+                <span className="font-medium text-gray-400">{attendeeResult.registered}</span>
+              </div>
+            )}
           </div>
           <button
             type="button"
