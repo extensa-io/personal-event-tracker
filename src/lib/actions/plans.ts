@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/db';
+import { recalculatePlanAttendees } from '@/lib/plans';
 
 export async function createPlan(name: string, eventIds: string[]) {
   const db = await getDb();
@@ -16,11 +17,13 @@ export async function createPlan(name: string, eventIds: string[]) {
     throw new Error('At least one event must be selected');
   }
 
-  await db.collection('enablementPlans').insertOne({
+  const result = await db.collection('enablementPlans').insertOne({
     name: name.trim(),
     eventIds: eventIds.map(id => new ObjectId(id)),
     createdAt: new Date(),
   });
+
+  await recalculatePlanAttendees(result.insertedId.toString());
 
   revalidatePath('/plans');
   redirect('/plans');

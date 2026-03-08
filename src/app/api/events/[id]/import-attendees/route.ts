@@ -5,6 +5,7 @@ import { Permissions } from '@/lib/permissions';
 import { findEventById, updateEvent } from '@/server/repositories/eventRepository';
 import { upsertAttendees } from '@/server/repositories/attendeeRepository';
 import { buildZoomPrompt, ZoomAnalysis, ZoomParticipant } from '@/lib/zoom-prompt';
+import { recalculatePlansForEvent } from '@/lib/plans';
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -183,6 +184,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         },
       } as never);
 
+      await recalculatePlansForEvent(id);
+
       const premium = eventAttendees.filter(a => a.engagement === 'premium').length;
       const meaningful = eventAttendees.filter(a => a.engagement === 'meaningful').length;
       const low = eventAttendees.filter(a => a.engagement === 'low').length;
@@ -230,6 +233,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         },
       },
     } as never);
+
+    await recalculatePlansForEvent(id);
 
     return NextResponse.json({
       premium: checkedIn.length,

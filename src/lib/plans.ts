@@ -1,7 +1,8 @@
 import { ObjectId, WithId } from 'mongodb';
 import { getDb } from '@/lib/db';
-import { IEnablementPlan } from '@/server/models/enablementPlan';
+import { IEnablementPlan, IPlanAttendee } from '@/server/models/enablementPlan';
 import { IEvent } from '@/server/models/event';
+import { IAttendee } from '@/server/models/attendee';
 
 const COLLECTION = 'enablementPlans';
 
@@ -101,4 +102,101 @@ export async function getPlansWithStats(): Promise<PlanWithStats[]> {
   }
 
   return results;
+}
+
+export async function recalculatePlanAttendees(planId: string | ObjectId): Promise<void> {
+  const db = await getDb();
+  const plan = await db.collection<IEnablementPlan>(COLLECTION).findOne({ _id: new ObjectId(planId.toString()) });
+  if (!plan) return;
+
+  const events = await db.collection<IEvent>('events')
+    .find({ _id: { $in: plan.eventIds } })
+    .toArray();
+
+  const eventIsVirtual = new Map(events.map(e => [e._id!.toString(), e.location.virtual]));
+
+  // Collect all unique attendee IDs across all events
+  const allAttendeeIdStrs = new Set<string>();
+  for (const event of events) {
+    for (const ea of (event.eventAttendees || [])) {
+      allAttendeeIdStrs.add(ea.attendeeId.toString());
+    }
+  }
+
+  const allAttendeeIds = [...allAttendeeIdStrs].map(id => new ObjectId(id));
+  const attendeeDocs = allAttendeeIds.length > 0
+    ? await db.collection<IAttendee>('attendees').find({ _id: { $in: allAttendeeIds } }).toArray()
+    : [];
+
+  const attendeeById = new Map(attendeeDocs.map(a => [a._id!.toString(), a]));
+
+  // Build email → attendeeId map (attendees can have multiple emails)
+  const attendeeIdByEmail = new Map<string, string>();
+  for (const a of attendeeDocs) {
+    for (const email of a.emails) {
+      attendeeIdByEmail.set(email.toLowerCase(), a._id!.toString());
+    }
+  }
+
+  // Track events attended and badges earned per attendee
+  const attendeeEventIds = new Map<string, Set<string>>();
+  const attendeeBadges = new Map<string, Set<string>>();
+
+  for (const event of events) {
+    const eventId = event._id!.toString();
+    for (const ea of (event.eventAttendees || [])) {
+      const aid = ea.attendeeId.toString();
+      if (!attendeeEventIds.has(aid)) attendeeEventIds.set(aid, new Set());
+      attendeeEventIds.get(aid)!.add(eventId);
+    }
+    for (const bu of (event.badgedUsers || [])) {
+      const aid = attendeeIdByEmail.get(bu.email.toLowerCase());
+      if (!aid) continue;
+      if (!attendeeBadges.has(aid)) attendeeBadges.set(aid, new Set());
+      for (const badge of bu.badges) {
+        attendeeBadges.get(aid)!.add(badge);
+      }
+    }
+  }
+
+  const planAttendees: IPlanAttendee[] = [];
+  for (const [aid, eventIdSet] of attendeeEventIds) {
+    const attendee = attendeeById.get(aid);
+    if (!attendee) continue;
+
+    const badges = [...(attendeeBadges.get(aid) || [])];
+    const eventCount = eventIdSet.size;
+    const badgeCount = badges.length;
+    // 2pts for first event + 1pt per extra; 3pts for first badge + 1pt per extra
+    const score = (eventCount > 0 ? 1 + eventCount : 0) + (badgeCount > 0 ? 2 + badgeCount : 0);
+    const hasVirtual = [...eventIdSet].some(eid => eventIsVirtual.get(eid) === true);
+    const hasInPerson = [...eventIdSet].some(eid => eventIsVirtual.get(eid) === false);
+
+    planAttendees.push({
+      attendeeId: new ObjectId(aid),
+      name: attendee.name,
+      email: attendee.emails[0] || '',
+      eventIds: [...eventIdSet].map(id => new ObjectId(id)),
+      badges,
+      score,
+      hybrid: hasVirtual && hasInPerson,
+    });
+  }
+
+  planAttendees.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+
+  await db.collection<IEnablementPlan>(COLLECTION).updateOne(
+    { _id: plan._id },
+    { $set: { planAttendees } }
+  );
+}
+
+export async function recalculatePlansForEvent(eventId: string): Promise<void> {
+  const db = await getDb();
+  const plans = await db.collection<IEnablementPlan>(COLLECTION)
+    .find({ eventIds: new ObjectId(eventId) })
+    .toArray();
+  for (const plan of plans) {
+    await recalculatePlanAttendees(plan._id!.toString());
+  }
 }

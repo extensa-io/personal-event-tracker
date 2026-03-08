@@ -30,7 +30,9 @@ export function PlanCard({ plan, userRole }: PlanCardProps) {
       <div className="flex justify-between items-start gap-4">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
-            <h3 className="text-lg font-semibold text-mongodb-evergreen">{plan.name}</h3>
+            <Link href={`/plans/${plan._id}`} className="text-lg font-semibold text-mongodb-evergreen hover:text-mongodb-forest transition-colors">
+              {plan.name}
+            </Link>
             <span className="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full bg-mongodb-mint text-mongodb-forest">
               {plan.eventCount} event{plan.eventCount !== 1 ? 's' : ''}
             </span>

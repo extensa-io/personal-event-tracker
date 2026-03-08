@@ -3,6 +3,7 @@ import { withAuthorization } from '@/lib/auth';
 import { Permissions } from '@/lib/permissions';
 import { findEventById, updateEvent } from '@/server/repositories/eventRepository';
 import { getBadgeStatsByUrls } from '@/server/repositories/skillsRepository';
+import { recalculatePlansForEvent } from '@/lib/plans';
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -59,6 +60,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         },
       },
     } as never);
+
+    await recalculatePlansForEvent(id);
 
     return NextResponse.json({
       badgedUsers: badgedUsers.length,
