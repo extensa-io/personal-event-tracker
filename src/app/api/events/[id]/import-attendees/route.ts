@@ -203,28 +203,22 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'No data rows found in CSV' }, { status: 400 });
     }
 
-    const attendees = rows.map(row => {
-      const rawStatus = resolveField(row, ['Status', 'status']).toLowerCase();
-      const isCheckedIn = rawStatus === 'checked in' || rawStatus === 'checked_in';
-      return {
+    const checkedIn = rows
+      .filter(row => {
+        const rawStatus = resolveField(row, ['Status', 'status']).toLowerCase();
+        return rawStatus === 'checked in' || rawStatus === 'checked_in';
+      })
+      .map(row => ({
         name: resolveName(row),
         email: resolveField(row, ['Email', 'email']),
         company: resolveField(row, ['Custom: Company', 'Company', 'company']),
         jobTitle: resolveField(row, ['Custom: Job Title', 'Job Title', 'job title']),
-        engagement: (isCheckedIn ? 'premium' : 'registered') as 'premium' | 'registered',
-      };
-    }).filter(a => a.name || a.email);
+      }))
+      .filter(a => a.name || a.email);
 
-    const premiumList = attendees.filter(a => a.engagement === 'premium');
-    const registeredList = attendees.filter(a => a.engagement === 'registered');
+    const attendeeIds = await upsertAttendees(checkedIn);
 
-    const premiumIds = await upsertAttendees(premiumList);
-    const registeredIds = await upsertAttendees(registeredList);
-
-    const eventAttendees = [
-      ...premiumIds.map(aid => ({ attendeeId: aid, engagement: 'premium' as const })),
-      ...registeredIds.map(aid => ({ attendeeId: aid, engagement: 'registered' as const })),
-    ];
+    const eventAttendees = attendeeIds.map(aid => ({ attendeeId: aid, engagement: 'premium' as const }));
 
     await updateEvent(id, {
       eventAttendees,
@@ -232,17 +226,17 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         ...event.report,
         attendees: {
           ...event.report?.attendees,
-          total: premiumList.length,
+          total: checkedIn.length,
         },
       },
     } as never);
 
     return NextResponse.json({
-      premium: premiumList.length,
+      premium: checkedIn.length,
       meaningful: 0,
       low: 0,
-      registered: registeredList.length,
-      total: attendees.length,
+      registered: 0,
+      total: checkedIn.length,
     });
   });
 }
