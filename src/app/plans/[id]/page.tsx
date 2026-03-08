@@ -13,12 +13,15 @@ export default async function PlanDetailPage({ params }: PageProps) {
   if (!plan) notFound();
 
   const events = await getEventsForPlan(plan);
-  const eventNameById = new Map(events.map(e => [e._id!.toString(), e.name]));
+  const eventById = new Map(events.map(e => [e._id!.toString(), e]));
 
   const planAttendees: PlanAttendeeRow[] = (plan.planAttendees || []).map(a => ({
     name: a.name,
     email: a.email,
-    eventNames: a.eventIds.map(eid => eventNameById.get(eid.toString()) ?? '?'),
+    events: a.eventIds.map(eid => {
+      const ev = eventById.get(eid.toString());
+      return { name: ev?.name ?? '?', virtual: ev?.location.virtual ?? false };
+    }),
     badges: a.badges,
     score: a.score,
     hybrid: a.hybrid,
