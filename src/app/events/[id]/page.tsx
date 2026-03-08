@@ -263,6 +263,7 @@ export default async function EventDetailPage({ params }: PageProps) {
                       <table className="w-full text-sm">
                         <thead>
                           <tr className="bg-gray-50 border-b border-gray-200">
+                            <th className="text-right px-3 py-2.5 text-xs font-semibold text-mongodb-slate uppercase tracking-wider w-8">#</th>
                             <th className="text-left px-4 py-2.5 text-xs font-semibold text-mongodb-slate uppercase tracking-wider">Name</th>
                             <th className="text-left px-4 py-2.5 text-xs font-semibold text-mongodb-slate uppercase tracking-wider">Email</th>
                             <th className="text-right px-4 py-2.5 text-xs font-semibold text-mongodb-slate uppercase tracking-wider">Engagement</th>
@@ -271,6 +272,7 @@ export default async function EventDetailPage({ params }: PageProps) {
                         <tbody className="divide-y divide-gray-100">
                           {attendees.map((a, i) => (
                             <tr key={i} className="hover:bg-gray-50 transition-colors">
+                              <td className="px-3 py-2.5 text-right text-xs text-gray-400 tabular-nums">{i + 1}</td>
                               <td className="px-4 py-2.5 text-mongodb-evergreen font-medium">{a.name}</td>
                               <td className="px-4 py-2.5">
                                 {a.email
