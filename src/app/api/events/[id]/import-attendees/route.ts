@@ -3,7 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { withAuthorization } from '@/lib/auth';
 import { Permissions } from '@/lib/permissions';
 import { findEventById, updateEvent } from '@/server/repositories/eventRepository';
-import { upsertAttendees } from '@/server/repositories/attendeeRepository';
+import { upsertAttendees, recalculateEngagementFromBadges } from '@/server/repositories/attendeeRepository';
 import { buildZoomPrompt, ZoomAnalysis, ZoomParticipant } from '@/lib/zoom-prompt';
 import { recalculatePlansForEvent } from '@/lib/plans';
 
@@ -221,7 +221,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
     const attendeeIds = await upsertAttendees(checkedIn);
 
-    const eventAttendees = attendeeIds.map(aid => ({ attendeeId: aid, engagement: 'premium' as const }));
+    const rawEventAttendees = attendeeIds.map(aid => ({ attendeeId: aid, engagement: 'meaningful' as const }));
+
+    const eventAttendees = await recalculateEngagementFromBadges(rawEventAttendees, event.badgedUsers || []);
 
     await updateEvent(id, {
       eventAttendees,
@@ -236,9 +238,12 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
     await recalculatePlansForEvent(id);
 
+    const premium = eventAttendees.filter(a => a.engagement === 'premium').length;
+    const meaningful = eventAttendees.filter(a => a.engagement === 'meaningful').length;
+
     return NextResponse.json({
-      premium: checkedIn.length,
-      meaningful: 0,
+      premium,
+      meaningful,
       low: 0,
       registered: 0,
       total: checkedIn.length,

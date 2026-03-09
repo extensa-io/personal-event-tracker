@@ -4,6 +4,7 @@ import { Permissions } from '@/lib/permissions';
 import { findEventById, updateEvent } from '@/server/repositories/eventRepository';
 import { getBadgeStatsByUrls } from '@/server/repositories/skillsRepository';
 import { recalculatePlansForEvent } from '@/lib/plans';
+import { recalculateEngagementFromBadges } from '@/server/repositories/attendeeRepository';
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -48,9 +49,16 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       sum + (session.badges || []).reduce((bSum, b) => bSum + (b.totalEarned || 0), 0), 0
     );
 
+    // For in-person events, recalculate engagement based on badge ownership
+    let updatedEventAttendees = event.eventAttendees;
+    if (!event.zoomStats && event.eventAttendees?.length) {
+      updatedEventAttendees = await recalculateEngagementFromBadges(event.eventAttendees, badgedUsers);
+    }
+
     await updateEvent(id, {
       sessions: updatedSessions,
       badgedUsers,
+      ...(updatedEventAttendees !== event.eventAttendees ? { eventAttendees: updatedEventAttendees } : {}),
       report: {
         ...event.report,
         attendees: {

@@ -55,13 +55,13 @@ describe('Import Attendees (CSV)', () => {
     const body = await response.json();
 
     expect(response.status).toBe(200);
-    expect(body.premium).toBe(2);
+    expect(body.meaningful).toBe(2);
     expect(body.registered).toBe(0);
     expect(body.total).toBe(2);
     expect(await getEventAttendees()).toHaveLength(2);
   });
 
-  it('sets all checked-in attendees as premium engagement', async () => {
+  it('sets checked-in attendees as meaningful engagement (premium once they earn a badge)', async () => {
     const csv = makeCSV([
       { status: 'Checked In', name: 'Alice', email: 'alice@test.com' },
     ]);
@@ -70,7 +70,7 @@ describe('Import Attendees (CSV)', () => {
 
     const attendees = await getEventAttendees();
     expect(attendees).toHaveLength(1);
-    expect(attendees[0].engagement).toBe('premium');
+    expect(attendees[0].engagement).toBe('meaningful');
   });
 
   it('accepts checked_in (underscore) as a valid checked-in status', async () => {
@@ -81,7 +81,7 @@ describe('Import Attendees (CSV)', () => {
     const response = await importCSV(csv);
     const body = await response.json();
 
-    expect(body.premium).toBe(1);
+    expect(body.meaningful).toBe(1);
   });
 
   it('is case-insensitive for checked in status', async () => {
@@ -93,7 +93,7 @@ describe('Import Attendees (CSV)', () => {
     const response = await importCSV(csv);
     const body = await response.json();
 
-    expect(body.premium).toBe(2);
+    expect(body.meaningful).toBe(2);
   });
 
   it('returns zero totals when no one is checked in', async () => {
