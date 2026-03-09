@@ -5,6 +5,7 @@ import { getEventById } from '@/lib/events';
 import { canEditContent } from '@/lib/client/permissions';
 import { getEventAttendees } from '@/server/repositories/attendeeRepository';
 import { EventAttendeeTable } from '@/components/EventAttendeeTable';
+import { BadgeCard } from '@/components/BadgeCard';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -14,7 +15,7 @@ export default async function EventDetailPage({ params }: PageProps) {
   const { id } = await params;
   const [event, session] = await Promise.all([getEventById(id), auth()]);
   const attendees = event?.eventAttendees?.length
-    ? await getEventAttendees(event.eventAttendees)
+    ? await getEventAttendees(event.eventAttendees, event.badgedUsers)
     : [];
 
   if (!event) {
@@ -315,44 +316,20 @@ export default async function EventDetailPage({ params }: PageProps) {
                         <div className="mt-4 pt-4 border-t border-gray-300">
                           <h4 className="text-sm font-semibold text-mongodb-slate mb-3">Badges Earned</h4>
                           <div className="space-y-3">
-                            {session.badges.map((badge, badgeIndex) => (
-                              <div key={badgeIndex} className="bg-white rounded-lg border border-gray-200 overflow-hidden">
-                                <a
-                                  href={badge.link}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="flex items-center justify-between p-3 hover:bg-mongodb-mint/10 transition-all group"
-                                >
-                                  <div className="flex items-center gap-2 flex-1 min-w-0">
-                                    <svg className="w-5 h-5 text-mongodb-forest shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                      <path fillRule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                                    </svg>
-                                    <div className="flex-1 min-w-0">
-                                      <p className="text-sm font-medium text-mongodb-evergreen group-hover:text-mongodb-forest">
-                                        {badge.name}
-                                      </p>
-                                      <p className="text-xs text-mongodb-slate">{badge.totalEarned} earned</p>
-                                    </div>
-                                  </div>
-                                  <svg className="w-4 h-4 text-mongodb-slate group-hover:text-mongodb-forest shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                                  </svg>
-                                </a>
-                                {badge.link && (
-                                  <div className="px-3 pb-2 pt-0 border-t border-gray-100">
-                                    <a
-                                      href={badge.link}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="text-xs text-mongodb-forest hover:text-mongodb-green hover:underline break-all"
-                                      title={badge.link}
-                                    >
-                                      {badge.link}
-                                    </a>
-                                  </div>
-                                )}
-                              </div>
-                            ))}
+                            {session.badges.map((badge, badgeIndex) => {
+                              const earners = (event.badgedUsers ?? [])
+                                .filter(u => u.badges.includes(badge.name))
+                                .map(u => ({ name: u.name, email: u.email }));
+                              return (
+                                <BadgeCard
+                                  key={badgeIndex}
+                                  name={badge.name}
+                                  link={badge.link}
+                                  totalEarned={badge.totalEarned}
+                                  earners={earners}
+                                />
+                              );
+                            })}
                           </div>
                         </div>
                       )}
