@@ -181,7 +181,6 @@ function buildHtml(
     <span class="chip">${totalAttendees} attendee${totalAttendees !== 1 ? 's' : ''}</span>
     ${hybridCount > 0 ? `<span class="chip">${hybridCount} hybrid</span>` : ''}
   </div>
-  <div class="meta">Generated ${generatedAt}</div>
 </header>
 
 <div class="stats">
