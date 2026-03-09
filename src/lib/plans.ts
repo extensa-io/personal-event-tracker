@@ -62,13 +62,11 @@ export async function getPlansWithStats(): Promise<PlanWithStats[]> {
       .sort({ 'period.date': 1 })
       .toArray();
 
-    // Consolidated stats: sum badges, deduplicate badged users by email
-    let totalAttendees = 0;
+    // Consolidated stats
     let totalBadges = 0;
     const uniqueBadgedEmails = new Set<string>();
 
     for (const event of events) {
-      totalAttendees += event.report?.attendees?.total || 0;
       totalBadges += event.report?.attendees?.badges || 0;
       if (event.badgedUsers) {
         for (const user of event.badgedUsers) {
@@ -94,7 +92,7 @@ export async function getPlansWithStats(): Promise<PlanWithStats[]> {
         },
       })),
       stats: {
-        totalAttendees,
+        totalAttendees: plan.planAttendees?.length || 0,
         badgedAttendees: uniqueBadgedEmails.size,
         totalBadges,
       },

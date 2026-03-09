@@ -103,6 +103,11 @@ export default async function PlanDetailPage({ params }: PageProps) {
                         <span className="font-medium text-mongodb-forest">{e.badgedUsers!.length}</span> badged
                       </span>
                     )}
+                    {(e.report?.attendees?.badges ?? 0) > 0 && (
+                      <span className="text-xs text-mongodb-slate">
+                        <span className="font-medium text-mongodb-forest">{e.report.attendees.badges}</span> badges
+                      </span>
+                    )}
                     <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full ${
                       e.status === 'Completed'   ? 'bg-green-100 text-green-700' :
                       e.status === 'In Progress' ? 'bg-amber-100 text-amber-700' :
