@@ -92,13 +92,25 @@ export default async function PlanDetailPage({ params }: PageProps) {
                       {' · '}{e.period.date}
                     </p>
                   </div>
-                  <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full ${
-                    e.status === 'Completed'   ? 'bg-green-100 text-green-700' :
-                    e.status === 'In Progress' ? 'bg-amber-100 text-amber-700' :
-                                                 'bg-blue-100 text-blue-700'
-                  }`}>
-                    {e.status}
-                  </span>
+                  <div className="flex items-center gap-3 shrink-0">
+                    {(e.eventAttendees?.length ?? 0) > 0 && (
+                      <span className="text-xs text-mongodb-slate">
+                        <span className="font-medium text-mongodb-evergreen">{e.eventAttendees!.length}</span> attendees
+                      </span>
+                    )}
+                    {(e.badgedUsers?.length ?? 0) > 0 && (
+                      <span className="text-xs text-mongodb-slate">
+                        <span className="font-medium text-mongodb-forest">{e.badgedUsers!.length}</span> badged
+                      </span>
+                    )}
+                    <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full ${
+                      e.status === 'Completed'   ? 'bg-green-100 text-green-700' :
+                      e.status === 'In Progress' ? 'bg-amber-100 text-amber-700' :
+                                                   'bg-blue-100 text-blue-700'
+                    }`}>
+                      {e.status}
+                    </span>
+                  </div>
                 </Link>
               ))}
             </div>
