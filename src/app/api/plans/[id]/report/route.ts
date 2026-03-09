@@ -1,6 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { withAuthorization } from '@/lib/auth';
-import { Permissions } from '@/lib/permissions';
 import { getPlanById, getEventsForPlan } from '@/lib/plans';
 
 type RouteParams = { params: Promise<{ id: string }> };
@@ -255,53 +253,51 @@ function buildHtml(
 </html>`;
 }
 
-export async function GET(request: NextRequest, { params }: RouteParams) {
-  return withAuthorization(request, Permissions.READ, async () => {
-    const { id } = await params;
-    const plan = await getPlanById(id);
-    if (!plan) return NextResponse.json({ error: 'Plan not found' }, { status: 404 });
+export async function GET(_request: NextRequest, { params }: RouteParams) {
+  const { id } = await params;
+  const plan = await getPlanById(id);
+  if (!plan) return NextResponse.json({ error: 'Plan not found' }, { status: 404 });
 
-    const events = await getEventsForPlan(plan);
+  const events = await getEventsForPlan(plan);
 
-    const eventRows = events.map(e => ({
-      name:     e.name,
-      date:     e.period.date,
-      location: e.location.virtual ? 'Virtual' : `${e.location.city}, ${e.location.country}`,
-      status:   e.status,
-    }));
+  const eventRows = events.map(e => ({
+    name:     e.name,
+    date:     e.period.date,
+    location: e.location.virtual ? 'Virtual' : `${e.location.city}, ${e.location.country}`,
+    status:   e.status,
+  }));
 
-    const eventById = new Map(events.map(e => [e._id!.toString(), e]));
+  const eventById = new Map(events.map(e => [e._id!.toString(), e]));
 
-    const attendeeRows = (plan.planAttendees || [])
-      .slice()
-      .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
-      .map(a => {
-        const evs = a.eventIds.map(eid => {
-          const ev = eventById.get(eid.toString());
-          return { virtual: ev?.location.virtual ?? false };
-        });
-        return {
-          name:          a.name,
-          email:         a.email || '',
-          participation: participation(evs),
-          badges:        a.badges.length,
-          score:         a.score,
-          hybrid:        a.hybrid,
-        };
+  const attendeeRows = (plan.planAttendees || [])
+    .slice()
+    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
+    .map(a => {
+      const evs = a.eventIds.map(eid => {
+        const ev = eventById.get(eid.toString());
+        return { virtual: ev?.location.virtual ?? false };
       });
-
-    const generatedAt = new Date().toLocaleString('en-US', {
-      year: 'numeric', month: 'long', day: 'numeric',
-      hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
+      return {
+        name:          a.name,
+        email:         a.email || '',
+        participation: participation(evs),
+        badges:        a.badges.length,
+        score:         a.score,
+        hybrid:        a.hybrid,
+      };
     });
 
-    const html = buildHtml(plan.name, generatedAt, eventRows, attendeeRows);
+  const generatedAt = new Date().toLocaleString('en-US', {
+    year: 'numeric', month: 'long', day: 'numeric',
+    hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
+  });
 
-    return new NextResponse(html, {
-      headers: {
-        'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'no-store',
-      },
-    });
+  const html = buildHtml(plan.name, generatedAt, eventRows, attendeeRows);
+
+  return new NextResponse(html, {
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
+    },
   });
 }
