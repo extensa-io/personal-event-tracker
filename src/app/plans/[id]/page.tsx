@@ -43,7 +43,7 @@ export default async function PlanDetailPage({ params }: PageProps) {
 
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         <div className="bg-mongodb-evergreen px-8 py-6">
-          <div className="flex items-start justify-between gap-4 mb-2">
+          <div className="flex items-start justify-between gap-4">
             <h1 className="text-3xl font-bold text-white">{plan.name}</h1>
             <a
               href={`/api/plans/${id}/report`}
@@ -57,24 +57,37 @@ export default async function PlanDetailPage({ params }: PageProps) {
               Export Report
             </a>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <span className="inline-flex items-center px-3 py-1 bg-mongodb-forest/20 text-mongodb-mint rounded-full text-sm">
-              {events.length} event{events.length !== 1 ? 's' : ''}
-            </span>
-            {planAttendees.length > 0 && (
-              <span className="inline-flex items-center px-3 py-1 bg-mongodb-forest/20 text-mongodb-mint rounded-full text-sm">
-                {planAttendees.length} attendee{planAttendees.length !== 1 ? 's' : ''}
-              </span>
-            )}
-            {planAttendees.filter(a => a.hybrid).length > 0 && (
-              <span className="inline-flex items-center px-3 py-1 bg-mongodb-forest/20 text-mongodb-mint rounded-full text-sm">
-                {planAttendees.filter(a => a.hybrid).length} hybrid
-              </span>
-            )}
-          </div>
         </div>
 
         <div className="p-8 space-y-6">
+          {/* Consolidated stats */}
+          {planAttendees.length > 0 && (() => {
+            const badged      = planAttendees.filter(a => a.badges.length > 0).length;
+            const totalBadges = planAttendees.reduce((s, a) => s + a.badges.length, 0);
+            const hybrid      = planAttendees.filter(a => a.hybrid).length;
+            const multiEvent  = planAttendees.filter(a => a.events.length > 1).length;
+            const stats = [
+              { label: 'Unique attendees', value: planAttendees.length },
+              { label: 'Earned a badge',   value: badged },
+              { label: 'Total badges',     value: totalBadges },
+              { label: 'Hybrid',           value: hybrid },
+              { label: 'Multi-event',      value: multiEvent },
+              { label: 'Events',           value: events.length },
+            ];
+            return (
+              <section>
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
+                  {stats.map(s => (
+                    <div key={s.label} className="bg-mongodb-mint/30 rounded-lg px-4 py-3 text-center">
+                      <p className="text-2xl font-bold text-mongodb-evergreen">{s.value}</p>
+                      <p className="text-xs text-mongodb-slate mt-0.5">{s.label}</p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            );
+          })()}
+
           {/* Events summary */}
           <section>
             <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-3">Events</h2>
