@@ -16,7 +16,7 @@ function buildHtml(
   planName: string,
   generatedAt: string,
   totalBadgesFromReports: number,
-  events: { name: string; date: string; location: string; status: string }[],
+  events: { name: string; date: string; location: string; status: string; attendees: number; badged: number; badges: number }[],
   attendees: {
     name: string;
     email: string;
@@ -38,6 +38,9 @@ function buildHtml(
       <td>${e.name}</td>
       <td>${e.date}</td>
       <td>${e.location}</td>
+      <td class="num">${e.attendees > 0 ? e.attendees : '—'}</td>
+      <td class="num">${e.badged > 0 ? e.badged : '—'}</td>
+      <td class="num">${e.badges > 0 ? e.badges : '—'}</td>
       <td><span class="status status-${e.status.toLowerCase().replace(' ', '-')}">${e.status}</span></td>
     </tr>`).join('');
 
@@ -223,6 +226,9 @@ function buildHtml(
           <th>Name</th>
           <th>Date</th>
           <th>Location</th>
+          <th style="text-align:right">Attendees</th>
+          <th style="text-align:right">Badged</th>
+          <th style="text-align:right">Badges</th>
           <th>Status</th>
         </tr>
       </thead>
@@ -275,10 +281,13 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
   const totalBadgesFromReports = events.reduce((s, e) => s + (e.report?.attendees?.badges ?? 0), 0);
 
   const eventRows = events.map(e => ({
-    name:     e.name,
-    date:     e.period.date,
-    location: e.location.virtual ? 'Virtual' : `${e.location.city}, ${e.location.country}`,
-    status:   e.status,
+    name:      e.name,
+    date:      e.period.date,
+    location:  e.location.virtual ? 'Virtual' : `${e.location.city}, ${e.location.country}`,
+    status:    e.status,
+    attendees: e.eventAttendees?.length ?? 0,
+    badged:    e.badgedUsers?.length ?? 0,
+    badges:    e.report?.attendees?.badges ?? 0,
   }));
 
   const eventById = new Map(events.map(e => [e._id!.toString(), e]));
