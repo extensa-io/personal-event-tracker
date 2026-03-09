@@ -15,6 +15,7 @@ export interface UpsertAttendeeInput {
 export async function upsertAttendee(input: UpsertAttendeeInput): Promise<ObjectId> {
   const db = await getDb();
   const email = input.email.toLowerCase().trim();
+  const normalizedName = input.name ? toTitleCase(input.name) : input.name;
 
   // Try to find existing attendee by any of their emails
   const existing = await db.collection<IAttendee>(COLLECTION).findOne({
@@ -24,8 +25,10 @@ export async function upsertAttendee(input: UpsertAttendeeInput): Promise<Object
   if (existing) {
     // Update name/company/jobTitle if they look more complete
     const updates: Record<string, unknown> = {};
-    if (input.name && input.name.length > (existing.name?.length || 0)) {
-      updates.name = input.name;
+    if (normalizedName && normalizedName.length > (existing.name?.length || 0)) {
+      updates.name = normalizedName;
+    } else if (existing.name && existing.name !== toTitleCase(existing.name)) {
+      updates.name = toTitleCase(existing.name);
     }
     if (input.company && (!existing.company || existing.company.length < input.company.length)) {
       updates.company = input.company;
@@ -46,7 +49,7 @@ export async function upsertAttendee(input: UpsertAttendeeInput): Promise<Object
 
   // Create new attendee
   const result = await db.collection<IAttendee>(COLLECTION).insertOne({
-    name: input.name,
+    name: normalizedName,
     emails: [email],
     company: input.company,
     jobTitle: input.jobTitle,
@@ -100,6 +103,10 @@ export async function recalculateEngagementFromBadges(
 
 export function isMongoDBEmail(email: string): boolean {
   return /@mongodb\.com$/i.test(email.trim());
+}
+
+export function toTitleCase(name: string): string {
+  return name.trim().replace(/\S+/g, word => word[0].toUpperCase() + word.slice(1).toLowerCase());
 }
 
 export async function upsertAttendees(
