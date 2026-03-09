@@ -58,23 +58,44 @@ export async function upsertAttendee(input: UpsertAttendeeInput): Promise<Object
 const ENGAGEMENT_ORDER = { premium: 0, meaningful: 1, low: 2, registered: 3 };
 
 export async function getEventAttendees(
-  eventAttendees: IEventAttendee[]
-): Promise<{ name: string; email: string; engagement: IEventAttendee['engagement'] }[]> {
+  eventAttendees: IEventAttendee[],
+  badgedUsers?: { email: string; badges: string[] }[]
+): Promise<{ name: string; email: string; engagement: IEventAttendee['engagement']; badges: string[] }[]> {
   if (!eventAttendees?.length) return [];
   const db = await getDb();
   const ids = eventAttendees.map(a => new ObjectId(a.attendeeId));
   const engagementMap = new Map(eventAttendees.map(a => [a.attendeeId.toString(), a.engagement]));
+  const badgesByEmail = new Map((badgedUsers || []).map(u => [u.email.toLowerCase(), u.badges]));
   const attendees = await db.collection<IAttendee>(COLLECTION).find({ _id: { $in: ids } }).toArray();
   return attendees
     .map(a => ({
       name: a.name,
       email: a.emails[0] || '',
       engagement: engagementMap.get(a._id!.toString()) ?? 'low',
+      badges: badgesByEmail.get(a.emails[0]?.toLowerCase() || '') || [],
     }))
     .sort((a, b) => {
-      const diff = ENGAGEMENT_ORDER[a.engagement] - ENGAGEMENT_ORDER[b.engagement];
-      return diff !== 0 ? diff : a.name.localeCompare(b.name);
+      const byBadges = b.badges.length - a.badges.length;
+      return byBadges !== 0 ? byBadges : a.name.localeCompare(b.name);
     });
+}
+
+// Recalculate engagement for in-person event attendees based on badge ownership.
+// Premium if they earned ≥1 badge, meaningful otherwise.
+export async function recalculateEngagementFromBadges(
+  eventAttendees: IEventAttendee[],
+  badgedUsers: { email: string }[]
+): Promise<IEventAttendee[]> {
+  if (!eventAttendees?.length) return [];
+  const db = await getDb();
+  const badgedEmails = new Set(badgedUsers.map(u => u.email.toLowerCase()));
+  const ids = eventAttendees.map(a => new ObjectId(a.attendeeId));
+  const attendeeDocs = await db.collection<IAttendee>(COLLECTION).find({ _id: { $in: ids } }).toArray();
+  const emailById = new Map(attendeeDocs.map(a => [a._id!.toString(), a.emails[0]?.toLowerCase() || '']));
+  return eventAttendees.map(ea => ({
+    ...ea,
+    engagement: badgedEmails.has(emailById.get(ea.attendeeId.toString()) || '') ? 'premium' : 'meaningful',
+  }));
 }
 
 export async function upsertAttendees(
