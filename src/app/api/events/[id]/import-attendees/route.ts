@@ -3,7 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { withAuthorization } from '@/lib/auth';
 import { Permissions } from '@/lib/permissions';
 import { findEventById, updateEvent } from '@/server/repositories/eventRepository';
-import { upsertAttendees, recalculateEngagementFromBadges } from '@/server/repositories/attendeeRepository';
+import { upsertAttendees, recalculateEngagementFromBadges, isMongoDBEmail } from '@/server/repositories/attendeeRepository';
 import { buildZoomPrompt, ZoomAnalysis, ZoomParticipant } from '@/lib/zoom-prompt';
 import { recalculatePlansForEvent } from '@/lib/plans';
 
@@ -145,8 +145,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         return NextResponse.json({ error: 'Failed to parse AI response', raw: textBlock.text }, { status: 500 });
       }
 
-      // Upsert all participants into the attendees collection
-      const attendeeInputs = (analysis.attendees || []).map(a => ({
+      // Upsert all participants into the attendees collection (skip MongoDB employees)
+      const filteredAttendees = (analysis.attendees || []).filter(a => !isMongoDBEmail(a.email));
+      const attendeeInputs = filteredAttendees.map(a => ({
         name: a.name,
         email: a.email,
         company: '',
@@ -155,12 +156,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       const attendeeIds = await upsertAttendees(attendeeInputs);
 
       // Build eventAttendees with engagement tier from analysis
-      const tierMap = new Map(
-        (analysis.attendees || []).map((a, i) => [i, a.tier])
-      );
       const eventAttendees = attendeeIds.map((aid, i) => ({
         attendeeId: aid,
-        engagement: tierMap.get(i) ?? 'low' as const,
+        engagement: filteredAttendees[i].tier ?? 'low' as const,
       }));
 
       const zoomStats = {

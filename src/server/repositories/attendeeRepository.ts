@@ -98,12 +98,17 @@ export async function recalculateEngagementFromBadges(
   }));
 }
 
+export function isMongoDBEmail(email: string): boolean {
+  return /@mongodb\.com$/i.test(email.trim());
+}
+
 export async function upsertAttendees(
   inputs: UpsertAttendeeInput[]
 ): Promise<ObjectId[]> {
   const ids: ObjectId[] = [];
   for (const input of inputs) {
     if (!input.email?.trim()) continue;
+    if (isMongoDBEmail(input.email)) continue;
     const id = await upsertAttendee(input);
     ids.push(id);
   }
