@@ -15,20 +15,23 @@ function participation(events: { virtual: boolean }[]): string {
 function buildHtml(
   planName: string,
   generatedAt: string,
+  totalBadgesFromReports: number,
   events: { name: string; date: string; location: string; status: string }[],
   attendees: {
     name: string;
     email: string;
     participation: string;
+    eventCount: number;
     badges: number;
     score: number;
     hybrid: boolean;
   }[]
 ): string {
-  const totalAttendees = attendees.length;
-  const hybridCount    = attendees.filter(a => a.hybrid).length;
-  const badgedCount    = attendees.filter(a => a.badges > 0).length;
-  const totalBadges    = attendees.reduce((s, a) => s + a.badges, 0);
+  const totalAttendees  = attendees.length;
+  const hybridCount     = attendees.filter(a => a.hybrid).length;
+  const inPersonCount   = attendees.filter(a => a.participation === 'In-person' || a.participation === 'Hybrid').length;
+  const badgedCount     = attendees.filter(a => a.badges > 0).length;
+  const multiEventCount = attendees.filter(a => a.eventCount > 1).length;
 
   const eventRows = events.map(e => `
     <tr>
@@ -44,6 +47,7 @@ function buildHtml(
       <td>${a.name}</td>
       <td class="muted">${a.email || '—'}</td>
       <td class="center">${a.participation}</td>
+      <td class="num">${a.eventCount}</td>
       <td class="num">${a.badges > 0 ? a.badges : '—'}</td>
       <td class="num bold">${a.score}</td>
     </tr>`).join('');
@@ -95,7 +99,7 @@ function buildHtml(
     /* Summary stats */
     .stats {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(3, 1fr);
       gap: 14px;
       margin-bottom: 32px;
     }
@@ -137,7 +141,7 @@ function buildHtml(
     .center { text-align: center; }
     .muted { color: var(--slate); }
     .bold  { font-weight: 700; color: var(--forest); }
-    .table-wrap { border: 1px solid #E5E7EB; border-radius: 8px; overflow: hidden; }
+    .table-wrap { border: 1px solid #E5E7EB; border-radius: 0; overflow: hidden; border-left: none; border-right: none; }
 
     /* Status badges */
     .status { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 500; }
@@ -186,19 +190,27 @@ function buildHtml(
 <div class="stats">
   <div class="stat">
     <div class="stat-value">${totalAttendees}</div>
-    <div class="stat-label">Total attendees</div>
+    <div class="stat-label">Unique attendees</div>
   </div>
   <div class="stat">
     <div class="stat-value">${badgedCount}</div>
     <div class="stat-label">Earned a badge</div>
   </div>
   <div class="stat">
-    <div class="stat-value">${totalBadges}</div>
+    <div class="stat-value">${totalBadgesFromReports}</div>
     <div class="stat-label">Total badges</div>
   </div>
   <div class="stat">
+    <div class="stat-value">${inPersonCount}</div>
+    <div class="stat-label">In-person</div>
+  </div>
+  <div class="stat">
     <div class="stat-value">${hybridCount}</div>
-    <div class="stat-label">Hybrid attendees</div>
+    <div class="stat-label">Hybrid</div>
+  </div>
+  <div class="stat">
+    <div class="stat-value">${multiEventCount}</div>
+    <div class="stat-label">Multi-event</div>
   </div>
 </div>
 
@@ -229,6 +241,7 @@ function buildHtml(
           <th>Name</th>
           <th>Email</th>
           <th style="text-align:center">Participation</th>
+          <th style="text-align:right">Events</th>
           <th style="text-align:right">Badges</th>
           <th style="text-align:right">Score</th>
         </tr>
@@ -259,6 +272,8 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
 
   const events = await getEventsForPlan(plan);
 
+  const totalBadgesFromReports = events.reduce((s, e) => s + (e.report?.attendees?.badges ?? 0), 0);
+
   const eventRows = events.map(e => ({
     name:     e.name,
     date:     e.period.date,
@@ -280,6 +295,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
         name:          a.name,
         email:         a.email || '',
         participation: participation(evs),
+        eventCount:    a.eventIds.length,
         badges:        a.badges.length,
         score:         a.score,
         hybrid:        a.hybrid,
@@ -291,7 +307,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
     hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
   });
 
-  const html = buildHtml(plan.name, generatedAt, eventRows, attendeeRows);
+  const html = buildHtml(plan.name, generatedAt, totalBadgesFromReports, eventRows, attendeeRows);
 
   return new NextResponse(html, {
     headers: {

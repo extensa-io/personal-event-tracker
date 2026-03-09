@@ -42,6 +42,7 @@ export default async function PlanDetailPage({ params }: PageProps) {
       </div>
 
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+        {/* Header */}
         <div className="bg-mongodb-evergreen px-8 py-6">
           <div className="flex items-start justify-between gap-4">
             <h1 className="text-3xl font-bold text-white">{plan.name}</h1>
@@ -59,22 +60,24 @@ export default async function PlanDetailPage({ params }: PageProps) {
           </div>
         </div>
 
-        <div className="p-8 space-y-6">
+        <div className="divide-y divide-gray-100">
           {/* Consolidated stats */}
           {planAttendees.length > 0 && (() => {
             const badged      = planAttendees.filter(a => a.badges.length > 0).length;
             const totalBadges = events.reduce((s, e) => s + (e.report?.attendees?.badges ?? 0), 0);
             const hybrid      = planAttendees.filter(a => a.hybrid).length;
+            const inPerson    = planAttendees.filter(a => a.events.some(e => !e.virtual)).length;
             const multiEvent  = planAttendees.filter(a => a.events.length > 1).length;
             const stats = [
               { label: 'Unique attendees', value: planAttendees.length },
               { label: 'Earned a badge',   value: badged },
               { label: 'Total badges',     value: totalBadges },
+              { label: 'In-person',        value: inPerson },
               { label: 'Hybrid',           value: hybrid },
               { label: 'Multi-event',      value: multiEvent },
             ];
             return (
-              <section>
+              <div className="px-8 py-6">
                 <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
                   {stats.map(s => (
                     <div key={s.label} className="bg-mongodb-mint/30 rounded-lg px-4 py-3 text-center">
@@ -83,19 +86,19 @@ export default async function PlanDetailPage({ params }: PageProps) {
                     </div>
                   ))}
                 </div>
-              </section>
+              </div>
             );
           })()}
 
           {/* Events summary */}
-          <section>
-            <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-3">Events</h2>
-            <div className="space-y-2">
+          <div className="py-6">
+            <h2 className="px-8 text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-1">Events</h2>
+            <div className="divide-y divide-gray-50">
               {events.map(e => (
                 <Link
                   key={e._id!.toString()}
                   href={`/events/${e._id!.toString()}`}
-                  className="flex items-center justify-between py-2 px-3 bg-gray-50 rounded-lg hover:bg-mongodb-green/5 transition-colors"
+                  className="flex items-center justify-between py-3 px-8 hover:bg-mongodb-green/5 transition-colors"
                 >
                   <div>
                     <p className="text-sm font-medium text-mongodb-evergreen">{e.name}</p>
@@ -131,16 +134,16 @@ export default async function PlanDetailPage({ params }: PageProps) {
                 </Link>
               ))}
             </div>
-          </section>
+          </div>
 
           {/* Attendee list */}
-          <section>
+          <div className="py-6">
             {planAttendees.length === 0 ? (
-              <p className="text-sm text-mongodb-slate">No attendees yet. Import attendees to events in this plan.</p>
+              <p className="px-8 text-sm text-mongodb-slate">No attendees yet. Import attendees to events in this plan.</p>
             ) : (
               <PlanAttendeeTable attendees={planAttendees} />
             )}
-          </section>
+          </div>
         </div>
       </div>
     </>
