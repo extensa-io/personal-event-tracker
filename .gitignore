@@ -2,7 +2,7 @@
 node_modules/
 
 #local data files
-incoming/
+assets/
 
 # Next.js
 .next/

@@ -28,7 +28,6 @@ export default async function EditEventPage({ params }: EditEventPageProps) {
           Back to Events
         </Link>
         <h1 className="text-2xl font-bold text-mongodb-evergreen mt-4">Edit Event</h1>
-        <p className="text-mongodb-slate mt-1">Update the event details below.</p>
       </div>
 
       <EventForm event={event} />
