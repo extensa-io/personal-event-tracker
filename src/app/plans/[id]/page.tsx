@@ -63,7 +63,7 @@ export default async function PlanDetailPage({ params }: PageProps) {
           {/* Consolidated stats */}
           {planAttendees.length > 0 && (() => {
             const badged      = planAttendees.filter(a => a.badges.length > 0).length;
-            const totalBadges = planAttendees.reduce((s, a) => s + a.badges.length, 0);
+            const totalBadges = events.reduce((s, e) => s + (e.report?.attendees?.badges ?? 0), 0);
             const hybrid      = planAttendees.filter(a => a.hybrid).length;
             const multiEvent  = planAttendees.filter(a => a.events.length > 1).length;
             const stats = [
@@ -72,7 +72,6 @@ export default async function PlanDetailPage({ params }: PageProps) {
               { label: 'Total badges',     value: totalBadges },
               { label: 'Hybrid',           value: hybrid },
               { label: 'Multi-event',      value: multiEvent },
-              { label: 'Events',           value: events.length },
             ];
             return (
               <section>
