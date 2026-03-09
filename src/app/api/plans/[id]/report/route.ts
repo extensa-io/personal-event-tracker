@@ -183,11 +183,6 @@ function buildHtml(
 
 <header>
   <h1>${planName}</h1>
-  <div class="chips">
-    <span class="chip">${events.length} event${events.length !== 1 ? 's' : ''}</span>
-    <span class="chip">${totalAttendees} attendee${totalAttendees !== 1 ? 's' : ''}</span>
-    ${hybridCount > 0 ? `<span class="chip">${hybridCount} hybrid</span>` : ''}
-  </div>
 </header>
 
 <div class="stats">
