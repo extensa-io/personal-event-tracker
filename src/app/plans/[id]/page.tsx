@@ -63,7 +63,8 @@ export default async function PlanDetailPage({ params }: PageProps) {
         <div className="divide-y divide-gray-100">
           {/* Consolidated stats */}
           {planAttendees.length > 0 && (() => {
-            const badged      = planAttendees.filter(a => a.badges.length > 0).length;
+            const badgedEmails = new Set(events.flatMap(e => (e.badgedUsers ?? []).map(u => u.email.toLowerCase())));
+            const badged      = badgedEmails.size;
             const totalBadges = events.reduce((s, e) => s + (e.report?.attendees?.badges ?? 0), 0);
             const hybrid      = planAttendees.filter(a => a.hybrid).length;
             const inPerson    = planAttendees.filter(a => a.events.some(e => !e.virtual)).length;

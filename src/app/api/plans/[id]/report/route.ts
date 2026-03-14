@@ -16,6 +16,7 @@ function buildHtml(
   planName: string,
   generatedAt: string,
   totalBadgesFromReports: number,
+  uniqueBadgedCount: number,
   events: { name: string; date: string; location: string; status: string; attendees: number; badged: number; badges: number }[],
   attendees: {
     name: string;
@@ -30,7 +31,7 @@ function buildHtml(
   const totalAttendees  = attendees.length;
   const hybridCount     = attendees.filter(a => a.hybrid).length;
   const inPersonCount   = attendees.filter(a => a.participation === 'In-person' || a.participation === 'Hybrid').length;
-  const badgedCount     = attendees.filter(a => a.badges > 0).length;
+  const badgedCount     = uniqueBadgedCount;
   const multiEventCount = attendees.filter(a => a.eventCount > 1).length;
 
   const eventRows = events.map(e => `
@@ -274,6 +275,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
   const events = await getEventsForPlan(plan);
 
   const totalBadgesFromReports = events.reduce((s, e) => s + (e.report?.attendees?.badges ?? 0), 0);
+  const uniqueBadgedEmails = new Set(events.flatMap(e => (e.badgedUsers ?? []).map(u => u.email.toLowerCase())));
 
   const eventRows = events.map(e => ({
     name:      e.name,
@@ -311,7 +313,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
     hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
   });
 
-  const html = buildHtml(plan.name, generatedAt, totalBadgesFromReports, eventRows, attendeeRows);
+  const html = buildHtml(plan.name, generatedAt, totalBadgesFromReports, uniqueBadgedEmails.size, eventRows, attendeeRows);
 
   return new NextResponse(html, {
     headers: {
