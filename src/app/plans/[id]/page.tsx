@@ -71,7 +71,7 @@ export default async function PlanDetailPage({ params }: PageProps) {
             const multiEvent  = planAttendees.filter(a => a.events.length > 1).length;
             const stats = [
               { label: 'Unique attendees', value: planAttendees.length },
-              { label: 'Earned a badge',   value: badged },
+              { label: 'Badged (unique)',   value: badged },
               { label: 'Total badges',     value: totalBadges },
               { label: 'In-person',        value: inPerson },
               { label: 'Hybrid',           value: hybrid },

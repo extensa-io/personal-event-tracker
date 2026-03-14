@@ -193,7 +193,7 @@ function buildHtml(
   </div>
   <div class="stat">
     <div class="stat-value">${badgedCount}</div>
-    <div class="stat-label">Earned a badge</div>
+    <div class="stat-label">Badged (unique)</div>
   </div>
   <div class="stat">
     <div class="stat-value">${totalBadgesFromReports}</div>
