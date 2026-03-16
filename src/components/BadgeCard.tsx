@@ -19,6 +19,11 @@ export function BadgeCard({ name, link, totalEarned, earners, attendedEmails }: 
   const [open, setOpen] = useState(false);
   const sorted = [...earners].sort((a, b) => a.name.localeCompare(b.name));
 
+  const attendedCount = attendedEmails
+    ? earners.filter(e => e.emails.some(email => attendedEmails.has(email.toLowerCase()))).length
+    : null;
+  const nonAttendedCount = attendedCount !== null ? earners.length - attendedCount : null;
+
   return (
     <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
       <button
@@ -34,7 +39,17 @@ export function BadgeCard({ name, link, totalEarned, earners, attendedEmails }: 
             <p className="text-sm font-medium text-mongodb-evergreen group-hover:text-mongodb-forest">
               {name}
             </p>
-            <p className="text-xs text-mongodb-slate">{totalEarned} earned</p>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs text-mongodb-slate">{totalEarned} earned</span>
+              {attendedCount !== null && (
+                <>
+                  <span className="text-xs text-mongodb-slate">·</span>
+                  <span className="text-xs font-medium text-mongodb-forest">{attendedCount} attendees</span>
+                  <span className="text-xs text-mongodb-slate">·</span>
+                  <span className="text-xs text-gray-400">{nonAttendedCount} non-attendees</span>
+                </>
+              )}
+            </div>
           </div>
         </div>
         <svg
