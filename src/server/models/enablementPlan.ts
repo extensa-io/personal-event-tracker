@@ -15,5 +15,6 @@ export interface IEnablementPlan {
   name: string;
   eventIds: ObjectId[];
   planAttendees?: IPlanAttendee[];
+  reportToken?: string;
   createdAt: Date;
 }

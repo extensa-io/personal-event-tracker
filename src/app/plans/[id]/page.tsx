@@ -1,6 +1,7 @@
 import Link from 'next/link';
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
-import { getPlanById, getEventsForPlan } from '@/lib/plans';
+import { getPlanById, getEventsForPlan, getOrCreateReportToken } from '@/lib/plans';
 import { PlanAttendeeTable, PlanAttendeeRow } from '@/components/PlanAttendeeTable';
 
 interface PageProps {
@@ -12,7 +13,15 @@ export default async function PlanDetailPage({ params }: PageProps) {
   const plan = await getPlanById(id);
   if (!plan) notFound();
 
-  const events = await getEventsForPlan(plan);
+  const [events, reportToken, headersList] = await Promise.all([
+    getEventsForPlan(plan),
+    getOrCreateReportToken(id),
+    headers(),
+  ]);
+  const host = headersList.get('host') ?? '';
+  const proto = headersList.get('x-forwarded-proto') ?? 'https';
+  const baseUrl = `${proto}://${host}`;
+  const fullReportUrl = `${baseUrl}/api/plans/${id}/report/full?token=${reportToken}`;
   const eventById = new Map(events.map(e => [e._id!.toString(), e]));
 
   const planAttendees: PlanAttendeeRow[] = (plan.planAttendees || []).map(a => ({
@@ -46,17 +55,30 @@ export default async function PlanDetailPage({ params }: PageProps) {
         <div className="bg-mongodb-evergreen px-8 py-6">
           <div className="flex items-start justify-between gap-4">
             <h1 className="text-3xl font-bold text-white">{plan.name}</h1>
-            <a
-              href={`/api/plans/${id}/report`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2 bg-mongodb-green text-mongodb-evergreen text-sm font-medium rounded-lg hover:bg-mongodb-green/90 transition-colors shrink-0"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3M3 17V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
-              </svg>
-              Export Report
-            </a>
+            <div className="flex items-center gap-2 shrink-0">
+              <a
+                href={`/api/plans/${id}/report`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-mongodb-green/20 text-mongodb-mint text-sm font-medium rounded-lg hover:bg-mongodb-green/30 transition-colors"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3M3 17V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
+                </svg>
+                Export (public)
+              </a>
+              <a
+                href={fullReportUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-mongodb-green text-mongodb-evergreen text-sm font-medium rounded-lg hover:bg-mongodb-green/90 transition-colors"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3M3 17V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
+                </svg>
+                Export with Attendees
+              </a>
+            </div>
           </div>
         </div>
 

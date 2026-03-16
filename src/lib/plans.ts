@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto';
 import { ObjectId, WithId } from 'mongodb';
 import { getDb } from '@/lib/db';
 import { IEnablementPlan, IPlanAttendee } from '@/server/models/enablementPlan';
@@ -14,6 +15,19 @@ export async function getAllPlans(): Promise<WithId<IEnablementPlan>[]> {
 export async function getPlanById(id: string): Promise<WithId<IEnablementPlan> | null> {
   const db = await getDb();
   return db.collection<IEnablementPlan>(COLLECTION).findOne({ _id: new ObjectId(id) });
+}
+
+export async function getOrCreateReportToken(id: string): Promise<string> {
+  const db = await getDb();
+  const plan = await db.collection<IEnablementPlan>(COLLECTION).findOne({ _id: new ObjectId(id) });
+  if (!plan) throw new Error('Plan not found');
+  if (plan.reportToken) return plan.reportToken;
+  const token = randomBytes(32).toString('hex');
+  await db.collection<IEnablementPlan>(COLLECTION).updateOne(
+    { _id: new ObjectId(id) },
+    { $set: { reportToken: token } }
+  );
+  return token;
 }
 
 export async function getEventsForPlan(plan: WithId<IEnablementPlan>): Promise<WithId<IEvent>[]> {
