@@ -6,7 +6,7 @@ import {
   updateEvent,
   deleteEvent,
 } from '@/server/repositories/eventRepository';
-import { recalculateEngagementFromBadges } from '@/server/repositories/attendeeRepository';
+import { recalculateEngagementFromBadges, countBadgesFromAttendees } from '@/server/repositories/attendeeRepository';
 import { recalculatePlansForEvent } from '@/lib/plans';
 
 type RouteParams = { params: Promise<{ id: string }> };
@@ -39,9 +39,11 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       const badgedUsers = event.badgedUsers ?? [];
       const updatedAttendees = await recalculateEngagementFromBadges(event.eventAttendees, badgedUsers);
       const badgedCount = updatedAttendees.filter(a => a.engagement === 'premium').length;
+      const badgesFromAttendees = await countBadgesFromAttendees(event.eventAttendees ?? [], event.badgedUsers ?? []);
       event = await updateEvent(id, {
         eventAttendees: updatedAttendees,
         'report.attendees.badged': badgedCount,
+        'report.attendees.badgesFromAttendees': badgesFromAttendees,
       } as Parameters<typeof updateEvent>[1]) ?? event;
       await recalculatePlansForEvent(id);
     }

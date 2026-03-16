@@ -4,7 +4,7 @@ import { Permissions } from '@/lib/permissions';
 import { findEventById, updateEvent } from '@/server/repositories/eventRepository';
 import { getBadgeStatsByUrls } from '@/server/repositories/skillsRepository';
 import { recalculatePlansForEvent } from '@/lib/plans';
-import { recalculateEngagementFromBadges } from '@/server/repositories/attendeeRepository';
+import { recalculateEngagementFromBadges, countBadgesFromAttendees } from '@/server/repositories/attendeeRepository';
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -60,6 +60,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       ? updatedEventAttendees.filter(a => a.engagement === 'premium').length
       : badgedUsers.length;
 
+    const badgesFromAttendees = await countBadgesFromAttendees(event.eventAttendees ?? [], badgedUsers);
+
     await updateEvent(id, {
       sessions: updatedSessions,
       badgedUsers,
@@ -70,6 +72,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           ...event.report?.attendees,
           badged: badgedCount,
           badges: totalBadges,
+          badgesFromAttendees,
         },
       },
     } as never);

@@ -180,21 +180,27 @@ export default async function EventDetailPage({ params }: PageProps) {
 
                 {event.report.attendees && (
                   <div className="flex gap-6 mb-6">
-                    {event.report.attendees.total !== undefined && (
+                    {event.report.attendees.total !== undefined && event.report.attendees.total > 0 && (
                       <div>
                         <span className="text-sm text-mongodb-slate">Total Attendees:</span>
                         <span className="ml-2 text-lg font-semibold text-mongodb-evergreen">{event.report.attendees.total}</span>
                       </div>
                     )}
-                    {event.report.attendees.badged !== undefined && (
+                    {event.report.attendees.badged !== undefined && event.report.attendees.badged > 0 && (
                       <div>
                         <span className="text-sm text-mongodb-slate">Badged Attendees:</span>
                         <span className="ml-2 text-lg font-semibold text-mongodb-evergreen">{event.report.attendees.badged}</span>
                       </div>
                     )}
-                    {event.report.attendees.badges !== undefined && (
+                    {event.report.attendees.badgesFromAttendees !== undefined && event.report.attendees.badgesFromAttendees > 0 && (
                       <div>
-                        <span className="text-sm text-mongodb-slate">Total Badges Earned:</span>
+                        <span className="text-sm text-mongodb-slate">Badges (attendees):</span>
+                        <span className="ml-2 text-lg font-semibold text-mongodb-evergreen">{event.report.attendees.badgesFromAttendees}</span>
+                      </div>
+                    )}
+                    {event.report.attendees.badges !== undefined && event.report.attendees.badges > 0 && (
+                      <div>
+                        <span className="text-sm text-mongodb-slate">Badges (from links):</span>
                         <span className="ml-2 text-lg font-semibold text-mongodb-evergreen">{event.report.attendees.badges}</span>
                       </div>
                     )}

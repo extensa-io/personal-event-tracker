@@ -63,23 +63,24 @@ export default async function PlanDetailPage({ params }: PageProps) {
         <div className="divide-y divide-gray-100">
           {/* Consolidated stats */}
           {planAttendees.length > 0 && (() => {
-            const badgedEmails = new Set(events.flatMap(e => (e.badgedUsers ?? []).map(u => u.email.toLowerCase())));
-            const badged      = badgedEmails.size;
+            const badged      = planAttendees.filter(a => a.badges?.length > 0).length;
             const totalBadges = events.reduce((s, e) => s + (e.report?.attendees?.badges ?? 0), 0);
+            const badgesFromAttendees = events.reduce((s, e) => s + (e.report?.attendees?.badgesFromAttendees ?? 0), 0);
             const hybrid      = planAttendees.filter(a => a.hybrid).length;
             const inPerson    = planAttendees.filter(a => a.events.some(e => !e.virtual)).length;
             const multiEvent  = planAttendees.filter(a => a.events.length > 1).length;
             const stats = [
-              { label: 'Unique attendees', value: planAttendees.length },
-              { label: 'Badged (unique)',   value: badged },
-              { label: 'Total badges',     value: totalBadges },
-              { label: 'In-person',        value: inPerson },
-              { label: 'Hybrid',           value: hybrid },
-              { label: 'Multi-event',      value: multiEvent },
+              { label: 'Unique attendees',   value: planAttendees.length },
+              { label: 'Badged (unique)',     value: badged },
+              { label: 'Badges (attendees)', value: badgesFromAttendees },
+              { label: 'Badges (links)',      value: totalBadges },
+              { label: 'In-person',          value: inPerson },
+              { label: 'Hybrid',             value: hybrid },
+              { label: 'Multi-event',        value: multiEvent },
             ];
             return (
               <div className="px-8 py-6">
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
+                <div className="grid grid-cols-4 sm:grid-cols-7 gap-3">
                   {stats.map(s => (
                     <div key={s.label} className="bg-mongodb-mint/30 rounded-lg px-4 py-3 text-center">
                       <p className="text-2xl font-bold text-mongodb-evergreen">{s.value}</p>
@@ -109,19 +110,24 @@ export default async function PlanDetailPage({ params }: PageProps) {
                     </p>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
-                    {(e.eventAttendees?.length ?? 0) > 0 && (
+                    {(e.report?.attendees?.total ?? e.eventAttendees?.length ?? 0) > 0 && (
                       <span className="text-xs text-mongodb-slate">
-                        <span className="font-medium text-mongodb-evergreen">{e.eventAttendees!.length}</span> attendees
+                        <span className="font-medium text-mongodb-evergreen">{e.report?.attendees?.total ?? e.eventAttendees?.length}</span> attendees
                       </span>
                     )}
-                    {(e.badgedUsers?.length ?? 0) > 0 && (
+                    {(e.report?.attendees?.badged ?? 0) > 0 && (
                       <span className="text-xs text-mongodb-slate">
-                        <span className="font-medium text-mongodb-forest">{e.badgedUsers!.length}</span> badged
+                        <span className="font-medium text-mongodb-forest">{e.report!.attendees.badged}</span> badged
+                      </span>
+                    )}
+                    {(e.report?.attendees?.badgesFromAttendees ?? 0) > 0 && (
+                      <span className="text-xs text-mongodb-slate">
+                        <span className="font-medium text-mongodb-forest">{e.report!.attendees.badgesFromAttendees}</span> badges (att.)
                       </span>
                     )}
                     {(e.report?.attendees?.badges ?? 0) > 0 && (
                       <span className="text-xs text-mongodb-slate">
-                        <span className="font-medium text-mongodb-forest">{e.report.attendees.badges}</span> badges
+                        <span className="font-medium text-mongodb-forest">{e.report!.attendees.badges}</span> badges (links)
                       </span>
                     )}
                     <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full ${

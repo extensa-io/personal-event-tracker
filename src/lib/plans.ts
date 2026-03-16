@@ -41,12 +41,13 @@ export interface PlanWithStats {
     status: string;
     period: { date: string; fiscalYear: string; quarter: string };
     location: { virtual?: boolean; city: string; country: string };
-    stats: { totalAttendees: number; badgedAttendees: number; totalBadges: number };
+    stats: { totalAttendees: number; badgedAttendees: number; totalBadges: number; badgesFromAttendees: number };
   }[];
   stats: {
     totalAttendees: number;
     badgedAttendees: number;
     totalBadges: number;
+    badgesFromAttendees: number;
   };
 }
 
@@ -77,6 +78,7 @@ export async function getPlansWithStats(): Promise<PlanWithStats[]> {
           // use the intersection count stored on the event, not raw badgedUsers.length
           badgedAttendees: e.report?.attendees?.badged || 0,
           totalBadges: e.report?.attendees?.badges || 0,
+          badgesFromAttendees: e.report?.attendees?.badgesFromAttendees || 0,
         },
       })),
       stats: {
@@ -84,6 +86,7 @@ export async function getPlansWithStats(): Promise<PlanWithStats[]> {
         // planAttendees already holds only checked-in attendees with their badge list
         badgedAttendees: plan.planAttendees?.filter(a => a.badges?.length > 0).length || 0,
         totalBadges: events.reduce((sum, e) => sum + (e.report?.attendees?.badges || 0), 0),
+        badgesFromAttendees: events.reduce((sum, e) => sum + (e.report?.attendees?.badgesFromAttendees || 0), 0),
       },
     });
   }

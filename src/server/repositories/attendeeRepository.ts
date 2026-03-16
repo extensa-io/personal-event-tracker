@@ -121,3 +121,17 @@ export async function upsertAttendees(
   }
   return ids;
 }
+
+export async function countBadgesFromAttendees(
+  eventAttendees: IEventAttendee[],
+  badgedUsers: { email: string; badges: string[] }[]
+): Promise<number> {
+  if (!eventAttendees?.length || !badgedUsers?.length) return 0;
+  const db = await getDb();
+  const ids = eventAttendees.map(a => new ObjectId(a.attendeeId));
+  const docs = await db.collection<IAttendee>(COLLECTION).find({ _id: { $in: ids } }).toArray();
+  const attendeeEmails = new Set(docs.flatMap(a => a.emails.map(e => e.toLowerCase())));
+  return badgedUsers
+    .filter(u => attendeeEmails.has(u.email.toLowerCase()))
+    .reduce((sum, u) => sum + u.badges.length, 0);
+}

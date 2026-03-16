@@ -14,7 +14,7 @@
  */
 import { config } from 'dotenv';
 import { MongoClient, ObjectId } from 'mongodb';
-import { recalculateEngagementFromBadges } from '@/server/repositories/attendeeRepository';
+import { recalculateEngagementFromBadges, countBadgesFromAttendees } from '@/server/repositories/attendeeRepository';
 import { recalculatePlansForEvent } from '@/lib/plans';
 import { IEvent, IEventAttendee } from '@/server/models/event';
 import { IAttendee } from '@/server/models/attendee';
@@ -38,8 +38,9 @@ async function main() {
     const bu = event.badgedUsers ?? [];
     const isInPerson = !event.location?.virtual && !event.zoomStats;
 
-    const currentTotal  = event.report?.attendees?.total  ?? 0;
-    const currentBadged = event.report?.attendees?.badged ?? 0;
+    const currentTotal             = event.report?.attendees?.total             ?? 0;
+    const currentBadged            = event.report?.attendees?.badged            ?? 0;
+    const currentBadgesFromAttendees = event.report?.attendees?.badgesFromAttendees ?? null;
 
     // --- expected total ---
     const expectedTotal = ea.length;
@@ -56,9 +57,13 @@ async function main() {
       expectedBadged = 0;
     }
 
+    // --- expected badgesFromAttendees ---
+    const expectedBadgesFromAttendees = await countBadgesFromAttendees(ea, bu);
+
     // --- detect drift ---
-    const totalDrift   = ea.length > 0 && currentTotal   !== expectedTotal;
-    const badgedDrift  = ea.length > 0 && currentBadged  !== expectedBadged;
+    const totalDrift                   = ea.length > 0 && currentTotal             !== expectedTotal;
+    const badgedDrift                  = ea.length > 0 && currentBadged            !== expectedBadged;
+    const badgesFromAttendeesDrift     = ea.length > 0 && currentBadgesFromAttendees !== expectedBadgesFromAttendees;
 
     // Engagement drift: check if any attendee has wrong engagement level
     let engagementDrift = false;
@@ -67,7 +72,7 @@ async function main() {
       engagementDrift = ea.some(a => expectedMap.get(a.attendeeId.toString()) !== a.engagement);
     }
 
-    const hasDrift = totalDrift || badgedDrift || engagementDrift;
+    const hasDrift = totalDrift || badgedDrift || engagementDrift || badgesFromAttendeesDrift;
 
     if (!hasDrift) {
       console.log(`  ✓  ${name}`);
@@ -76,14 +81,16 @@ async function main() {
 
     // --- report what's wrong ---
     console.log(`  ✗  ${name}`);
-    if (totalDrift)      console.log(`       total:      ${currentTotal} → ${expectedTotal}`);
-    if (badgedDrift)     console.log(`       badged:     ${currentBadged} → ${expectedBadged}`);
-    if (engagementDrift) console.log(`       engagement: recalculating`);
+    if (totalDrift)                console.log(`       total:                ${currentTotal} → ${expectedTotal}`);
+    if (badgedDrift)               console.log(`       badged:               ${currentBadged} → ${expectedBadged}`);
+    if (badgesFromAttendeesDrift)  console.log(`       badgesFromAttendees:  ${currentBadgesFromAttendees ?? 'null'} → ${expectedBadgesFromAttendees}`);
+    if (engagementDrift)           console.log(`       engagement:           recalculating`);
 
     // --- apply fix ---
     const $set: Record<string, unknown> = {};
-    if (totalDrift)  $set['report.attendees.total']  = expectedTotal;
-    if (badgedDrift) $set['report.attendees.badged'] = expectedBadged;
+    if (totalDrift)               $set['report.attendees.total']               = expectedTotal;
+    if (badgedDrift)              $set['report.attendees.badged']              = expectedBadged;
+    if (badgesFromAttendeesDrift) $set['report.attendees.badgesFromAttendees'] = expectedBadgesFromAttendees;
     if (engagementDrift && expectedEngagements) $set['eventAttendees'] = expectedEngagements;
 
     await db.collection('events').updateOne({ _id: new ObjectId(id) }, { $set });
