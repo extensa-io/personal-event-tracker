@@ -6,9 +6,14 @@ async function main() {
   const client = new MongoClient(process.env.MONGODB_URI!);
   await client.connect();
   const db = client.db('personal_event_tracker');
-  const event = await db.collection('events').findOne({ _id: new ObjectId('69b84dba0a93674b5f991992') });
-  console.log('report.attendees:', JSON.stringify(event?.report?.attendees, null, 2));
-  console.log('eventAttendees length:', event?.eventAttendees?.length);
+  const plan = await db.collection('enablementPlans').findOne({ _id: new ObjectId('69b858f4c48aff8f3bd7b0b1') });
+  const pa = (plan?.planAttendees ?? []) as { name: string; score: number; badges: string[]; eventIds: unknown[] }[];
+  console.log('count:', pa.length);
+  console.log('missing score:', pa.filter(a => a.score === undefined).length);
+  console.log('top 5:');
+  pa.sort((a, b) => b.score - a.score).slice(0, 5).forEach(a =>
+    console.log(`  ${a.name} | score: ${a.score} | badges: ${a.badges.length} | events: ${a.eventIds.length}`)
+  );
   await client.close();
   process.exit(0);
 }

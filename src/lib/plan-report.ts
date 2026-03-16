@@ -262,13 +262,14 @@ ${includeAttendees ? `
   </div>
 </section>` : ''}
 
+${includeAttendees ? `
 <div class="note">
   <strong>Score formula:</strong><br/>
   Score = <em>Events component</em> + <em>Badges component</em><br/>
   &nbsp;&nbsp;• <strong>Events:</strong> 1 + (number of events attended) — contributes only if attended ≥ 1 event<br/>
   &nbsp;&nbsp;• <strong>Badges:</strong> 2 + (number of badges earned) — contributes only if earned ≥ 1 badge<br/>
   A score of 0 is assigned if neither component applies.
-</div>
+</div>` : ''}
 
 <div class="generated">Enablement Plan Report · ${generatedAt}</div>
 
