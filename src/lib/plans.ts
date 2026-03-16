@@ -62,19 +62,6 @@ export async function getPlansWithStats(): Promise<PlanWithStats[]> {
       .sort({ 'period.date': 1 })
       .toArray();
 
-    // Consolidated stats
-    let totalBadges = 0;
-    const uniqueBadgedEmails = new Set<string>();
-
-    for (const event of events) {
-      totalBadges += event.report?.attendees?.badges || 0;
-      if (event.badgedUsers) {
-        for (const user of event.badgedUsers) {
-          uniqueBadgedEmails.add(user.email.toLowerCase());
-        }
-      }
-    }
-
     results.push({
       _id: plan._id.toString(),
       name: plan.name,
@@ -87,14 +74,16 @@ export async function getPlansWithStats(): Promise<PlanWithStats[]> {
         location: { virtual: e.location.virtual, city: e.location.city, country: e.location.country },
         stats: {
           totalAttendees: e.report?.attendees?.total || 0,
-          badgedAttendees: e.badgedUsers?.length || 0,
+          // use the intersection count stored on the event, not raw badgedUsers.length
+          badgedAttendees: e.report?.attendees?.badged || 0,
           totalBadges: e.report?.attendees?.badges || 0,
         },
       })),
       stats: {
         totalAttendees: plan.planAttendees?.length || 0,
-        badgedAttendees: uniqueBadgedEmails.size,
-        totalBadges,
+        // planAttendees already holds only checked-in attendees with their badge list
+        badgedAttendees: plan.planAttendees?.filter(a => a.badges?.length > 0).length || 0,
+        totalBadges: events.reduce((sum, e) => sum + (e.report?.attendees?.badges || 0), 0),
       },
     });
   }
