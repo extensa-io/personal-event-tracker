@@ -3,7 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { withAuthorization } from '@/lib/auth';
 import { Permissions } from '@/lib/permissions';
 import { findEventById } from '@/server/repositories/eventRepository';
-import { buildSurveyPrompt, SurveyExtraction } from '@/lib/survey-prompt';
+import { buildSurveyPrompt, parseSurveyMetrics, SurveyExtraction } from '@/lib/survey-prompt';
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -58,6 +58,15 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       );
     }
 
-    return NextResponse.json(extracted);
+    // Override numeric metrics with deterministic parsing — never trust the AI for these
+    const parsed = parseSurveyMetrics(csvContent);
+    const result: SurveyExtraction = {
+      ...extracted,
+      nps:            parsed.nps            ?? extracted.nps,
+      csat:           parsed.csat           ?? extracted.csat,
+      betterEquipped: parsed.betterEquipped ?? extracted.betterEquipped,
+    };
+
+    return NextResponse.json(result);
   });
 }

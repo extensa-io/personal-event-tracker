@@ -6,24 +6,113 @@ export interface SurveyExtraction {
   insights: { name: string; email: string; text: string }[];
 }
 
+// Parses NPS, CSAT, and betterEquipped deterministically from a Qualtrics-style
+// raw response CSV (one row per respondent, 3 header rows).
+export function parseSurveyMetrics(csvContent: string): Pick<SurveyExtraction, 'nps' | 'csat' | 'betterEquipped'> {
+  const lines = csvContent.split('\n');
+  if (lines.length < 4) return { nps: null, csat: null, betterEquipped: null };
+
+  const parseRow = (line: string): string[] => {
+    const fields: string[] = [];
+    let cur = '';
+    let inQ = false;
+    for (const ch of line) {
+      if (ch === '"') { inQ = !inQ; continue; }
+      if (ch === ',' && !inQ) { fields.push(cur.trim()); cur = ''; continue; }
+      cur += ch;
+    }
+    fields.push(cur.trim());
+    return fields;
+  };
+
+  const headers = parseRow(lines[0]);
+  const npsGroupIdx = headers.indexOf('Q2_NPS_GROUP');
+  const q2Idx       = headers.indexOf('Q2');
+  const q1Idx       = headers.indexOf('Q1');
+  const q27Idx      = headers.indexOf('Q27');
+
+  // Collect only data rows: skip first 3 header rows, skip multi-line continuations
+  // (detect a valid data row by checking for a date in column 0)
+  const dataRows: string[][] = [];
+  for (let i = 3; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    const row = parseRow(lines[i]);
+    if (row[0] && /^\d{4}-\d{2}-\d{2}/.test(row[0])) {
+      dataRows.push(row);
+    }
+  }
+
+  // NPS: prefer Q2_NPS_GROUP labels, fall back to Q2 numeric scores
+  let nps: number | null = null;
+  {
+    let promoters = 0, detractors = 0, total = 0;
+    for (const row of dataRows) {
+      if (npsGroupIdx !== -1 && row[npsGroupIdx]) {
+        const group = row[npsGroupIdx].toLowerCase();
+        if (group === 'promoter')  { promoters++; total++; }
+        else if (group === 'detractor') { detractors++; total++; }
+        else if (group === 'passive')   { total++; }
+      } else if (q2Idx !== -1 && row[q2Idx]) {
+        const score = parseInt(row[q2Idx]);
+        if (!isNaN(score)) {
+          total++;
+          if (score >= 9) promoters++;
+          else if (score <= 6) detractors++;
+        }
+      }
+    }
+    if (total > 0) nps = Math.round(((promoters - detractors) / total) * 100);
+  }
+
+  // CSAT: top-2 = "Muy satisfecho" + "Satisfecho" (or English equivalents)
+  let csat: number | null = null;
+  if (q1Idx !== -1) {
+    let topTwo = 0, total = 0;
+    for (const row of dataRows) {
+      const val = row[q1Idx]?.toLowerCase() ?? '';
+      if (!val) continue;
+      total++;
+      if (val === 'muy satisfecho' || val === 'satisfecho' ||
+          val === 'very satisfied'  || val === 'satisfied') {
+        topTwo++;
+      }
+    }
+    if (total > 0) csat = Math.round((topTwo / total) * 100);
+  }
+
+  // Better Equipped: top-2 = "Totalmente de acuerdo" + "De acuerdo" (or English)
+  let betterEquipped: number | null = null;
+  if (q27Idx !== -1) {
+    let topTwo = 0, total = 0;
+    for (const row of dataRows) {
+      const val = row[q27Idx]?.toLowerCase() ?? '';
+      if (!val) continue;
+      total++;
+      if (val === 'totalmente de acuerdo' || val === 'de acuerdo' ||
+          val === 'strongly agree'         || val === 'agree') {
+        topTwo++;
+      }
+    }
+    if (total > 0) betterEquipped = Math.round((topTwo / total) * 100);
+  }
+
+  return { nps, csat, betterEquipped };
+}
+
 export function buildSurveyPrompt(csvContent: string) {
   const systemPrompt = `You are a data extraction assistant. You receive raw CSV exports from event survey dashboards. These CSVs have irregular structure: section headers, mixed formats, and may be in Spanish or English.
 
-Extract the following metrics from the CSV:
+Extract the following from the CSV:
 
-1. **NPS** (Net Promoter Score): A number, typically -100 to 100, expressed as a whole number (e.g. 97, not 0.97).
-   - If the CSV is a **raw response export** (one row per respondent), look for a column containing individual 0–10 scores (e.g. "Q2", "NPS score") or an NPS group label column (e.g. "Q2_NPS_GROUP", "NPS_GROUP") with values like "Promoter", "Passive", "Detractor". Calculate: NPS = round(((Promoters − Detractors) / Total responses) × 100). Promoters = score 9–10, Detractors = score 0–6, Passives = 7–8.
-   - If the CSV is a **pre-aggregated summary**, look for a pre-computed NPS label/value directly.
-2. **CSAT** (Customer Satisfaction): Sum the top-2 positive response percentages (e.g., "Very Satisfied" + "Satisfied", or "Muy satisfecho" + "Satisfecho"). Return as a whole number (e.g., 100 if 85% + 15%).
-3. **Better Equipped**: Sum the top-2 agreement percentages (e.g., "Strongly Agree" + "Agree", or "Totalmente de acuerdo" + "De acuerdo"). Look for questions about feeling better equipped, more prepared, or similar. Return as a whole number.
-4. **Reviews**: Free-text responses from attendees. The CSV typically has separate sections for names (e.g., "Nombre completo"), companies (e.g., "Empresa"), emails (e.g., "Correo corporativo"), and open-text feedback — all as parallel lists where the Nth entry in each section corresponds to the same respondent. Match each review text to its author by correlating list positions across these sections. Skip empty, blank, or trivial responses (like "na", "-", single words like "Claro"). Only include the 3-5 most relevant, substantive reviews — ones that provide specific, actionable feedback or meaningful praise. Do NOT include every response.
-6. **Insights**: Synthesize 1-2 specific, practical takeaways from the open-text survey responses. Each insight should highlight a concrete technical learning, product feature discovery, or actionable realization that an attendee expressed. If you can attribute it to a specific attendee (name/email), include that info. These are NOT summaries — they are real quotes or lightly polished versions of genuine attendee comments that capture specific value. Examples: "A really practical takeaway was the importance of the $set operator in update operations." or "Atlas makes vector search so much easier than a separate vector DB." If there are no meaningful open-text responses, return an empty array.
+1. **Reviews**: Free-text responses from attendees. The CSV typically has columns for name (e.g., "Nombre completo"), company (e.g., "Empresa"), email (e.g., "Correo corporativo"), and open-text feedback. Match each review to its author by row position. Skip empty, blank, or trivial responses (like "na", "-", single words). Only include the 3-5 most relevant, substantive reviews — specific, actionable feedback or meaningful praise. Do NOT include every response.
+2. **Insights**: Synthesize 1-2 specific, practical takeaways from the open-text responses. Each insight should highlight a concrete technical learning, product feature discovery, or actionable realization. If attributable to a specific attendee (name/email), include that info. These are NOT summaries — they are real quotes or lightly polished genuine attendee comments. If there are no meaningful open-text responses, return an empty array.
 
 Return ONLY valid JSON matching this exact shape:
 {
-  "nps": <number or null>,
-  "csat": <number or null>,
-  "betterEquipped": <number or null>,
+  "nps": null,
+  "csat": null,
+  "betterEquipped": null,
   "reviews": [
     { "attendee": { "name": "", "email": "", "company": "" }, "text": "" }
   ],
@@ -33,15 +122,13 @@ Return ONLY valid JSON matching this exact shape:
 }
 
 Rules:
-- Use null for any metric you cannot find
-- Round percentages to whole numbers
-- For CSAT and betterEquipped, sum the top-2 positive categories only
+- Always set nps, csat, and betterEquipped to null — these are computed separately
 - For reviews, skip empty or blank responses
 - For insights, extract or lightly build 1-2 from the most specific/practical open-text responses
 - Do NOT include any text outside the JSON object`;
 
   return {
     systemPrompt,
-    userMessage: `Extract metrics from this survey CSV export:\n\n${csvContent}`,
+    userMessage: `Extract reviews and insights from this survey CSV export:\n\n${csvContent}`,
   };
 }
