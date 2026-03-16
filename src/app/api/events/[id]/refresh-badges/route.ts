@@ -55,6 +55,11 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       updatedEventAttendees = await recalculateEngagementFromBadges(event.eventAttendees, badgedUsers);
     }
 
+    // badged count = attendees who earned a badge (intersection), not all badge earners
+    const badgedCount = updatedEventAttendees?.length
+      ? updatedEventAttendees.filter(a => a.engagement === 'premium').length
+      : badgedUsers.length;
+
     await updateEvent(id, {
       sessions: updatedSessions,
       badgedUsers,
@@ -63,7 +68,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         ...event.report,
         attendees: {
           ...event.report?.attendees,
-          badged: badgedUsers.length,
+          badged: badgedCount,
           badges: totalBadges,
         },
       },

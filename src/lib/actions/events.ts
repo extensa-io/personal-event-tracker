@@ -163,6 +163,16 @@ export async function updateEvent(id: string, data: EventFormData) {
     return sum + sessionBadges;
   }, 0);
 
+  // If the event already has checked-in attendees, badged count = intersection
+  // (attendees who also earned a badge), not the raw badgedUsers list from the skills platform.
+  const currentEvent = await db.collection<IEvent>('events').findOne({ _id: new ObjectId(id) });
+  let badgedCount = badgedUsers.length || (data.report?.attendees?.badged || 0);
+  if (badgedUsers.length > 0 && currentEvent?.eventAttendees?.length) {
+    const { recalculateEngagementFromBadges } = await import('@/server/repositories/attendeeRepository');
+    const recalculated = await recalculateEngagementFromBadges(currentEvent.eventAttendees, badgedUsers);
+    badgedCount = recalculated.filter(a => a.engagement === 'premium').length;
+  }
+
   const updatedData = {
     ...data,
     report: {
@@ -175,7 +185,7 @@ export async function updateEvent(id: string, data: EventFormData) {
       }),
       attendees: {
         ...(data.report?.attendees || { total: 0, badged: 0 }),
-        badged: badgedUsers.length || (data.report?.attendees?.badged || 0),
+        badged: badgedCount,
         badges: totalBadges,
       },
     },
