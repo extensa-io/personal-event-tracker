@@ -17,6 +17,7 @@ export default async function EventDetailPage({ params }: PageProps) {
   const attendees = event?.eventAttendees?.length
     ? await getEventAttendees(event.eventAttendees, event.badgedUsers)
     : [];
+  const attendedEmails = new Set(attendees.map(a => a.email.toLowerCase()));
 
   if (!event) {
     notFound();
@@ -327,6 +328,7 @@ export default async function EventDetailPage({ params }: PageProps) {
                                   link={badge.link}
                                   totalEarned={badge.totalEarned}
                                   earners={earners}
+                                  attendedEmails={attendedEmails}
                                 />
                               );
                             })}

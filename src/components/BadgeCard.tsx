@@ -12,10 +12,12 @@ interface BadgeCardProps {
   link: string;
   totalEarned: number;
   earners: BadgeEarner[];
+  attendedEmails?: Set<string>;
 }
 
-export function BadgeCard({ name, link, totalEarned, earners }: BadgeCardProps) {
+export function BadgeCard({ name, link, totalEarned, earners, attendedEmails }: BadgeCardProps) {
   const [open, setOpen] = useState(false);
+  const sorted = [...earners].sort((a, b) => a.name.localeCompare(b.name));
 
   return (
     <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
@@ -45,23 +47,33 @@ export function BadgeCard({ name, link, totalEarned, earners }: BadgeCardProps) 
 
       {open && (
         <div className="border-t border-gray-100 px-3 py-2 bg-gray-50">
-          {earners.length > 0 ? (
-            <ul className="space-y-1 max-h-48 overflow-y-auto">
-              {earners.map((e, i) => (
-                <li key={i} className="flex items-center gap-2 py-1">
-                  <div className="w-6 h-6 rounded-full bg-mongodb-green/20 flex items-center justify-center shrink-0">
-                    <span className="text-xs font-semibold text-mongodb-forest">
-                      {e.name.charAt(0).toUpperCase()}
-                    </span>
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium text-mongodb-evergreen truncate">{e.name}</p>
-                    {e.email && (
-                      <p className="text-xs text-mongodb-slate truncate">{e.email}</p>
+          {sorted.length > 0 ? (
+            <ul className="space-y-1 max-h-64 overflow-y-auto">
+              {sorted.map((e, i) => {
+                const attended = attendedEmails
+                  ? attendedEmails.has(e.email.toLowerCase())
+                  : null;
+                return (
+                  <li key={i} className="flex items-center gap-2 py-1.5 border-b border-gray-100 last:border-0">
+                    <span className="text-xs text-mongodb-slate w-6 shrink-0 text-right">{i + 1}.</span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-medium text-mongodb-evergreen">{e.name}</p>
+                      {e.email && (
+                        <p className="text-xs text-mongodb-slate">{e.email}</p>
+                      )}
+                    </div>
+                    {attended !== null && (
+                      <span className={`shrink-0 text-xs font-medium px-2 py-0.5 rounded-full ${
+                        attended
+                          ? 'bg-mongodb-green/20 text-mongodb-forest'
+                          : 'bg-gray-100 text-gray-400'
+                      }`}>
+                        {attended ? 'Attended' : 'Not attended'}
+                      </span>
                     )}
-                  </div>
-                </li>
-              ))}
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <p className="text-xs text-mongodb-slate py-1">No earner data available.</p>

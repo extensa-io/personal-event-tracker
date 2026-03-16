@@ -70,8 +70,8 @@ async function main() {
   let finalAttendees = eventAttendees;
   let badgedCount = 0;
   if (event?.badgedUsers?.length) {
-    finalAttendees = await recalculateEngagementFromBadges(eventAttendees, event.badgedUsers) as typeof eventAttendees;
-    badgedCount = finalAttendees.filter(a => a.engagement === 'premium').length;
+    finalAttendees = await recalculateEngagementFromBadges(eventAttendees, event.badgedUsers) as { attendeeId: ObjectId; engagement: 'meaningful' }[];
+    badgedCount = finalAttendees.filter(a => (a.engagement as string) === 'premium').length;
   }
 
   await db.collection('events').updateOne(
