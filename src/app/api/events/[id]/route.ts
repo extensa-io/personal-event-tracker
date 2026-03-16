@@ -6,6 +6,8 @@ import {
   updateEvent,
   deleteEvent,
 } from '@/server/repositories/eventRepository';
+import { recalculateEngagementFromBadges } from '@/server/repositories/attendeeRepository';
+import { recalculatePlansForEvent } from '@/lib/plans';
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -26,10 +28,22 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
   return withAuthorization(request, Permissions.UPDATE, async () => {
     const { id } = await params;
     const body = await request.json();
-    const event = await updateEvent(id, body);
+    let event = await updateEvent(id, body);
 
     if (!event) {
       return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+    }
+
+    // When badgedUsers changes, recalculate engagement levels and plan attendees
+    if ('badgedUsers' in body && event.eventAttendees?.length) {
+      const badgedUsers = event.badgedUsers ?? [];
+      const updatedAttendees = await recalculateEngagementFromBadges(event.eventAttendees, badgedUsers);
+      const badgedCount = updatedAttendees.filter(a => a.engagement === 'premium').length;
+      event = await updateEvent(id, {
+        eventAttendees: updatedAttendees,
+        'report.attendees.badged': badgedCount,
+      } as Parameters<typeof updateEvent>[1]) ?? event;
+      await recalculatePlansForEvent(id);
     }
 
     return NextResponse.json(event);
