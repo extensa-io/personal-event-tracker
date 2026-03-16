@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
+import { ObjectId } from 'mongodb';
 import { withAuthorization } from '@/lib/auth';
 import { Permissions } from '@/lib/permissions';
 import { findEventById, updateEvent } from '@/server/repositories/eventRepository';
@@ -8,6 +9,24 @@ import { buildZoomPrompt, ZoomAnalysis, ZoomParticipant } from '@/lib/zoom-promp
 import { recalculatePlansForEvent } from '@/lib/plans';
 
 type RouteParams = { params: Promise<{ id: string }> };
+
+const ENGAGEMENT_ORDER: Record<string, number> = { premium: 0, meaningful: 1, low: 2, registered: 3 };
+
+type EngagementTier = 'premium' | 'meaningful' | 'low' | 'registered';
+
+function deduplicateByAttendeeId(
+  list: { attendeeId: ObjectId; engagement: EngagementTier }[]
+): { attendeeId: ObjectId; engagement: EngagementTier }[] {
+  const seen = new Map<string, { attendeeId: ObjectId; engagement: string }>();
+  for (const a of list) {
+    const key = a.attendeeId.toString();
+    const existing = seen.get(key);
+    if (!existing || (ENGAGEMENT_ORDER[a.engagement] ?? 99) < (ENGAGEMENT_ORDER[existing.engagement] ?? 99)) {
+      seen.set(key, a);
+    }
+  }
+  return [...seen.values()] as { attendeeId: ObjectId; engagement: EngagementTier }[];
+}
 
 // ─── CSV helpers ──────────────────────────────────────────────────────────────
 
@@ -155,11 +174,17 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       }));
       const attendeeIds = await upsertAttendees(attendeeInputs);
 
-      // Build eventAttendees with engagement tier from analysis
-      const eventAttendees = attendeeIds.map((aid, i) => ({
-        attendeeId: aid,
-        engagement: filteredAttendees[i].tier ?? 'low' as const,
-      }));
+      // Build eventAttendees with engagement tier from analysis, dedup by attendeeId keeping best engagement
+      const eaMap = new Map<string, { attendeeId: ObjectId; engagement: EngagementTier }>();
+      for (let i = 0; i < attendeeIds.length; i++) {
+        const key = attendeeIds[i].toString();
+        const tier = (filteredAttendees[i].tier ?? 'low') as EngagementTier;
+        const existing = eaMap.get(key);
+        if (!existing || (ENGAGEMENT_ORDER[tier] ?? 99) < (ENGAGEMENT_ORDER[existing.engagement] ?? 99)) {
+          eaMap.set(key, { attendeeId: attendeeIds[i], engagement: tier });
+        }
+      }
+      const eventAttendees = [...eaMap.values()];
 
       const zoomStats = {
         effectiveWindow: analysis.effectiveWindow,
@@ -219,7 +244,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
     const attendeeIds = await upsertAttendees(checkedIn);
 
-    const rawEventAttendees = attendeeIds.map(aid => ({ attendeeId: aid, engagement: 'meaningful' as const }));
+    const rawEventAttendees = deduplicateByAttendeeId(
+      attendeeIds.map(aid => ({ attendeeId: aid, engagement: 'meaningful' as const }))
+    );
 
     const eventAttendees = await recalculateEngagementFromBadges(rawEventAttendees, event.badgedUsers || []);
 
@@ -229,7 +256,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         ...event.report,
         attendees: {
           ...event.report?.attendees,
-          total: checkedIn.length,
+          total: eventAttendees.length,
         },
       },
     } as never);
