@@ -66,7 +66,7 @@ export async function createEvent(data: EventFormData) {
 
   // Collect badge links from all sessions and fetch stats from skills DB
   const badgeLinks = collectBadgeLinks(data.sessions || []);
-  let badgedUsers: { name: string; email: string; badges: string[] }[] = [];
+  let badgedUsers: { name: string; emails: string[]; badges: string[] }[] = [];
 
   if (badgeLinks.length > 0) {
     try {
@@ -135,7 +135,7 @@ export async function updateEvent(id: string, data: EventFormData) {
 
   // Collect badge links from all sessions and fetch stats from skills DB
   const badgeLinks = collectBadgeLinks(data.sessions || []);
-  let badgedUsers: { name: string; email: string; badges: string[] }[] = [];
+  let badgedUsers: { name: string; emails: string[]; badges: string[] }[] = [];
 
   if (badgeLinks.length > 0) {
     try {

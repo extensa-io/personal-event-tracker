@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 interface BadgeEarner {
   name: string;
-  email: string;
+  emails: string[];
 }
 
 interface BadgeCardProps {
@@ -51,15 +51,16 @@ export function BadgeCard({ name, link, totalEarned, earners, attendedEmails }: 
             <ul className="space-y-1 max-h-64 overflow-y-auto">
               {sorted.map((e, i) => {
                 const attended = attendedEmails
-                  ? attendedEmails.has(e.email.toLowerCase())
+                  ? e.emails.some(email => attendedEmails.has(email.toLowerCase()))
                   : null;
+                const displayEmails = e.emails.slice(0, 2).join(', ');
                 return (
                   <li key={i} className="flex items-center gap-2 py-1.5 border-b border-gray-100 last:border-0">
                     <span className="text-xs text-mongodb-slate w-6 shrink-0 text-right">{i + 1}.</span>
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-medium text-mongodb-evergreen">{e.name}</p>
-                      {e.email && (
-                        <p className="text-xs text-mongodb-slate">{e.email}</p>
+                      {e.emails.length > 0 && (
+                        <p className="text-xs text-mongodb-slate">{displayEmails}</p>
                       )}
                     </div>
                     {attended !== null && (

@@ -65,7 +65,7 @@ interface EventFormProps {
       link: string;
       badges?: Badge[];
     }[];
-    badgedUsers?: { name: string; email: string; badges: string[] }[];
+    badgedUsers?: { name: string; emails: string[]; badges: string[] }[];
     zoomStats?: IZoomStats;
   };
   isDuplicate?: boolean;

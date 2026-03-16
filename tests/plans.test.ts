@@ -23,7 +23,7 @@ describe('recalculatePlanAttendees', () => {
   async function insertEvent(opts: {
     virtual: boolean;
     attendeeIds?: ObjectId[];
-    badgedUsers?: { name: string; email: string; badges: string[] }[];
+    badgedUsers?: { name: string; emails: string[]; badges: string[] }[];
   }): Promise<ObjectId> {
     const result = await db.collection('events').insertOne({
       name: opts.virtual ? 'Virtual Event' : 'In-Person Event',
@@ -82,7 +82,7 @@ describe('recalculatePlanAttendees', () => {
     const eid = await insertEvent({
       virtual: true,
       attendeeIds: [aid],
-      badgedUsers: [{ name: 'Alice', email: 'alice@test.com', badges: ['Badge A'] }],
+      badgedUsers: [{ name: 'Alice', emails: ['alice@test.com'], badges: ['Badge A'] }],
     });
     const pid = await insertPlan([eid]);
 
@@ -97,7 +97,7 @@ describe('recalculatePlanAttendees', () => {
     const eid = await insertEvent({
       virtual: true,
       attendeeIds: [aid],
-      badgedUsers: [{ name: 'Alice', email: 'alice@test.com', badges: ['A', 'B', 'C'] }],
+      badgedUsers: [{ name: 'Alice', emails: ['alice@test.com'], badges: ['A', 'B', 'C'] }],
     });
     const pid = await insertPlan([eid]);
 
@@ -112,7 +112,7 @@ describe('recalculatePlanAttendees', () => {
     const eid1 = await insertEvent({
       virtual: true,
       attendeeIds: [aid],
-      badgedUsers: [{ name: 'Alice', email: 'alice@test.com', badges: ['A', 'B'] }],
+      badgedUsers: [{ name: 'Alice', emails: ['alice@test.com'], badges: ['A', 'B'] }],
     });
     const eid2 = await insertEvent({ virtual: false, attendeeIds: [aid] });
     const pid = await insertPlan([eid1, eid2]);
@@ -179,7 +179,7 @@ describe('recalculatePlanAttendees', () => {
     const eid = await insertEvent({
       virtual: true,
       attendeeIds: [aid],
-      badgedUsers: [{ name: 'Alice', email: 'alice@test.com', badges: ['MongoDB Basics'] }],
+      badgedUsers: [{ name: 'Alice', emails: ['alice@test.com'], badges: ['MongoDB Basics'] }],
     });
     const pid = await insertPlan([eid]);
 
@@ -194,12 +194,12 @@ describe('recalculatePlanAttendees', () => {
     const eid1 = await insertEvent({
       virtual: true,
       attendeeIds: [aid],
-      badgedUsers: [{ name: 'Alice', email: 'alice@test.com', badges: ['Badge A', 'Badge B'] }],
+      badgedUsers: [{ name: 'Alice', emails: ['alice@test.com'], badges: ['Badge A', 'Badge B'] }],
     });
     const eid2 = await insertEvent({
       virtual: true,
       attendeeIds: [aid],
-      badgedUsers: [{ name: 'Alice', email: 'alice@test.com', badges: ['Badge B', 'Badge C'] }],
+      badgedUsers: [{ name: 'Alice', emails: ['alice@test.com'], badges: ['Badge B', 'Badge C'] }],
     });
     const pid = await insertPlan([eid1, eid2]);
 
@@ -217,7 +217,7 @@ describe('recalculatePlanAttendees', () => {
     const eid = await insertEvent({
       virtual: true,
       attendeeIds: [aid],
-      badgedUsers: [{ name: 'Bob', email: 'bob@test.com', badges: ['Badge A'] }],
+      badgedUsers: [{ name: 'Bob', emails: ['bob@test.com'], badges: ['Badge A'] }],
     });
     const pid = await insertPlan([eid]);
 
@@ -265,7 +265,7 @@ describe('recalculatePlanAttendees', () => {
     const eid = await insertEvent({
       virtual: true,
       attendeeIds: [aid1, aid2],
-      badgedUsers: [{ name: 'Alice', email: 'alice@test.com', badges: ['Badge A'] }],
+      badgedUsers: [{ name: 'Alice', emails: ['alice@test.com'], badges: ['Badge A'] }],
     });
     const pid = await insertPlan([eid]);
 

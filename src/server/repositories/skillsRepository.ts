@@ -12,7 +12,7 @@ interface SkillDelivery {
 
 export interface BadgedUser {
   name: string;
-  email: string;
+  emails: string[];
   badges: string[];
 }
 
@@ -72,8 +72,10 @@ export async function getBadgeStatsByUrls(
   }
 
   const db = await getSkillsDb();
-  const userBadgeMap = new Map<string, { name: string; badges: Set<string> }>();
-  const badges: { name: string; link: string; totalEarned: number }[] = [];
+
+  // Phase 1: build emailMap keyed by email
+  const emailMap = new Map<string, { name: string; badges: Set<string> }>();
+  const badgeInfos: { officialName: string; link: string; uniqueEmails: Set<string> }[] = [];
 
   for (const badge of badgeLinks) {
     const slug = extractCourseSlug(badge.link);
@@ -84,32 +86,45 @@ export async function getBadgeStatsByUrls(
       const email = d.email.toLowerCase();
       uniqueEmails.add(email);
 
-      const existing = userBadgeMap.get(email);
+      const existing = emailMap.get(email);
       if (existing) {
         existing.badges.add(d.badge);
       } else {
         const name = `${d.firstName} ${d.lastName}`.trim();
-        userBadgeMap.set(email, { name, badges: new Set([d.badge]) });
+        emailMap.set(email, { name, badges: new Set([d.badge]) });
       }
     }
 
-    // Use the official badge name from the skills DB, or derive from slug
     const officialName = deliveries.length > 0 ? deliveries[0].badge : humanizeSlug(slug);
-
-    badges.push({
-      name: officialName,
-      link: badge.link,
-      totalEarned: uniqueEmails.size,
-    });
+    badgeInfos.push({ officialName, link: badge.link, uniqueEmails });
   }
 
-  const badgedUsers: BadgedUser[] = Array.from(userBadgeMap.entries()).map(
-    ([email, { name, badges }]) => ({
-      name,
-      email,
-      badges: Array.from(badges),
-    })
-  );
+  // Phase 2: deduplicate by name — merge entries with the same name into one record
+  const nameMap = new Map<string, { name: string; emails: string[]; badges: Set<string> }>();
+  for (const [email, { name, badges }] of emailMap) {
+    const key = name.toLowerCase().trim().replace(/\s+/g, ' ');
+    const existing = nameMap.get(key);
+    if (existing) {
+      existing.emails.push(email);
+      for (const b of badges) existing.badges.add(b);
+    } else {
+      nameMap.set(key, { name, emails: [email], badges: new Set(badges) });
+    }
+  }
+
+  // Phase 3: convert nameMap to BadgedUser[]
+  const badgedUsers: BadgedUser[] = Array.from(nameMap.values()).map(({ name, emails, badges }) => ({
+    name,
+    emails,
+    badges: Array.from(badges),
+  }));
+
+  // Compute totalEarned per badge as count of deduplicated people who earned it
+  const badges: { name: string; link: string; totalEarned: number }[] = badgeInfos.map(({ officialName, link }) => ({
+    name: officialName,
+    link,
+    totalEarned: badgedUsers.filter(u => u.badges.includes(officialName)).length,
+  }));
 
   return { badges, badgedUsers };
 }

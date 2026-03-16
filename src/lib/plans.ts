@@ -140,7 +140,12 @@ export async function recalculatePlanAttendees(planId: string | ObjectId): Promi
       attendeeEventIds.get(aid)!.add(eventId);
     }
     for (const bu of (event.badgedUsers || [])) {
-      const aid = attendeeIdByEmail.get(bu.email.toLowerCase());
+      // A BadgedUser may have multiple emails; find the attendee by any of them
+      let aid: string | undefined;
+      for (const email of bu.emails) {
+        aid = attendeeIdByEmail.get(email.toLowerCase());
+        if (aid) break;
+      }
       if (!aid) continue;
       if (!attendeeBadges.has(aid)) attendeeBadges.set(aid, new Set());
       for (const badge of bu.badges) {

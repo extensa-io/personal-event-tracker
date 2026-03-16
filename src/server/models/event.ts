@@ -72,10 +72,6 @@ export interface IEvent{
   }];
   sessions: [ISession];
   eventAttendees?: IEventAttendee[];
-  badgedUsers?: [{
-    name: string;
-    email: string;
-    badges: string[];
-  }];
+  badgedUsers?: { name: string; emails: string[]; badges: string[] }[];
   zoomStats?: IZoomStats;
 }

@@ -326,7 +326,7 @@ export default async function EventDetailPage({ params }: PageProps) {
                             {session.badges.map((badge, badgeIndex) => {
                               const earners = (event.badgedUsers ?? [])
                                 .filter(u => u.badges.includes(badge.name))
-                                .map(u => ({ name: u.name, email: u.email }));
+                                .map(u => ({ name: u.name, emails: u.emails }));
                               return (
                                 <BadgeCard
                                   key={badgeIndex}
