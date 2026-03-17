@@ -5,7 +5,7 @@ import { canCreateContent } from '@/lib/client/permissions';
 import { WithId } from 'mongodb';
 import { IReport } from '@/server/models/report';
 
-function ReportCard({ report }: { report: WithId<IReport> }) {
+function ReportCard({ report, canEdit }: { report: WithId<IReport>; canEdit: boolean }) {
   const periodLabel = report.period.label ?? [report.period.fiscalYear, report.period.quarter].filter(Boolean).join(' ');
 
   return (
@@ -13,7 +13,17 @@ function ReportCard({ report }: { report: WithId<IReport> }) {
       <div className="flex items-start justify-between gap-4">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-3 mb-1">
-            <h3 className="text-base font-semibold text-mongodb-evergreen truncate">{report.title}</h3>
+            {report.status === 'published' ? (
+              <Link
+                href={`/reports/${report.slug}`}
+                target="_blank"
+                className="text-base font-semibold text-mongodb-evergreen hover:underline truncate"
+              >
+                {report.title}
+              </Link>
+            ) : (
+              <h3 className="text-base font-semibold text-mongodb-evergreen truncate">{report.title}</h3>
+            )}
             <span className={`shrink-0 px-2 py-0.5 text-xs font-medium rounded-full ${
               report.status === 'published'
                 ? 'bg-green-100 text-green-700'
@@ -25,23 +35,25 @@ function ReportCard({ report }: { report: WithId<IReport> }) {
           <p className="text-xs text-mongodb-slate mb-3">{periodLabel}</p>
           <p className="text-sm text-gray-600 line-clamp-2">{report.teaser}</p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          {report.status === 'published' && (
+        {canEdit && (
+          <div className="flex items-center gap-2 shrink-0">
+            {report.status === 'published' && (
+              <Link
+                href={`/reports/${report.slug}`}
+                target="_blank"
+                className="px-3 py-1.5 text-sm text-mongodb-slate hover:text-mongodb-evergreen border border-gray-200 rounded-lg transition-colors"
+              >
+                View
+              </Link>
+            )}
             <Link
-              href={`/reports/${report.slug}`}
-              target="_blank"
-              className="px-3 py-1.5 text-sm text-mongodb-slate hover:text-mongodb-evergreen border border-gray-200 rounded-lg transition-colors"
+              href={`/reports/${report._id}/edit`}
+              className="px-3 py-1.5 text-sm bg-mongodb-green text-mongodb-evergreen font-medium rounded-lg hover:bg-mongodb-green/90 transition-colors"
             >
-              View
+              Edit
             </Link>
-          )}
-          <Link
-            href={`/reports/${report._id}/edit`}
-            className="px-3 py-1.5 text-sm bg-mongodb-green text-mongodb-evergreen font-medium rounded-lg hover:bg-mongodb-green/90 transition-colors"
-          >
-            Edit
-          </Link>
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -49,7 +61,9 @@ function ReportCard({ report }: { report: WithId<IReport> }) {
 
 export default async function ReportsPage() {
   const session = await auth();
-  const reports = await findAllReports();
+  const canEdit = canCreateContent(session?.user?.role);
+  const allReports = await findAllReports();
+  const reports = canEdit ? allReports : allReports.filter(r => r.status === 'published');
 
   return (
     <>
@@ -80,7 +94,7 @@ export default async function ReportsPage() {
       ) : (
         <div className="grid gap-4">
           {reports.map(report => (
-            <ReportCard key={report._id.toString()} report={report} />
+            <ReportCard key={report._id.toString()} report={report} canEdit={canEdit} />
           ))}
         </div>
       )}
