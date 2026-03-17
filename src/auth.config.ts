@@ -19,8 +19,9 @@ export const authConfig: NextAuthConfig = {
       const isAuthPage = nextUrl.pathname.startsWith('/auth');
       const isApiRoute = nextUrl.pathname.startsWith('/api');
       const isAdminRoute = nextUrl.pathname.startsWith('/admin');
+      const isPublicReport = /^\/reports\/[^/]+$/.test(nextUrl.pathname) && nextUrl.pathname !== '/reports/new';
 
-      if (isApiRoute) {
+      if (isApiRoute || isPublicReport) {
         return true;
       }
 
