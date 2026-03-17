@@ -45,6 +45,7 @@ export default async function PublicReportPage({ params }: PageParams) {
           prose-strong:text-mongodb-evergreen
           prose-blockquote:border-l-4 prose-blockquote:border-mongodb-green prose-blockquote:bg-mongodb-mint/40 prose-blockquote:rounded-r-lg prose-blockquote:py-1 prose-blockquote:not-italic
           prose-blockquote:text-mongodb-evergreen
+          [&_blockquote_p:first-of-type]:before:content-none [&_blockquote_p:last-of-type]:after:content-none
           prose-table:text-sm
           prose-th:text-mongodb-evergreen prose-th:font-semibold prose-th:bg-mongodb-mist
           prose-td:text-gray-700
