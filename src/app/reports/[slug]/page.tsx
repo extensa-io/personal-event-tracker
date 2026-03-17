@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { findReportBySlug } from '@/server/repositories/reportRepository';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import remarkBreaks from 'remark-breaks';
 
 type PageParams = { params: Promise<{ slug: string }> };
 
@@ -51,7 +52,7 @@ export default async function PublicReportPage({ params }: PageParams) {
           prose-pre:bg-mongodb-evergreen prose-pre:text-mongodb-green
         ">
           <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
+            remarkPlugins={[remarkGfm, remarkBreaks]}
             components={{
               a: ({ href, children }) => (
                 <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>
