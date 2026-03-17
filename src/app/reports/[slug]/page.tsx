@@ -60,6 +60,7 @@ export default async function PublicReportPage({ params }: PageParams) {
               a: ({ href, children }) => (
                 <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>
               ),
+              h1: () => null,
             }}
           >
             {report.content}
