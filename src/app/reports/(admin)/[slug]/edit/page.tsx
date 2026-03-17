@@ -3,11 +3,11 @@ import { notFound } from 'next/navigation';
 import { findReportById } from '@/server/repositories/reportRepository';
 import { ReportForm } from '@/components/ReportForm';
 
-type PageParams = { params: Promise<{ id: string }> };
+type PageParams = { params: Promise<{ slug: string }> };
 
 export default async function EditReportPage({ params }: PageParams) {
-  const { id } = await params;
-  const report = await findReportById(id);
+  const { slug } = await params;
+  const report = await findReportById(slug);
   if (!report) notFound();
 
   return (
