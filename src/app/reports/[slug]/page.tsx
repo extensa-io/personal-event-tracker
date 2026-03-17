@@ -43,8 +43,8 @@ export default async function PublicReportPage({ params }: PageParams) {
           prose-h3:text-base prose-h3:font-semibold prose-h3:mt-6 prose-h3:mb-2
           prose-p:text-gray-700 prose-p:leading-relaxed
           prose-strong:text-mongodb-evergreen
-          prose-blockquote:border-l-4 prose-blockquote:border-mongodb-green prose-blockquote:bg-mongodb-mint/40 prose-blockquote:rounded-r-lg prose-blockquote:py-1 prose-blockquote:not-italic
-          prose-blockquote:text-mongodb-evergreen
+          prose-blockquote:border-l-[6px] prose-blockquote:border-mongodb-green prose-blockquote:bg-mongodb-mint prose-blockquote:rounded-r-xl prose-blockquote:py-4 prose-blockquote:px-6 prose-blockquote:my-8 prose-blockquote:italic
+          prose-blockquote:text-mongodb-forest prose-blockquote:text-lg prose-blockquote:font-medium prose-blockquote:leading-relaxed prose-blockquote:shadow-sm
           [&_blockquote_p:first-of-type]:before:content-none [&_blockquote_p:last-of-type]:after:content-none
           prose-table:text-sm
           prose-th:text-mongodb-evergreen prose-th:font-semibold prose-th:bg-mongodb-mist
