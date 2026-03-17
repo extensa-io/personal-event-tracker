@@ -50,7 +50,14 @@ export default async function PublicReportPage({ params }: PageParams) {
           prose-code:text-mongodb-forest prose-code:bg-mongodb-mint/60 prose-code:rounded prose-code:px-1 prose-code:text-xs
           prose-pre:bg-mongodb-evergreen prose-pre:text-mongodb-green
         ">
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
+            components={{
+              a: ({ href, children }) => (
+                <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>
+              ),
+            }}
+          >
             {report.content}
           </ReactMarkdown>
         </article>
