@@ -12,7 +12,7 @@ const navItems = [
   { href: '/', label: 'Events', icon: 'calendar' },
   { href: '/plans', label: 'Enablement Plans', icon: 'clipboard' },
   { href: '/stats', label: 'Stats', icon: 'chart' },
-  { href: '/reports', label: 'Reports', icon: 'document', disabled: true },
+  { href: '/reports', label: 'Reports', icon: 'document' },
 ];
 
 const icons = {
@@ -42,21 +42,6 @@ export function Navigation({ userRole }: NavigationProps) {
       {navItems.map((item) => {
         const isActive = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
         const Icon = icons[item.icon as keyof typeof icons];
-
-        if (item.disabled) {
-          return (
-            <span
-              key={item.href}
-              className="flex items-center gap-2 px-4 py-2 text-sm text-mongodb-slate/50 cursor-not-allowed"
-              title="Coming soon"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                {Icon}
-              </svg>
-              {item.label}
-            </span>
-          );
-        }
 
         return (
           <Link

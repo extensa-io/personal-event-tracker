@@ -44,8 +44,6 @@ src/
 │   └── repositories/
 │       ├── eventRepository.ts              # Event data layer
 │       └── sessionRepository.ts            # Session data layer
-└── scripts/
-    └── createApiKey.ts                     # CLI script to create API keys
 ```
 
 ## API Endpoints
