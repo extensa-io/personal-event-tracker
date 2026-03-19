@@ -105,7 +105,7 @@ export function EventAttendeeTable({ attendees }: { attendees: EventAttendeeRow[
         <svg className="w-4 h-4 transition-transform group-open:rotate-90" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
         </svg>
-        Attendees ({summary})
+        Attendees
       </summary>
       <div className="overflow-hidden rounded-lg border border-gray-200">
         <table className="w-full text-sm">
@@ -122,7 +122,15 @@ export function EventAttendeeTable({ attendees }: { attendees: EventAttendeeRow[
                 Badges<SortIcon active={sortKey === 'badges'} dir={sortDir} />
               </th>
               <th className={thClass('right')} onClick={() => handleSort('engagement')}>
-                Engagement<SortIcon active={sortKey === 'engagement'} dir={sortDir} />
+                <span className="inline-flex items-center gap-1 justify-end">
+                  Engagement
+                  <span
+                    className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-gray-300 text-gray-600 text-[9px] font-bold cursor-default leading-none"
+                    title="Premium: attended ≥66% of the session, or ≥50% and stayed until the end. Meaningful: attended ≥50% of the session. Low: attended less than half."
+                    onClick={e => e.stopPropagation()}
+                  >?</span>
+                  <SortIcon active={sortKey === 'engagement'} dir={sortDir} />
+                </span>
               </th>
             </tr>
           </thead>

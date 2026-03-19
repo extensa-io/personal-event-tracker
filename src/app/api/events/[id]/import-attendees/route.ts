@@ -1,11 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import Anthropic from '@anthropic-ai/sdk';
 import { ObjectId } from 'mongodb';
 import { withAuthorization } from '@/lib/auth';
 import { Permissions } from '@/lib/permissions';
 import { findEventById, updateEvent } from '@/server/repositories/eventRepository';
 import { upsertAttendees, recalculateEngagementFromBadges, isMongoDBEmail } from '@/server/repositories/attendeeRepository';
-import { buildZoomPrompt, ZoomAnalysis, ZoomParticipant } from '@/lib/zoom-prompt';
 import { recalculatePlansForEvent } from '@/lib/plans';
 
 type RouteParams = { params: Promise<{ id: string }> };
@@ -67,8 +65,8 @@ function resolveName(row: Record<string, string>): string {
 
 // ─── Zoom QoS CSV detection & parsing ────────────────────────────────────────
 
-function isZoomQosCsv(lines: string[]): boolean {
-  return lines.length > 0 && parseRow(lines[0])[0]?.trim() === 'Meeting ID';
+function isZoomQosCsv(sample: string[]): boolean {
+  return sample.length > 0 && parseRow(sample[0])[0]?.trim() === 'Meeting ID';
 }
 
 function extractTimeString(raw: string): string {
@@ -76,29 +74,34 @@ function extractTimeString(raw: string): string {
   return match ? match[1].trim() : raw.trim();
 }
 
-function parseZoomCsv(lines: string[]): {
-  topic: string;
-  meetingStart: string;
-  participants: ZoomParticipant[];
-} {
+interface ZoomParticipant { name: string; email: string; joinTime: string; leaveTime: string; }
+
+function parseZoomCsv(lines: string[]): { topic: string; meetingStart: string; participants: ZoomParticipant[] } {
   const metaValues = parseRow(lines[1]);
   const topic = metaValues[1] || 'Webinar';
   const meetingStart = metaValues[10] || '';
 
+  // Find the participant data section header
   const headerIdx = lines.findIndex(l => parseRow(l)[0]?.trim() === 'Participant');
   if (headerIdx === -1) return { topic, meetingStart, participants: [] };
 
   const headers = parseRow(lines[headerIdx]);
+  console.log(`[import-attendees] Zoom participant headers (${headers.length} cols): ${headers.slice(0, 6).join(', ')}...`);
+
+  // Only extract the 4 columns we need — discard all QoS telemetry
+  const nameCol = 0;
+  const emailCol = 1;
   const joinCol = headers.indexOf('Join Time');
   const leaveCol = headers.indexOf('Leave Time');
+  console.log(`[import-attendees] Using cols — name:${nameCol}, email:${emailCol}, join:${joinCol}, leave:${leaveCol}`);
 
   const participants: ZoomParticipant[] = [];
   for (let i = headerIdx + 1; i < lines.length; i++) {
     const row = parseRow(lines[i]);
-    if (!row[0]?.trim()) continue;
+    if (!row[nameCol]?.trim()) continue;
     participants.push({
-      name: row[0].trim(),
-      email: row[1]?.trim() || '',
+      name: row[nameCol].trim().replace(/\s*\(Guest\)\s*$/i, ''),
+      email: row[emailCol]?.trim() || '',
       joinTime: extractTimeString(row[joinCol] || ''),
       leaveTime: extractTimeString(row[leaveCol] || ''),
     });
@@ -107,14 +110,107 @@ function parseZoomCsv(lines: string[]): {
   return { topic, meetingStart, participants };
 }
 
+// ─── Deterministic Zoom engagement analysis ───────────────────────────────────
+
+function parseTimeToMinutes(timeStr: string): number {
+  const match = timeStr.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*([AaPp][Mm])/);
+  if (!match) return 0;
+  let h = parseInt(match[1]);
+  const m = parseInt(match[2]);
+  const ampm = match[3].toUpperCase();
+  if (ampm === 'PM' && h !== 12) h += 12;
+  if (ampm === 'AM' && h === 12) h = 0;
+  return h * 60 + m;
+}
+
+function minutesToTimeStr(total: number): string {
+  const h = Math.floor(total / 60) % 24;
+  const m = total % 60;
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 || 12;
+  return `${h12}:${m.toString().padStart(2, '0')} ${ampm}`;
+}
+
+function computeZoomAnalysis(
+  participants: ZoomParticipant[],
+  durationMinutes: number,
+): {
+  effectiveWindow: { start: string; end: string };
+  totalParticipants: number;
+  meaningfulEngagement: number;
+  premiumEngagement: number;
+  attendanceRate: number;
+  attendees: { name: string; email: string; engagementPct: number; tier: EngagementTier }[];
+} {
+  // Build per-minute headcount to find the peak (content start)
+  const headcount = new Map<number, number>();
+  for (const p of participants) {
+    const join = parseTimeToMinutes(p.joinTime);
+    const leave = parseTimeToMinutes(p.leaveTime);
+    for (let t = join; t <= leave; t++) {
+      headcount.set(t, (headcount.get(t) || 0) + 1);
+    }
+  }
+
+  let peakMinute = 0, peakCount = 0;
+  for (const [t, count] of headcount) {
+    if (count > peakCount) { peakCount = count; peakMinute = t; }
+  }
+
+  const windowStart = peakMinute;
+  const windowEnd = windowStart + durationMinutes;
+  console.log(`[import-attendees] Effective window: ${minutesToTimeStr(windowStart)}–${minutesToTimeStr(windowEnd)} (peak count: ${peakCount})`);
+
+  const attendees: { name: string; email: string; engagementPct: number; tier: EngagementTier }[] = [];
+  let meaningfulEngagement = 0;
+  let premiumEngagement = 0;
+
+  for (const p of participants) {
+    const join = parseTimeToMinutes(p.joinTime);
+    const leave = parseTimeToMinutes(p.leaveTime);
+    const overlapStart = Math.max(join, windowStart);
+    const overlapEnd = Math.min(leave, windowEnd);
+    const overlapMinutes = Math.max(0, overlapEnd - overlapStart);
+    const engagementPct = Math.round((overlapMinutes / durationMinutes) * 1000) / 10;
+    const stayedToEnd = leave >= windowEnd;
+
+    let tier: EngagementTier;
+    if (engagementPct >= 66 || (engagementPct >= 50 && stayedToEnd)) {
+      tier = 'premium';
+      premiumEngagement++;
+      meaningfulEngagement++;
+    } else if (engagementPct >= 50) {
+      tier = 'meaningful';
+      meaningfulEngagement++;
+    } else {
+      tier = 'low';
+    }
+
+    attendees.push({ name: p.name, email: p.email, engagementPct, tier });
+  }
+
+  const attendanceRate = Math.round((premiumEngagement / participants.length) * 1000) / 10;
+
+  return {
+    effectiveWindow: { start: minutesToTimeStr(windowStart), end: minutesToTimeStr(windowEnd) },
+    totalParticipants: participants.length,
+    meaningfulEngagement,
+    premiumEngagement,
+    attendanceRate,
+    attendees,
+  };
+}
+
 // ─── Route handler ────────────────────────────────────────────────────────────
 
 export async function POST(request: NextRequest, { params }: RouteParams) {
   return withAuthorization(request, Permissions.UPDATE, async () => {
     const { id } = await params;
-    const event = await findEventById(id);
+    console.log(`[import-attendees] START event=${id}`);
 
+    const event = await findEventById(id);
     if (!event) {
+      console.log(`[import-attendees] Event not found: ${id}`);
       return NextResponse.json({ error: 'Event not found' }, { status: 404 });
     }
 
@@ -126,59 +222,38 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     }
 
     const lines = csvContent.split(/\r?\n/).filter(l => l.trim());
+    console.log(`[import-attendees] Total lines: ${lines.length}`);
+
+    // Sample first few lines to study structure and detect format
+    const sample = lines.slice(0, 5);
+    console.log(`[import-attendees] Sample lines:`);
+    sample.forEach((l, i) => console.log(`  [${i}] ${l.slice(0, 120)}`));
 
     // ── Zoom QoS branch ──────────────────────────────────────────────────────
-    if (isZoomQosCsv(lines)) {
-      const apiKey = process.env.ANTHROPIC_API_KEY;
-      if (!apiKey) {
-        return NextResponse.json({ error: 'ANTHROPIC_API_KEY not configured' }, { status: 500 });
-      }
+    if (isZoomQosCsv(sample)) {
+      console.log(`[import-attendees] Detected: Zoom QoS CSV`);
 
       const { topic, meetingStart, participants } = parseZoomCsv(lines);
-      const durationHours = event.duration?.hours ?? 1;
-      const effectiveDuration = (durationHours * 60) + (event.duration?.minutes ?? 0) || 60;
+      console.log(`[import-attendees] Parsed: topic="${topic}", meetingStart="${meetingStart}", participants=${participants.length}`);
 
-      const { systemPrompt, userMessage } = buildZoomPrompt(topic, meetingStart, effectiveDuration, participants);
-      const client = new Anthropic({ apiKey });
+      const durationMinutes = ((event.duration?.hours ?? 1) * 60) + (event.duration?.minutes ?? 0) || 60;
+      console.log(`[import-attendees] Session duration: ${durationMinutes} min`);
 
-      const message = await client.messages.create({
-        model: 'claude-sonnet-4-20250514',
-        max_tokens: 16384,
-        system: systemPrompt,
-        messages: [{ role: 'user', content: userMessage }],
-      });
+      const analysis = computeZoomAnalysis(participants, durationMinutes);
+      console.log(`[import-attendees] Analysis: total=${analysis.totalParticipants}, premium=${analysis.premiumEngagement}, meaningful=${analysis.meaningfulEngagement}, rate=${analysis.attendanceRate}%`);
 
-      const textBlock = message.content.find(b => b.type === 'text');
-      if (!textBlock || textBlock.type !== 'text') {
-        return NextResponse.json({ error: 'No response from AI' }, { status: 500 });
-      }
+      const filteredAttendees = analysis.attendees.filter(a => !isMongoDBEmail(a.email));
+      console.log(`[import-attendees] After MongoDB filter: ${filteredAttendees.length} / ${analysis.attendees.length}`);
 
-      let analysis: ZoomAnalysis;
-      try {
-        let jsonText = textBlock.text.trim();
-        if (jsonText.startsWith('```')) {
-          jsonText = jsonText.replace(/^```(?:json)?\s*\n?/, '').replace(/\n?```\s*$/, '');
-        }
-        analysis = JSON.parse(jsonText);
-      } catch {
-        return NextResponse.json({ error: 'Failed to parse AI response', raw: textBlock.text }, { status: 500 });
-      }
+      const attendeeIds = await upsertAttendees(
+        filteredAttendees.map(a => ({ name: a.name, email: a.email, company: '', jobTitle: '' }))
+      );
+      console.log(`[import-attendees] Upserted ${attendeeIds.length} attendee records`);
 
-      // Upsert all participants into the attendees collection (skip MongoDB employees)
-      const filteredAttendees = (analysis.attendees || []).filter(a => !isMongoDBEmail(a.email));
-      const attendeeInputs = filteredAttendees.map(a => ({
-        name: a.name,
-        email: a.email,
-        company: '',
-        jobTitle: '',
-      }));
-      const attendeeIds = await upsertAttendees(attendeeInputs);
-
-      // Build eventAttendees with engagement tier from analysis, dedup by attendeeId keeping best engagement
       const eaMap = new Map<string, { attendeeId: ObjectId; engagement: EngagementTier }>();
       for (let i = 0; i < attendeeIds.length; i++) {
         const key = attendeeIds[i].toString();
-        const tier = (filteredAttendees[i].tier ?? 'low') as EngagementTier;
+        const tier = filteredAttendees[i].tier;
         const existing = eaMap.get(key);
         if (!existing || (ENGAGEMENT_ORDER[tier] ?? 99) < (ENGAGEMENT_ORDER[existing.engagement] ?? 99)) {
           eaMap.set(key, { attendeeId: attendeeIds[i], engagement: tier });
@@ -195,29 +270,33 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         importedAt: new Date().toISOString(),
       };
 
+      console.log(`[import-attendees] Saving event (${eventAttendees.length} attendees)...`);
       await updateEvent(id, {
         eventAttendees,
         zoomStats,
         report: {
           ...event.report,
-          attendees: {
-            ...event.report?.attendees,
-            total: analysis.premiumEngagement,
-          },
+          attendees: { ...event.report?.attendees, total: analysis.premiumEngagement },
         },
       } as never);
 
+      console.log(`[import-attendees] Recalculating plans...`);
       await recalculatePlansForEvent(id);
 
       const premium = eventAttendees.filter(a => a.engagement === 'premium').length;
       const meaningful = eventAttendees.filter(a => a.engagement === 'meaningful').length;
       const low = eventAttendees.filter(a => a.engagement === 'low').length;
+      console.log(`[import-attendees] DONE — premium=${premium}, meaningful=${meaningful}, low=${low}`);
 
       return NextResponse.json({ premium, meaningful, low, registered: 0, total: analysis.totalParticipants, zoomStats });
     }
 
     // ── Regular guest list CSV branch ─────────────────────────────────────────
+    console.log(`[import-attendees] Detected: regular guest list CSV`);
+
     const headers = parseRow(lines[0]);
+    console.log(`[import-attendees] Headers (${headers.length}): ${headers.join(', ')}`);
+
     const rows = lines.slice(1).map(line => {
       const values = parseRow(line);
       const row: Record<string, string> = {};
@@ -228,6 +307,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     if (rows.length === 0) {
       return NextResponse.json({ error: 'No data rows found in CSV' }, { status: 400 });
     }
+    console.log(`[import-attendees] Data rows: ${rows.length}`);
 
     const checkedIn = rows
       .filter(row => {
@@ -242,36 +322,31 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       }))
       .filter(a => a.name || a.email);
 
+    console.log(`[import-attendees] Checked-in: ${checkedIn.length} / ${rows.length}`);
+    console.log(`[import-attendees] Upserting to DB...`);
     const attendeeIds = await upsertAttendees(checkedIn);
+    console.log(`[import-attendees] Upserted ${attendeeIds.length} attendees`);
 
     const rawEventAttendees = deduplicateByAttendeeId(
       attendeeIds.map(aid => ({ attendeeId: aid, engagement: 'meaningful' as const }))
     );
-
     const eventAttendees = await recalculateEngagementFromBadges(rawEventAttendees, event.badgedUsers || []);
 
     await updateEvent(id, {
       eventAttendees,
       report: {
         ...event.report,
-        attendees: {
-          ...event.report?.attendees,
-          total: eventAttendees.length,
-        },
+        attendees: { ...event.report?.attendees, total: eventAttendees.length },
       },
     } as never);
 
+    console.log(`[import-attendees] Recalculating plans...`);
     await recalculatePlansForEvent(id);
 
     const premium = eventAttendees.filter(a => a.engagement === 'premium').length;
     const meaningful = eventAttendees.filter(a => a.engagement === 'meaningful').length;
+    console.log(`[import-attendees] DONE — premium=${premium}, meaningful=${meaningful}`);
 
-    return NextResponse.json({
-      premium,
-      meaningful,
-      low: 0,
-      registered: 0,
-      total: checkedIn.length,
-    });
+    return NextResponse.json({ premium, meaningful, low: 0, registered: 0, total: checkedIn.length });
   });
 }
