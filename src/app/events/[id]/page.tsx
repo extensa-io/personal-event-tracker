@@ -133,7 +133,17 @@ export default async function EventDetailPage({ params }: PageProps) {
             {/* Attendee Stats Section */}
             {attendees.length > 0 && (
               <section>
-                <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-4">Attendees</h2>
+                <div className="flex items-center gap-2 mb-4">
+                  <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide">Attendees</h2>
+                  <div className="relative group">
+                    <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-gray-200 text-gray-500 text-[10px] font-bold cursor-help leading-none">?</span>
+                    <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block w-72 p-3 bg-gray-900 text-white text-xs rounded-lg shadow-xl z-20 pointer-events-none">
+                      <p className="mb-1"><span className="font-semibold text-mongodb-green">Premium</span> — attended ≥66% of the session, or ≥50% and stayed until the end.</p>
+                      <p className="mb-1"><span className="font-semibold text-yellow-300">Meaningful</span> — attended ≥50% of the session.</p>
+                      <p><span className="font-semibold text-gray-300">Low</span> — attended less than half the session.</p>
+                    </div>
+                  </div>
+                </div>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <div className="bg-mongodb-mint/30 rounded-lg p-4">
                     <div className="flex items-center gap-2 mb-2">

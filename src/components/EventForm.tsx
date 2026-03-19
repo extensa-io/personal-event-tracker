@@ -686,7 +686,7 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
                 </div>
               </div>
             </div>
-            <hr className="border-gray-200" />
+            <hr className="border-gray-200 mt-6" />
           </>
         )}
 

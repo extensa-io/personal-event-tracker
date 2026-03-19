@@ -142,18 +142,17 @@ function computeZoomAnalysis(
   attendanceRate: number;
   attendees: { name: string; email: string; engagementPct: number; tier: EngagementTier }[];
 } {
-  // Build per-minute headcount to find the peak (content start)
-  const headcount = new Map<number, number>();
+  // Find window start via peak join rate — the minute when the most people join
+  // is when the session content actually begins (vs. peak headcount, which drifts
+  // toward the middle of the session as latecomers arrive and early-leavers stay).
+  const joinRate = new Map<number, number>();
   for (const p of participants) {
     const join = parseTimeToMinutes(p.joinTime);
-    const leave = parseTimeToMinutes(p.leaveTime);
-    for (let t = join; t <= leave; t++) {
-      headcount.set(t, (headcount.get(t) || 0) + 1);
-    }
+    joinRate.set(join, (joinRate.get(join) || 0) + 1);
   }
 
   let peakMinute = 0, peakCount = 0;
-  for (const [t, count] of headcount) {
+  for (const [t, count] of joinRate) {
     if (count > peakCount) { peakCount = count; peakMinute = t; }
   }
 

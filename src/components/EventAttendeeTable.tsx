@@ -122,15 +122,7 @@ export function EventAttendeeTable({ attendees }: { attendees: EventAttendeeRow[
                 Badges<SortIcon active={sortKey === 'badges'} dir={sortDir} />
               </th>
               <th className={thClass('right')} onClick={() => handleSort('engagement')}>
-                <span className="inline-flex items-center gap-1 justify-end">
-                  Engagement
-                  <span
-                    className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-gray-300 text-gray-600 text-[9px] font-bold cursor-default leading-none"
-                    title="Premium: attended ≥66% of the session, or ≥50% and stayed until the end. Meaningful: attended ≥50% of the session. Low: attended less than half."
-                    onClick={e => e.stopPropagation()}
-                  >?</span>
-                  <SortIcon active={sortKey === 'engagement'} dir={sortDir} />
-                </span>
+                Engagement<SortIcon active={sortKey === 'engagement'} dir={sortDir} />
               </th>
             </tr>
           </thead>
