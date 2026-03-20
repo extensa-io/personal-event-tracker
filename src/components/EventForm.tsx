@@ -657,39 +657,6 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
           </div>
         </div>
 
-        {/* Zoom Stats (webinars only) */}
-        {eventType === EventType.Webinar && zoomStats && (
-          <>
-            <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-xl">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-xs font-semibold text-blue-800 uppercase tracking-wider">Zoom Engagement Analysis</h3>
-                <span className="text-xs text-blue-500">
-                  Window: {zoomStats.effectiveWindow.start} – {zoomStats.effectiveWindow.end}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <div className="text-center">
-                  <div className="text-2xl font-bold text-blue-700">{zoomStats.totalParticipants}</div>
-                  <div className="text-xs text-blue-600 mt-0.5">Total Participants</div>
-                </div>
-                <div className="text-center">
-                  <div className="text-2xl font-bold text-blue-700">{zoomStats.meaningfulEngagement}</div>
-                  <div className="text-xs text-blue-600 mt-0.5">≥50% Engaged</div>
-                </div>
-                <div className="text-center">
-                  <div className="text-2xl font-bold text-blue-700">{zoomStats.premiumEngagement}</div>
-                  <div className="text-xs text-blue-600 mt-0.5">≥75% Engaged</div>
-                </div>
-                <div className="text-center">
-                  <div className="text-2xl font-bold text-blue-700">{zoomStats.attendanceRate}%</div>
-                  <div className="text-xs text-blue-600 mt-0.5">Attendance Rate</div>
-                </div>
-              </div>
-            </div>
-            <hr className="border-gray-200 mt-6" />
-          </>
-        )}
-
         {/* Reviews */}
         <div>
           <div className="flex items-center justify-between mb-4">
