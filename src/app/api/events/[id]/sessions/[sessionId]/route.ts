@@ -6,6 +6,8 @@ import {
   updateSession,
   deleteSession,
 } from '@/server/repositories/sessionRepository';
+import { syncEventBadges } from '@/lib/badgeSync';
+import { recalculatePlansForEvent } from '@/lib/plans';
 
 type RouteParams = { params: Promise<{ id: string; sessionId: string }> };
 
@@ -32,6 +34,9 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'Session not found' }, { status: 404 });
     }
 
+    // Bubble up: re-sync badges for the parent event, then cascade to plans
+    await syncEventBadges(eventId);
+
     return NextResponse.json(session);
   });
 }
@@ -44,6 +49,11 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     if (!deleted) {
       return NextResponse.json({ error: 'Session not found' }, { status: 404 });
     }
+
+    // Bubble up: re-sync badges after session removed, then cascade to plans
+    await syncEventBadges(eventId);
+    // If syncEventBadges returns null (no badge links left), still cascade plans
+    await recalculatePlansForEvent(eventId);
 
     return NextResponse.json({ success: true });
   });

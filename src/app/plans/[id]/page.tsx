@@ -86,8 +86,8 @@ export default async function PlanDetailPage({ params }: PageProps) {
           {/* Consolidated stats */}
           {planAttendees.length > 0 && (() => {
             const badged      = planAttendees.filter(a => a.badges?.length > 0).length;
-            const totalBadges = events.reduce((s, e) => s + (e.report?.attendees?.badges ?? 0), 0);
-            const badgesFromAttendees = events.reduce((s, e) => s + (e.report?.attendees?.badgesFromAttendees ?? 0), 0);
+            const totalBadges = events.reduce((s, e) => s + (e.report?.attendees?.totalBadges ?? 0), 0);
+            const badgesFromAttendees = events.reduce((s, e) => s + (e.report?.attendees?.badgesByAttendees ?? 0), 0);
             const hybrid      = planAttendees.filter(a => a.hybrid).length;
             const inPerson    = planAttendees.filter(a => a.events.some(e => !e.virtual)).length;
             const multiEvent  = planAttendees.filter(a => a.events.length > 1).length;
@@ -137,19 +137,19 @@ export default async function PlanDetailPage({ params }: PageProps) {
                         <span className="font-medium text-mongodb-evergreen">{e.report?.attendees?.total ?? e.eventAttendees?.length}</span> attendees
                       </span>
                     )}
-                    {(e.report?.attendees?.badged ?? 0) > 0 && (
+                    {(e.report?.attendees?.badgedAttendees ?? 0) > 0 && (
                       <span className="text-xs text-mongodb-slate">
-                        <span className="font-medium text-mongodb-forest">{e.report!.attendees.badged}</span> badged
+                        <span className="font-medium text-mongodb-forest">{e.report!.attendees.badgedAttendees}</span> badged
                       </span>
                     )}
-                    {(e.report?.attendees?.badgesFromAttendees ?? 0) > 0 && (
+                    {(e.report?.attendees?.badgesByAttendees ?? 0) > 0 && (
                       <span className="text-xs text-mongodb-slate">
-                        <span className="font-medium text-mongodb-forest">{e.report!.attendees.badgesFromAttendees}</span> badges (att.)
+                        <span className="font-medium text-mongodb-forest">{e.report!.attendees.badgesByAttendees}</span> badges (att.)
                       </span>
                     )}
-                    {(e.report?.attendees?.badges ?? 0) > 0 && (
+                    {(e.report?.attendees?.totalBadges ?? 0) > 0 && (
                       <span className="text-xs text-mongodb-slate">
-                        <span className="font-medium text-mongodb-forest">{e.report!.attendees.badges}</span> badges (links)
+                        <span className="font-medium text-mongodb-forest">{e.report!.attendees.totalBadges}</span> badges (links)
                       </span>
                     )}
                     <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full ${

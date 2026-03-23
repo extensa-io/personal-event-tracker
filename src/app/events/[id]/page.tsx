@@ -246,22 +246,23 @@ export default async function EventDetailPage({ params }: PageProps) {
                       <p className="text-2xl font-bold text-mongodb-evergreen">{event.report.betterEquipped}%</p>
                     </div>
                   )}
-                  {event.report.attendees?.badges !== undefined && (
+                  {event.report.attendees?.totalBadges !== undefined && (
                     <div className="bg-mongodb-mint/30 rounded-lg p-4">
                       <div className="flex items-center gap-2 mb-2">
                         <svg className="w-5 h-5 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
                           <path fillRule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                         </svg>
-                        <span className="text-xs font-medium text-mongodb-slate uppercase">Badges</span>
+                        <span className="text-xs font-medium text-mongodb-slate uppercase">Total Badges</span>
                       </div>
-                      <p className="text-2xl font-bold text-mongodb-evergreen">{event.report.attendees.badges}</p>
+                      <p className="text-2xl font-bold text-mongodb-evergreen">{event.report.attendees.totalBadges}</p>
+                      <p className="text-xs text-mongodb-slate mt-1">all earners incl. post-event</p>
                     </div>
                   )}
                 </div>
 
-                {(event.report.attendees?.badged ?? 0) + (event.report.attendees?.badgesFromAttendees ?? 0) > 0 && (
+                {(event.report.attendees?.badgedAttendees ?? 0) + (event.report.attendees?.badgesByAttendees ?? 0) > 0 && (
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-                    {event.report.attendees!.badged !== undefined && event.report.attendees!.badged > 0 && (
+                    {(event.report.attendees!.badgedAttendees ?? 0) > 0 && (
                       <div className="bg-mongodb-mint/30 rounded-lg p-4">
                         <div className="flex items-center gap-2 mb-2">
                           <svg className="w-5 h-5 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
@@ -269,18 +270,53 @@ export default async function EventDetailPage({ params }: PageProps) {
                           </svg>
                           <span className="text-xs font-medium text-mongodb-slate uppercase">Badged Attendees</span>
                         </div>
-                        <p className="text-2xl font-bold text-mongodb-evergreen">{event.report.attendees!.badged}</p>
+                        <p className="text-2xl font-bold text-mongodb-evergreen">{event.report.attendees!.badgedAttendees}</p>
+                        <p className="text-xs text-mongodb-slate mt-1">confirmed attendees w/ badge</p>
                       </div>
                     )}
-                    {event.report.attendees!.badgesFromAttendees !== undefined && event.report.attendees!.badgesFromAttendees > 0 && (
+                    {(event.report.attendees!.badgesByAttendees ?? 0) > 0 && (
                       <div className="bg-mongodb-mint/30 rounded-lg p-4">
                         <div className="flex items-center gap-2 mb-2">
                           <svg className="w-5 h-5 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
                             <path fillRule="evenodd" d="M6.267 3.455a3.066 3.066 0 001.745-.723 3.066 3.066 0 013.976 0 3.066 3.066 0 001.745.723 3.066 3.066 0 012.812 2.812c.051.643.304 1.254.723 1.745a3.066 3.066 0 010 3.976 3.066 3.066 0 00-.723 1.745 3.066 3.066 0 01-2.812 2.812 3.066 3.066 0 00-1.745.723 3.066 3.066 0 01-3.976 0 3.066 3.066 0 00-1.745-.723 3.066 3.066 0 01-2.812-2.812 3.066 3.066 0 00-.723-1.745 3.066 3.066 0 010-3.976 3.066 3.066 0 00.723-1.745 3.066 3.066 0 012.812-2.812zm7.44 5.252a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                           </svg>
-                          <span className="text-xs font-medium text-mongodb-slate uppercase">Badges Earned</span>
+                          <span className="text-xs font-medium text-mongodb-slate uppercase">Badges by Attendees</span>
                         </div>
-                        <p className="text-2xl font-bold text-mongodb-evergreen">{event.report.attendees!.badgesFromAttendees}</p>
+                        <p className="text-2xl font-bold text-mongodb-evergreen">{event.report.attendees!.badgesByAttendees}</p>
+                        <p className="text-xs text-mongodb-slate mt-1">badges earned by confirmed attendees</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Unlinked earners & possible matches */}
+                {((event.unlinkedEarners?.length ?? 0) > 0 || (event.possibleMatches?.length ?? 0) > 0) && (
+                  <div className="mt-4 space-y-3">
+                    {(event.possibleMatches?.length ?? 0) > 0 && (
+                      <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
+                        <p className="text-sm font-semibold text-yellow-800 mb-2">
+                          {event.possibleMatches!.length} possible badge-earner match{event.possibleMatches!.length > 1 ? 'es' : ''} need review
+                        </p>
+                        <ul className="text-xs text-yellow-700 space-y-1">
+                          {event.possibleMatches!.map((m, i) => (
+                            <li key={i}>
+                              <span className="font-medium">{m.badgedUserName}</span>
+                              {' '}→ attendee <span className="font-medium">{m.attendeeName}</span>
+                              {' '}({m.confidence}% match)
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {(event.unlinkedEarners?.length ?? 0) > 0 && (
+                      <div className="p-4 bg-gray-50 border border-gray-200 rounded-lg">
+                        <p className="text-sm font-semibold text-mongodb-slate mb-2">
+                          {event.unlinkedEarners!.length} badge earner{event.unlinkedEarners!.length > 1 ? 's' : ''} not matched to attendees
+                        </p>
+                        <p className="text-xs text-mongodb-slate">
+                          These people earned badges via the session link but were not found in the attendee list.
+                          They are counted in <strong>Total Badges</strong> but not in <strong>Badged Attendees</strong>.
+                        </p>
                       </div>
                     )}
                   </div>

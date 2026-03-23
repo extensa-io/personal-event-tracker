@@ -6,11 +6,13 @@ import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/db';
 import { IEvent } from '@/server/models/event';
 import { getBadgeStatsByUrls } from '@/server/repositories/skillsRepository';
+import { recalculatePlansForEvent } from '@/lib/plans';
 
 export type EventFormData = {
   name: string;
   type: string;
   status: string;
+  startTime?: string; // HH:MM 24h
   duration?: {
     hours: number;
     minutes: number;
@@ -34,7 +36,7 @@ export type EventFormData = {
     betterEquipped: number;
     attendees: {
       total: number;
-      badged: number;
+      badgedAttendees: number;
     };
     reviews: {
       attendee: { name: string; email: string; company: string };
@@ -101,13 +103,13 @@ export async function createEvent(data: EventFormData) {
         nps: 0,
         csat: 0,
         betterEquipped: 0,
-        attendees: { total: 0, badged: 0 },
+        attendees: { total: 0, badgedAttendees: 0 },
         reviews: [],
       }),
       attendees: {
-        ...(data.report?.attendees || { total: 0, badged: 0 }),
-        badged: badgedUsers.length || (data.report?.attendees?.badged || 0),
-        badges: totalBadges,
+        ...(data.report?.attendees || { total: 0, badgedAttendees: 0 }),
+        badgedAttendees: badgedUsers.length || (data.report?.attendees?.badgedAttendees || 0),
+        totalBadges,
       },
     },
     files: data.files || [],
@@ -163,14 +165,13 @@ export async function updateEvent(id: string, data: EventFormData) {
     return sum + sessionBadges;
   }, 0);
 
-  // If the event already has checked-in attendees, badged count = intersection
-  // (attendees who also earned a badge), not the raw badgedUsers list from the skills platform.
+  // If the event already has checked-in attendees, badgedAttendees = intersection count
   const currentEvent = await db.collection<IEvent>('events').findOne({ _id: new ObjectId(id) });
-  let badgedCount = badgedUsers.length || (data.report?.attendees?.badged || 0);
+  let badgedAttendees = badgedUsers.length || (data.report?.attendees?.badgedAttendees || 0);
   if (badgedUsers.length > 0 && currentEvent?.eventAttendees?.length) {
     const { recalculateEngagementFromBadges } = await import('@/server/repositories/attendeeRepository');
     const recalculated = await recalculateEngagementFromBadges(currentEvent.eventAttendees, badgedUsers);
-    badgedCount = recalculated.filter(a => a.engagement === 'premium').length;
+    badgedAttendees = recalculated.filter(a => a.engagement === 'premium').length;
   }
 
   const updatedData = {
@@ -180,13 +181,13 @@ export async function updateEvent(id: string, data: EventFormData) {
         nps: 0,
         csat: 0,
         betterEquipped: 0,
-        attendees: { total: 0, badged: 0 },
+        attendees: { total: 0, badgedAttendees: 0 },
         reviews: [],
       }),
       attendees: {
-        ...(data.report?.attendees || { total: 0, badged: 0 }),
-        badged: badgedCount,
-        badges: totalBadges,
+        ...(data.report?.attendees || { total: 0, badgedAttendees: 0 }),
+        badgedAttendees,
+        totalBadges,
       },
     },
     badgedUsers: badgedUsers.length > 0 ? badgedUsers : undefined,
@@ -196,6 +197,9 @@ export async function updateEvent(id: string, data: EventFormData) {
     { _id: new ObjectId(id) },
     { $set: updatedData }
   );
+
+  // Cascade to plans
+  await recalculatePlansForEvent(id);
 
   revalidatePath('/');
   revalidatePath(`/events/${id}`);

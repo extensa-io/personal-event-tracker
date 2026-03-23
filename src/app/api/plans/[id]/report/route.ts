@@ -11,7 +11,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
 
   const events = await getEventsForPlan(plan);
 
-  const totalBadgesFromReports = events.reduce((s, e) => s + (e.report?.attendees?.badges ?? 0), 0);
+  const totalBadgesFromReports = events.reduce((s, e) => s + (e.report?.attendees?.totalBadges ?? 0), 0);
   const uniqueBadgedEmails = new Set(events.flatMap(e => (e.badgedUsers ?? []).flatMap(u => u.emails.map(email => email.toLowerCase()))));
 
   const eventRows = events.map(e => ({
@@ -21,7 +21,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
     status:    e.status,
     attendees: e.eventAttendees?.length ?? 0,
     badged:    e.badgedUsers?.length ?? 0,
-    badges:    e.report?.attendees?.badges ?? 0,
+    badges:    e.report?.attendees?.totalBadges ?? 0,
   }));
 
   const eventById = new Map(events.map(e => [e._id!.toString(), e]));

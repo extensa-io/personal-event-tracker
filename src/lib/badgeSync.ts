@@ -1,0 +1,216 @@
+/**
+ * Shared badge-sync logic.
+ *
+ * Called by:
+ *   - POST /api/events/:id/refresh-badges   (manual button)
+ *   - PUT  /api/events/:id/sessions/:sid    (auto on session change)
+ *   - createEvent / updateEvent actions     (auto on save)
+ */
+
+import { ObjectId } from 'mongodb';
+import { getDb } from '@/lib/db';
+import { IEvent, IPossibleMatch, IUnlinkedEarner } from '@/server/models/event';
+import { IAttendee } from '@/server/models/attendee';
+import { findEventById, updateEvent } from '@/server/repositories/eventRepository';
+import { getBadgeStatsByUrls } from '@/server/repositories/skillsRepository';
+import {
+  recalculateEngagementFromBadges,
+  countBadgesFromAttendees,
+} from '@/server/repositories/attendeeRepository';
+import { recalculatePlansForEvent } from '@/lib/plans';
+import { normalizeEmail, findMatch } from '@/lib/fuzzyMatch';
+
+export interface BadgeSyncResult {
+  totalBadges: number;
+  badgedUsersCount: number;
+  badgedAttendees: number;
+  badgesByAttendees: number;
+  possibleMatchCount: number;
+  unlinkedEarnerCount: number;
+}
+
+/**
+ * Run the full badge-sync pipeline for an event:
+ *  1. Fetch latest badge stats from skills DB
+ *  2. Update session badge names + totalEarned
+ *  3. Recalculate engagement tiers (in-person AND virtual)
+ *  4. Run fuzzy matching for unmatched badge earners
+ *  5. Persist all changes to the event document
+ *  6. Cascade to plans
+ */
+export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult | null> {
+  const event = await findEventById(eventId);
+  if (!event) return null;
+
+  // ── 1. Collect badge links ──────────────────────────────────────────────────
+  const badgeLinks: { name: string; link: string }[] = [];
+  for (const session of event.sessions || []) {
+    for (const badge of session.badges || []) {
+      if (badge.link) badgeLinks.push({ name: badge.name, link: badge.link });
+    }
+  }
+
+  if (badgeLinks.length === 0) return null;
+
+  const { badges: updatedBadges, badgedUsers } = await getBadgeStatsByUrls(badgeLinks);
+
+  // ── 2. Update sessions with new badge stats ─────────────────────────────────
+  const badgeLookup = new Map(updatedBadges.map(b => [b.link, { totalEarned: b.totalEarned, name: b.name }]));
+  const updatedSessions = event.sessions.map(session => ({
+    ...session,
+    badges: (session.badges || []).map(badge => {
+      const updated = badge.link ? badgeLookup.get(badge.link) : undefined;
+      return { ...badge, ...(updated ? { name: updated.name, totalEarned: updated.totalEarned } : {}) };
+    }),
+  }));
+
+  const totalBadges = updatedSessions.reduce(
+    (sum, s) => sum + (s.badges || []).reduce((bs, b) => bs + (b.totalEarned || 0), 0), 0
+  );
+
+  // ── 3. Recalculate engagement tiers ────────────────────────────────────────
+  let updatedEventAttendees = event.eventAttendees;
+
+  if (event.eventAttendees?.length) {
+    if (!event.zoomStats) {
+      // In-person: badge ownership determines premium
+      updatedEventAttendees = await recalculateEngagementFromBadges(event.eventAttendees, badgedUsers);
+    } else {
+      // Virtual: promote badge earners to premium, keep others at their Zoom tier
+      updatedEventAttendees = await promoteBadgeEarnersToPremium(event.eventAttendees, badgedUsers);
+    }
+  }
+
+  const badgedAttendees = updatedEventAttendees?.length
+    ? updatedEventAttendees.filter(a => a.engagement === 'premium').length
+    : badgedUsers.length;
+
+  const badgesByAttendees = await countBadgesFromAttendees(event.eventAttendees ?? [], badgedUsers);
+
+  // ── 4. Fuzzy matching for unmatched badge earners ──────────────────────────
+  const { possibleMatches, unlinkedEarners } = await runFuzzyMatch(event, badgedUsers);
+
+  // ── 5. Persist ─────────────────────────────────────────────────────────────
+  await updateEvent(eventId, {
+    sessions: updatedSessions,
+    badgedUsers,
+    ...(updatedEventAttendees !== event.eventAttendees ? { eventAttendees: updatedEventAttendees } : {}),
+    possibleMatches,
+    unlinkedEarners,
+    report: {
+      ...event.report,
+      attendees: {
+        ...event.report?.attendees,
+        badgedAttendees,
+        totalBadges,
+        badgesByAttendees,
+      },
+    },
+  } as never);
+
+  // ── 6. Cascade to plans ────────────────────────────────────────────────────
+  await recalculatePlansForEvent(eventId);
+
+  return {
+    totalBadges,
+    badgedUsersCount: badgedUsers.length,
+    badgedAttendees,
+    badgesByAttendees,
+    possibleMatchCount: possibleMatches.length,
+    unlinkedEarnerCount: unlinkedEarners.length,
+  };
+}
+
+// ─── Engagement helpers ───────────────────────────────────────────────────────
+
+/**
+ * For virtual events: promote any attendee who earned a badge to premium.
+ * Attendees without a badge keep their existing Zoom-derived tier.
+ */
+async function promoteBadgeEarnersToPremium(
+  eventAttendees: IEvent['eventAttendees'] & {},
+  badgedUsers: { emails: string[] }[],
+): Promise<IEvent['eventAttendees'] & {}> {
+  const db = await getDb();
+  const badgedEmails = new Set(badgedUsers.flatMap(u => u.emails.map(e => e.toLowerCase())));
+  const ids = eventAttendees.map(a => new ObjectId(a.attendeeId));
+  const docs = await db.collection<IAttendee>('attendees').find({ _id: { $in: ids } }).toArray();
+  const emailsById = new Map(docs.map(a => [a._id!.toString(), a.emails.map(e => e.toLowerCase())]));
+
+  return eventAttendees.map(ea => {
+    const earned = (emailsById.get(ea.attendeeId.toString()) || []).some(e => badgedEmails.has(e));
+    return earned ? { ...ea, engagement: 'premium' as const } : ea;
+  });
+}
+
+// ─── Fuzzy match pipeline ─────────────────────────────────────────────────────
+
+async function runFuzzyMatch(
+  event: IEvent,
+  badgedUsers: { name: string; emails: string[]; badges: string[] }[],
+): Promise<{ possibleMatches: IPossibleMatch[]; unlinkedEarners: IUnlinkedEarner[] }> {
+  const possibleMatches: IPossibleMatch[] = [];
+  const unlinkedEarners: IUnlinkedEarner[] = [];
+
+  if (!event.eventAttendees?.length) {
+    // No attendee list — all badge earners are unlinked
+    for (const bu of badgedUsers) {
+      unlinkedEarners.push({ name: bu.name, emails: bu.emails, badges: bu.badges });
+    }
+    return { possibleMatches, unlinkedEarners };
+  }
+
+  const db = await getDb();
+  const ids = event.eventAttendees.map(a => new ObjectId(a.attendeeId));
+  const attendeeDocs = await db.collection<IAttendee>('attendees').find({ _id: { $in: ids } }).toArray();
+
+  // Build lookup maps for matching
+  const attendeeIdByExactEmail = new Map<string, string>();
+  const attendeeIdByNormalizedEmail = new Map<string, string>();
+  const attendeeNameById = new Map<string, string>();
+
+  for (const a of attendeeDocs) {
+    const aid = a._id!.toString();
+    attendeeNameById.set(aid, a.name);
+    for (const email of a.emails) {
+      attendeeIdByExactEmail.set(email.toLowerCase(), aid);
+      attendeeIdByNormalizedEmail.set(normalizeEmail(email), aid);
+    }
+  }
+
+  for (const bu of badgedUsers) {
+    // Step 0: exact email match — already handled by existing badge sync logic
+    const exactMatch = bu.emails.some(e => attendeeIdByExactEmail.has(e.toLowerCase()));
+    if (exactMatch) continue; // already linked, skip fuzzy
+
+    const result = findMatch(bu.emails, bu.name, attendeeIdByNormalizedEmail, attendeeNameById);
+
+    if (result.confidence === 'auto' && result.attendeeId) {
+      // Auto-merge: add earner's email to the attendee's emails array
+      await db.collection<IAttendee>('attendees').updateOne(
+        { _id: new ObjectId(result.attendeeId) },
+        { $addToSet: { emails: { $each: bu.emails.map(e => e.toLowerCase()) } } }
+      );
+      // Update lookup so downstream code can find this person
+      for (const email of bu.emails) {
+        attendeeIdByExactEmail.set(email.toLowerCase(), result.attendeeId);
+        attendeeIdByNormalizedEmail.set(normalizeEmail(email), result.attendeeId);
+      }
+    } else if (result.confidence === 'possible' && result.attendeeId) {
+      const attendee = attendeeDocs.find(a => a._id!.toString() === result.attendeeId);
+      possibleMatches.push({
+        badgedUserName: bu.name,
+        badgedUserEmails: bu.emails,
+        badges: bu.badges,
+        attendeeId: result.attendeeId,
+        attendeeName: attendee?.name ?? '',
+        attendeeEmail: attendee?.emails[0] ?? '',
+        confidence: result.score,
+      });
+    } else {
+      unlinkedEarners.push({ name: bu.name, emails: bu.emails, badges: bu.badges });
+    }
+  }
+
+  return { possibleMatches, unlinkedEarners };
+}

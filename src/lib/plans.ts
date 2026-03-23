@@ -1,7 +1,7 @@
 import { randomBytes } from 'crypto';
 import { ObjectId, WithId } from 'mongodb';
 import { getDb } from '@/lib/db';
-import { IEnablementPlan, IPlanAttendee } from '@/server/models/enablementPlan';
+import { IEnablementPlan, IPlanAttendee, IPlanStats } from '@/server/models/enablementPlan';
 import { IEvent } from '@/server/models/event';
 import { IAttendee } from '@/server/models/attendee';
 
@@ -55,13 +55,13 @@ export interface PlanWithStats {
     status: string;
     period: { date: string; fiscalYear: string; quarter: string };
     location: { virtual?: boolean; city: string; country: string };
-    stats: { totalAttendees: number; badgedAttendees: number; totalBadges: number; badgesFromAttendees: number };
+    stats: { totalAttendees: number; badgedAttendees: number; totalBadges: number; badgesByAttendees: number };
   }[];
   stats: {
     totalAttendees: number;
     badgedAttendees: number;
     totalBadges: number;
-    badgesFromAttendees: number;
+    badgesByAttendees: number;
   };
 }
 
@@ -89,18 +89,16 @@ export async function getPlansWithStats(): Promise<PlanWithStats[]> {
         location: { virtual: e.location.virtual, city: e.location.city, country: e.location.country },
         stats: {
           totalAttendees: e.report?.attendees?.total || 0,
-          // use the intersection count stored on the event, not raw badgedUsers.length
-          badgedAttendees: e.report?.attendees?.badged || 0,
-          totalBadges: e.report?.attendees?.badges || 0,
-          badgesFromAttendees: e.report?.attendees?.badgesFromAttendees || 0,
+          badgedAttendees: e.report?.attendees?.badgedAttendees || 0,
+          totalBadges: e.report?.attendees?.totalBadges || 0,
+          badgesByAttendees: e.report?.attendees?.badgesByAttendees || 0,
         },
       })),
       stats: {
         totalAttendees: plan.planAttendees?.length || 0,
-        // planAttendees already holds only checked-in attendees with their badge list
         badgedAttendees: plan.planAttendees?.filter(a => a.badges?.length > 0).length || 0,
-        totalBadges: events.reduce((sum, e) => sum + (e.report?.attendees?.badges || 0), 0),
-        badgesFromAttendees: events.reduce((sum, e) => sum + (e.report?.attendees?.badgesFromAttendees || 0), 0),
+        totalBadges: events.reduce((sum, e) => sum + (e.report?.attendees?.totalBadges || 0), 0),
+        badgesByAttendees: events.reduce((sum, e) => sum + (e.report?.attendees?.badgesByAttendees || 0), 0),
       },
     });
   }
@@ -194,9 +192,24 @@ export async function recalculatePlanAttendees(planId: string | ObjectId): Promi
 
   planAttendees.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 
+  // Aggregate satisfaction scores — average only events with a non-zero score.
+  const avg = (vals: number[]) => vals.length > 0 ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
+  const npsVals = events.map(e => e.report?.nps).filter((v): v is number => typeof v === 'number' && v > 0);
+  const csatVals = events.map(e => e.report?.csat).filter((v): v is number => typeof v === 'number' && v > 0);
+  const beVals = events.map(e => e.report?.betterEquipped).filter((v): v is number => typeof v === 'number' && v > 0);
+
+  const stats: IPlanStats = {
+    nps: avg(npsVals),
+    csat: avg(csatVals),
+    betterEquipped: avg(beVals),
+    npsEventCount: npsVals.length,
+    csatEventCount: csatVals.length,
+    betterEquippedEventCount: beVals.length,
+  };
+
   await db.collection<IEnablementPlan>(COLLECTION).updateOne(
     { _id: plan._id },
-    { $set: { planAttendees } }
+    { $set: { planAttendees, stats } }
   );
 }
 

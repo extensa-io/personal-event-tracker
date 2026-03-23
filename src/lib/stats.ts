@@ -14,8 +14,8 @@ export interface EventStats {
   betterEquipped: number;
   attendees: {
     total: number;
-    badged: number;
-    badges: number;
+    badgedAttendees: number;
+    totalBadges: number;
   };
   eventCount: number;
   presenterStats: PresenterStats[];
@@ -47,8 +47,8 @@ export async function getEventStats(
       betterEquipped: 0,
       attendees: {
         total: 0,
-        badged: 0,
-        badges: 0,
+        badgedAttendees: 0,
+        totalBadges: 0,
       },
       eventCount: 0,
       presenterStats: [],
@@ -60,7 +60,7 @@ export async function getEventStats(
   let totalCsat = 0;
   let totalBetterEquipped = 0;
   let totalAttendees = 0;
-  let totalBadged = 0;
+  let totalBadgedAttendees = 0;
   let totalBadges = 0;
   let npsCount = 0;
   let csatCount = 0;
@@ -96,8 +96,8 @@ export async function getEventStats(
       // For sums, count all
       if (report.attendees) {
         totalAttendees += report.attendees.total || 0;
-        totalBadged += report.attendees.badged || 0;
-        totalBadges += report.attendees.badges || 0;
+        totalBadgedAttendees += report.attendees.badgedAttendees || 0;
+        totalBadges += report.attendees.totalBadges || 0;
       }
     }
 
@@ -148,8 +148,8 @@ export async function getEventStats(
     betterEquipped: betterEquippedCount > 0 ? Math.round(totalBetterEquipped / betterEquippedCount) : 0,
     attendees: {
       total: totalAttendees,
-      badged: totalBadged,
-      badges: totalBadges,
+      badgedAttendees: totalBadgedAttendees,
+      totalBadges,
     },
     eventCount: events.length,
     presenterStats,

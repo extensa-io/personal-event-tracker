@@ -34,19 +34,21 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: 'Event not found' }, { status: 404 });
     }
 
-    // When badgedUsers changes, recalculate engagement levels and plan attendees
+    // When badgedUsers changes, recalculate engagement levels
     if ('badgedUsers' in body && event.eventAttendees?.length) {
       const badgedUsers = event.badgedUsers ?? [];
       const updatedAttendees = await recalculateEngagementFromBadges(event.eventAttendees, badgedUsers);
-      const badgedCount = updatedAttendees.filter(a => a.engagement === 'premium').length;
-      const badgesFromAttendees = await countBadgesFromAttendees(event.eventAttendees ?? [], event.badgedUsers ?? []);
+      const badgedAttendees = updatedAttendees.filter(a => a.engagement === 'premium').length;
+      const badgesByAttendees = await countBadgesFromAttendees(event.eventAttendees ?? [], event.badgedUsers ?? []);
       event = await updateEvent(id, {
         eventAttendees: updatedAttendees,
-        'report.attendees.badged': badgedCount,
-        'report.attendees.badgesFromAttendees': badgesFromAttendees,
+        'report.attendees.badgedAttendees': badgedAttendees,
+        'report.attendees.badgesByAttendees': badgesByAttendees,
       } as Parameters<typeof updateEvent>[1]) ?? event;
-      await recalculatePlansForEvent(id);
     }
+
+    // Always cascade to plans on any event update
+    await recalculatePlansForEvent(id);
 
     return NextResponse.json(event);
   });

@@ -1,0 +1,1303 @@
+{
+  "capturedAt": "2026-03-23T15:04:50.070Z",
+  "summary": {
+    "eventCount": 19,
+    "virtualEventCount": 12,
+    "inPersonEventCount": 7,
+    "sessionCount": 36,
+    "sessionsWithBadgeLinks": 25,
+    "totalAttendees": 3095,
+    "totalBadged": 0,
+    "totalBadges": 0,
+    "totalBadgeEarners": 1222,
+    "avgNps": 87.5,
+    "avgCsat": 100,
+    "avgBetterEquipped": 95.66666666666667,
+    "eventsWithNps": 6,
+    "eventsWithCsat": 6,
+    "eventsWithBetterEquipped": 6,
+    "byFiscalYear": {
+      "FY26": {
+        "events": 7,
+        "badges": 0,
+        "badged": 0,
+        "attendees": 573
+      },
+      "FY27": {
+        "events": 12,
+        "badges": 0,
+        "badged": 0,
+        "attendees": 2522
+      }
+    }
+  },
+  "events": [
+    {
+      "id": "6978c3ec44b2b62a95b40639",
+      "name": "Banque Nationale du Canada DevDay 2026",
+      "type": "MongoDB Day",
+      "status": "Completed",
+      "fiscalYear": "FY26",
+      "quarter": "Q4",
+      "date": "2026-01-14",
+      "isVirtual": false,
+      "region": "AMER",
+      "report": {
+        "nps": 90,
+        "csat": 100,
+        "betterEquipped": 100,
+        "attendees_total": 39,
+        "attendees_badged": null,
+        "attendees_badges": null,
+        "attendees_badgesFromAttendees": null
+      },
+      "computed": {
+        "sessionCount": 3,
+        "sessionsWithBadgeLinks": 0,
+        "totalBadgesFromSessions": 119,
+        "badgedUsersCount": 78,
+        "eventAttendeesCount": 0,
+        "engagementCounts": {
+          "premium": 0,
+          "meaningful": 0,
+          "low": 0,
+          "registered": 0
+        }
+      },
+      "zoomStats": null,
+      "sessions": [
+        {
+          "id": null,
+          "hasBadgeLink": false,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "MongoDB Overview: Core Concepts and Architecture",
+              "totalEarned": 77
+            }
+          ],
+          "totalEarnedAcrossBadges": 77
+        },
+        {
+          "id": null,
+          "hasBadgeLink": false,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "From Relational Model (SQL) to MongoDB's Document Model",
+              "totalEarned": 30
+            }
+          ],
+          "totalEarnedAcrossBadges": 30
+        },
+        {
+          "id": null,
+          "hasBadgeLink": false,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "Search with MongoDB ",
+              "totalEarned": 12
+            }
+          ],
+          "totalEarnedAcrossBadges": 12
+        }
+      ]
+    },
+    {
+      "id": "6978d27b6e193c12aaa5af51",
+      "name": "Grupo Bolívar Virtual Primer 2026",
+      "type": "Virtual Primer",
+      "status": "Completed",
+      "fiscalYear": "FY26",
+      "quarter": "Q4",
+      "date": "2026-01-19",
+      "isVirtual": true,
+      "region": "LATAM",
+      "report": {
+        "nps": 0,
+        "csat": 0,
+        "betterEquipped": 0,
+        "attendees_total": 86,
+        "attendees_badged": null,
+        "attendees_badges": null,
+        "attendees_badgesFromAttendees": null
+      },
+      "computed": {
+        "sessionCount": 1,
+        "sessionsWithBadgeLinks": 1,
+        "totalBadgesFromSessions": 38,
+        "badgedUsersCount": 0,
+        "eventAttendeesCount": 0,
+        "engagementCounts": {
+          "premium": 0,
+          "meaningful": 0,
+          "low": 0,
+          "registered": 0
+        }
+      },
+      "zoomStats": null,
+      "sessions": [
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "MongoDB Overview",
+              "totalEarned": 38
+            }
+          ],
+          "totalEarnedAcrossBadges": 38
+        }
+      ]
+    },
+    {
+      "id": "6978d667c2fd7843bc4e2812",
+      "name": "Austin DevDays 2026",
+      "type": "Regional DevDay",
+      "status": "Completed",
+      "fiscalYear": "FY26",
+      "quarter": "Q4",
+      "date": "2026-01-20",
+      "isVirtual": false,
+      "region": "AMER",
+      "report": {
+        "nps": 69,
+        "csat": 100,
+        "betterEquipped": 96,
+        "attendees_total": 35,
+        "attendees_badged": null,
+        "attendees_badges": null,
+        "attendees_badgesFromAttendees": null
+      },
+      "computed": {
+        "sessionCount": 6,
+        "sessionsWithBadgeLinks": 0,
+        "totalBadgesFromSessions": 80,
+        "badgedUsersCount": 31,
+        "eventAttendeesCount": 0,
+        "engagementCounts": {
+          "premium": 0,
+          "meaningful": 0,
+          "low": 0,
+          "registered": 0
+        }
+      },
+      "zoomStats": null,
+      "sessions": [
+        {
+          "id": null,
+          "hasBadgeLink": false,
+          "badgeCount": 2,
+          "badges": [
+            {
+              "name": "From Relational Model (SQL) to MongoDB's Document Model",
+              "totalEarned": 13
+            },
+            {
+              "name": "Schema Design Patterns and Antipatterns",
+              "totalEarned": 0
+            }
+          ],
+          "totalEarnedAcrossBadges": 13
+        },
+        {
+          "id": null,
+          "hasBadgeLink": false,
+          "badgeCount": 0,
+          "badges": [],
+          "totalEarnedAcrossBadges": 0
+        },
+        {
+          "id": null,
+          "hasBadgeLink": false,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "CRUD Operations in MongoDB",
+              "totalEarned": 11
+            }
+          ],
+          "totalEarnedAcrossBadges": 11
+        },
+        {
+          "id": null,
+          "hasBadgeLink": false,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "Building AI-Powered Search with MongoDB Vector Search",
+              "totalEarned": 21
+            }
+          ],
+          "totalEarnedAcrossBadges": 21
+        },
+        {
+          "id": null,
+          "hasBadgeLink": false,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "Building RAG Apps Using MongoDB",
+              "totalEarned": 16
+            }
+          ],
+          "totalEarnedAcrossBadges": 16
+        },
+        {
+          "id": null,
+          "hasBadgeLink": false,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "Building AI Agents with MongoDB",
+              "totalEarned": 19
+            }
+          ],
+          "totalEarnedAcrossBadges": 19
+        }
+      ]
+    },
+    {
+      "id": "697a1f901827dbc7a3b431f1",
+      "name": "HP Spring, TX Developer Day 2026",
+      "type": "MongoDB Day",
+      "status": "Completed",
+      "fiscalYear": "FY26",
+      "quarter": "Q4",
+      "date": "2026-01-23",
+      "isVirtual": true,
+      "region": "AMER",
+      "report": {
+        "nps": 0,
+        "csat": 0,
+        "betterEquipped": 0,
+        "attendees_total": 45,
+        "attendees_badged": null,
+        "attendees_badges": null,
+        "attendees_badgesFromAttendees": null
+      },
+      "computed": {
+        "sessionCount": 1,
+        "sessionsWithBadgeLinks": 1,
+        "totalBadgesFromSessions": 0,
+        "badgedUsersCount": 0,
+        "eventAttendeesCount": 0,
+        "engagementCounts": {
+          "premium": 0,
+          "meaningful": 0,
+          "low": 0,
+          "registered": 0
+        }
+      },
+      "zoomStats": null,
+      "sessions": [
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 0,
+          "badges": [],
+          "totalEarnedAcrossBadges": 0
+        }
+      ]
+    },
+    {
+      "id": "697a73574cbc0ad196b341d6",
+      "name": "Payway - Virtual Primer 2026",
+      "type": "Virtual Primer",
+      "status": "Completed",
+      "fiscalYear": "FY26",
+      "quarter": "Q4",
+      "date": "2026-01-30",
+      "isVirtual": true,
+      "region": "LATAM",
+      "report": {
+        "nps": 0,
+        "csat": 0,
+        "betterEquipped": 0,
+        "attendees_total": 135,
+        "attendees_badged": null,
+        "attendees_badges": null,
+        "attendees_badgesFromAttendees": null
+      },
+      "computed": {
+        "sessionCount": 1,
+        "sessionsWithBadgeLinks": 1,
+        "totalBadgesFromSessions": 74,
+        "badgedUsersCount": 74,
+        "eventAttendeesCount": 135,
+        "engagementCounts": {
+          "premium": 116,
+          "meaningful": 4,
+          "low": 15,
+          "registered": 0
+        }
+      },
+      "zoomStats": {
+        "totalParticipants": 166,
+        "effectiveWindowStart": "09:02:00 AM",
+        "effectiveWindowEnd": "10:02:00 AM"
+      },
+      "sessions": [
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "MongoDB Overview: Core Concepts and Architecture",
+              "totalEarned": 74
+            }
+          ],
+          "totalEarnedAcrossBadges": 74
+        }
+      ]
+    },
+    {
+      "id": "697a73d458a9d313b1491593",
+      "name": "Grupo Galicia - Data Modeling",
+      "type": "Webinar",
+      "status": "Completed",
+      "fiscalYear": "FY26",
+      "quarter": "Q4",
+      "date": "2026-01-29",
+      "isVirtual": true,
+      "region": "LATAM",
+      "report": {
+        "nps": 0,
+        "csat": 0,
+        "betterEquipped": 0,
+        "attendees_total": 159,
+        "attendees_badged": null,
+        "attendees_badges": null,
+        "attendees_badgesFromAttendees": null
+      },
+      "computed": {
+        "sessionCount": 1,
+        "sessionsWithBadgeLinks": 1,
+        "totalBadgesFromSessions": 38,
+        "badgedUsersCount": 38,
+        "eventAttendeesCount": 159,
+        "engagementCounts": {
+          "premium": 90,
+          "meaningful": 8,
+          "low": 61,
+          "registered": 0
+        }
+      },
+      "zoomStats": {
+        "totalParticipants": 162,
+        "effectiveWindowStart": "02:09 PM",
+        "effectiveWindowEnd": "03:09 PM"
+      },
+      "sessions": [
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "From Relational Model (SQL) to MongoDB's Document Model",
+              "totalEarned": 38
+            }
+          ],
+          "totalEarnedAcrossBadges": 38
+        }
+      ]
+    },
+    {
+      "id": "6983869f390922549d904572",
+      "name": "Build & Learn AMER - MongoDB Overview",
+      "type": "Webinar",
+      "status": "Completed",
+      "fiscalYear": "FY27",
+      "quarter": "Q1",
+      "date": "2026-02-04",
+      "isVirtual": true,
+      "region": "AMER",
+      "report": {
+        "nps": 0,
+        "csat": 0,
+        "betterEquipped": 0,
+        "attendees_total": 47,
+        "attendees_badged": null,
+        "attendees_badges": null,
+        "attendees_badgesFromAttendees": null
+      },
+      "computed": {
+        "sessionCount": 1,
+        "sessionsWithBadgeLinks": 1,
+        "totalBadgesFromSessions": 40,
+        "badgedUsersCount": 40,
+        "eventAttendeesCount": 0,
+        "engagementCounts": {
+          "premium": 0,
+          "meaningful": 0,
+          "low": 0,
+          "registered": 0
+        }
+      },
+      "zoomStats": null,
+      "sessions": [
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "MongoDB Overview: Core Concepts and Architecture",
+              "totalEarned": 40
+            }
+          ],
+          "totalEarnedAcrossBadges": 40
+        }
+      ]
+    },
+    {
+      "id": "698ce2765e576d7f0562c295",
+      "name": "Payway - Vector Search Fundamentals",
+      "type": "Webinar",
+      "status": "Completed",
+      "fiscalYear": "FY27",
+      "quarter": "Q1",
+      "date": "2026-02-11",
+      "isVirtual": true,
+      "region": "LATAM",
+      "report": {
+        "nps": 0,
+        "csat": 0,
+        "betterEquipped": 0,
+        "attendees_total": 80,
+        "attendees_badged": null,
+        "attendees_badges": null,
+        "attendees_badgesFromAttendees": null
+      },
+      "computed": {
+        "sessionCount": 1,
+        "sessionsWithBadgeLinks": 1,
+        "totalBadgesFromSessions": 42,
+        "badgedUsersCount": 42,
+        "eventAttendeesCount": 80,
+        "engagementCounts": {
+          "premium": 65,
+          "meaningful": 3,
+          "low": 12,
+          "registered": 0
+        }
+      },
+      "zoomStats": {
+        "totalParticipants": 104,
+        "effectiveWindowStart": "02:01:09 PM",
+        "effectiveWindowEnd": "03:01:09 PM"
+      },
+      "sessions": [
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "Building AI-Powered Search with MongoDB Vector Search",
+              "totalEarned": 42
+            }
+          ],
+          "totalEarnedAcrossBadges": 42
+        }
+      ]
+    },
+    {
+      "id": "698e3824c0d2ddddb6831454",
+      "name": "Grupo Galicia - CRUD with MongoDB",
+      "type": "Webinar",
+      "status": "Completed",
+      "fiscalYear": "FY27",
+      "quarter": "Q1",
+      "date": "2026-02-12",
+      "isVirtual": true,
+      "region": "LATAM",
+      "report": {
+        "nps": 0,
+        "csat": 0,
+        "betterEquipped": 0,
+        "attendees_total": 59,
+        "attendees_badged": null,
+        "attendees_badges": null,
+        "attendees_badgesFromAttendees": null
+      },
+      "computed": {
+        "sessionCount": 1,
+        "sessionsWithBadgeLinks": 1,
+        "totalBadgesFromSessions": 20,
+        "badgedUsersCount": 20,
+        "eventAttendeesCount": 59,
+        "engagementCounts": {
+          "premium": 38,
+          "meaningful": 0,
+          "low": 21,
+          "registered": 0
+        }
+      },
+      "zoomStats": {
+        "totalParticipants": 65,
+        "effectiveWindowStart": "02:00:00 PM",
+        "effectiveWindowEnd": "03:00:00 PM"
+      },
+      "sessions": [
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "CRUD Operations in MongoDB",
+              "totalEarned": 20
+            }
+          ],
+          "totalEarnedAcrossBadges": 20
+        }
+      ]
+    },
+    {
+      "id": "69972a57373866c1c49d37ac",
+      "name": "Credicorp / BCP - Virtual Primer 2026",
+      "type": "Virtual Primer",
+      "status": "Completed",
+      "fiscalYear": "FY27",
+      "quarter": "Q1",
+      "date": "2026-02-19",
+      "isVirtual": true,
+      "region": "LATAM",
+      "report": {
+        "nps": 0,
+        "csat": 0,
+        "betterEquipped": 0,
+        "attendees_total": 82,
+        "attendees_badged": null,
+        "attendees_badges": null,
+        "attendees_badgesFromAttendees": null
+      },
+      "computed": {
+        "sessionCount": 1,
+        "sessionsWithBadgeLinks": 1,
+        "totalBadgesFromSessions": 52,
+        "badgedUsersCount": 52,
+        "eventAttendeesCount": 82,
+        "engagementCounts": {
+          "premium": 34,
+          "meaningful": 0,
+          "low": 0,
+          "registered": 0
+        }
+      },
+      "zoomStats": {
+        "totalParticipants": 180,
+        "effectiveWindowStart": "09:24:00 AM",
+        "effectiveWindowEnd": "10:24:00 AM"
+      },
+      "sessions": [
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "MongoDB Overview: Core Concepts and Architecture",
+              "totalEarned": 52
+            }
+          ],
+          "totalEarnedAcrossBadges": 52
+        }
+      ]
+    },
+    {
+      "id": "699f4d3619c7db2359b08684",
+      "name": "Cencosud - Enablement 2026",
+      "type": "Virtual Primer",
+      "status": "Completed",
+      "fiscalYear": "FY27",
+      "quarter": "Q1",
+      "date": "2026-02-25",
+      "isVirtual": true,
+      "region": "LATAM",
+      "report": {
+        "nps": 0,
+        "csat": 0,
+        "betterEquipped": 0,
+        "attendees_total": 53,
+        "attendees_badged": null,
+        "attendees_badges": null,
+        "attendees_badgesFromAttendees": null
+      },
+      "computed": {
+        "sessionCount": 1,
+        "sessionsWithBadgeLinks": 1,
+        "totalBadgesFromSessions": 50,
+        "badgedUsersCount": 50,
+        "eventAttendeesCount": 53,
+        "engagementCounts": {
+          "premium": 29,
+          "meaningful": 0,
+          "low": 0,
+          "registered": 0
+        }
+      },
+      "zoomStats": {
+        "totalParticipants": 104,
+        "effectiveWindowStart": "01:07:00 PM",
+        "effectiveWindowEnd": "02:07:00 PM"
+      },
+      "sessions": [
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "MongoDB Overview: Core Concepts and Architecture",
+              "totalEarned": 50
+            }
+          ],
+          "totalEarnedAcrossBadges": 50
+        }
+      ]
+    },
+    {
+      "id": "69a9f9b1e4e0ab62a5230125",
+      "name": "Payway - MongoDB Day",
+      "type": "MongoDB Day",
+      "status": "Completed",
+      "fiscalYear": "FY27",
+      "quarter": "Q1",
+      "date": "2026-03-03",
+      "isVirtual": false,
+      "region": "LATAM",
+      "report": {
+        "nps": 83,
+        "csat": 100,
+        "betterEquipped": 92,
+        "attendees_total": 39,
+        "attendees_badged": null,
+        "attendees_badges": null,
+        "attendees_badgesFromAttendees": null
+      },
+      "computed": {
+        "sessionCount": 2,
+        "sessionsWithBadgeLinks": 2,
+        "totalBadgesFromSessions": 27,
+        "badgedUsersCount": 26,
+        "eventAttendeesCount": 39,
+        "engagementCounts": {
+          "premium": 20,
+          "meaningful": 19,
+          "low": 0,
+          "registered": 0
+        }
+      },
+      "zoomStats": null,
+      "sessions": [
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 2,
+          "badges": [
+            {
+              "name": "From Relational Model (SQL) to MongoDB's Document Model",
+              "totalEarned": 26
+            },
+            {
+              "name": "Schema Design Patterns and Antipatterns",
+              "totalEarned": 0
+            }
+          ],
+          "totalEarnedAcrossBadges": 26
+        },
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "CRUD Operations in MongoDB",
+              "totalEarned": 1
+            }
+          ],
+          "totalEarnedAcrossBadges": 1
+        }
+      ]
+    },
+    {
+      "id": "69aa06191e621fe805ad9cf0",
+      "name": "Grupo Galicia - DevDay",
+      "type": "MongoDB Day",
+      "status": "Completed",
+      "fiscalYear": "FY27",
+      "quarter": "Q1",
+      "date": "2026-03-04",
+      "isVirtual": false,
+      "region": "LATAM",
+      "report": {
+        "nps": 91,
+        "csat": 100,
+        "betterEquipped": 94,
+        "attendees_total": 123,
+        "attendees_badged": null,
+        "attendees_badges": null,
+        "attendees_badgesFromAttendees": null
+      },
+      "computed": {
+        "sessionCount": 3,
+        "sessionsWithBadgeLinks": 3,
+        "totalBadgesFromSessions": 237,
+        "badgedUsersCount": 110,
+        "eventAttendeesCount": 123,
+        "engagementCounts": {
+          "premium": 82,
+          "meaningful": 41,
+          "low": 0,
+          "registered": 0
+        }
+      },
+      "zoomStats": null,
+      "sessions": [
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "Schema Patterns and Anti-patterns",
+              "totalEarned": 84
+            }
+          ],
+          "totalEarnedAcrossBadges": 84
+        },
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "MongoDB Indexing Design Fundamentals",
+              "totalEarned": 67
+            }
+          ],
+          "totalEarnedAcrossBadges": 67
+        },
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "MongoDB Aggregation Fundamentals",
+              "totalEarned": 86
+            }
+          ],
+          "totalEarnedAcrossBadges": 86
+        }
+      ]
+    },
+    {
+      "id": "69aa0869b1cfc822233b1593",
+      "name": "Grupo Galicia - MongoDB Overview",
+      "type": "Virtual Primer",
+      "status": "Completed",
+      "fiscalYear": "FY26",
+      "quarter": "Q4",
+      "date": "2025-12-17",
+      "isVirtual": true,
+      "region": "LATAM",
+      "report": {
+        "nps": 0,
+        "csat": 0,
+        "betterEquipped": 0,
+        "attendees_total": 74,
+        "attendees_badged": null,
+        "attendees_badges": null,
+        "attendees_badgesFromAttendees": null
+      },
+      "computed": {
+        "sessionCount": 1,
+        "sessionsWithBadgeLinks": 0,
+        "totalBadgesFromSessions": 56,
+        "badgedUsersCount": 56,
+        "eventAttendeesCount": 74,
+        "engagementCounts": {
+          "premium": 54,
+          "meaningful": 20,
+          "low": 0,
+          "registered": 0
+        }
+      },
+      "zoomStats": null,
+      "sessions": [
+        {
+          "id": null,
+          "hasBadgeLink": false,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "MongoDB Overview: Core Concepts and Architecture",
+              "totalEarned": 56
+            }
+          ],
+          "totalEarnedAcrossBadges": 56
+        }
+      ]
+    },
+    {
+      "id": "69b84da9db5bba4f8d1c9f09",
+      "name": "BCI - DevDay 1",
+      "type": "MongoDB Day",
+      "status": "Completed",
+      "fiscalYear": "FY27",
+      "quarter": "Q1",
+      "date": "2026-03-10",
+      "isVirtual": false,
+      "region": "LATAM",
+      "report": {
+        "nps": 97,
+        "csat": 100,
+        "betterEquipped": 97,
+        "attendees_total": 47,
+        "attendees_badged": null,
+        "attendees_badges": null,
+        "attendees_badgesFromAttendees": null
+      },
+      "computed": {
+        "sessionCount": 3,
+        "sessionsWithBadgeLinks": 3,
+        "totalBadgesFromSessions": 131,
+        "badgedUsersCount": 55,
+        "eventAttendeesCount": 47,
+        "engagementCounts": {
+          "premium": 37,
+          "meaningful": 10,
+          "low": 0,
+          "registered": 0
+        }
+      },
+      "zoomStats": null,
+      "sessions": [
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "MongoDB Overview: Core Concepts and Architecture",
+              "totalEarned": 50
+            }
+          ],
+          "totalEarnedAcrossBadges": 50
+        },
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "MongoDB Indexing Design Fundamentals",
+              "totalEarned": 42
+            }
+          ],
+          "totalEarnedAcrossBadges": 42
+        },
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "Schema Patterns and Anti-patterns",
+              "totalEarned": 39
+            }
+          ],
+          "totalEarnedAcrossBadges": 39
+        }
+      ]
+    },
+    {
+      "id": "69b84dba0a93674b5f991992",
+      "name": "BCI - DevDay 2",
+      "type": "MongoDB Day",
+      "status": "Completed",
+      "fiscalYear": "FY27",
+      "quarter": "Q1",
+      "date": "2026-03-11",
+      "isVirtual": false,
+      "region": "LATAM",
+      "report": {
+        "nps": 95,
+        "csat": 100,
+        "betterEquipped": 95,
+        "attendees_total": 46,
+        "attendees_badged": null,
+        "attendees_badges": null,
+        "attendees_badgesFromAttendees": null
+      },
+      "computed": {
+        "sessionCount": 4,
+        "sessionsWithBadgeLinks": 4,
+        "totalBadgesFromSessions": 43,
+        "badgedUsersCount": 43,
+        "eventAttendeesCount": 46,
+        "engagementCounts": {
+          "premium": 23,
+          "meaningful": 23,
+          "low": 0,
+          "registered": 0
+        }
+      },
+      "zoomStats": null,
+      "sessions": [
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 0,
+          "badges": [],
+          "totalEarnedAcrossBadges": 0
+        },
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "Building AI-Powered Search with MongoDB Vector Search",
+              "totalEarned": 43
+            }
+          ],
+          "totalEarnedAcrossBadges": 43
+        },
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 0,
+          "badges": [],
+          "totalEarnedAcrossBadges": 0
+        },
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 0,
+          "badges": [],
+          "totalEarnedAcrossBadges": 0
+        }
+      ]
+    },
+    {
+      "id": "69b87332d0fc79fe9637d612",
+      "name": "Cencosud - Devday",
+      "type": "MongoDB Day",
+      "status": "Completed",
+      "fiscalYear": "FY27",
+      "quarter": "Q1",
+      "date": "2026-03-12",
+      "isVirtual": false,
+      "region": "LATAM",
+      "report": {
+        "nps": 0,
+        "csat": 0,
+        "betterEquipped": 0,
+        "attendees_total": 15,
+        "attendees_badged": null,
+        "attendees_badges": null,
+        "attendees_badgesFromAttendees": null
+      },
+      "computed": {
+        "sessionCount": 3,
+        "sessionsWithBadgeLinks": 3,
+        "totalBadgesFromSessions": 11,
+        "badgedUsersCount": 11,
+        "eventAttendeesCount": 15,
+        "engagementCounts": {
+          "premium": 8,
+          "meaningful": 7,
+          "low": 0,
+          "registered": 0
+        }
+      },
+      "zoomStats": null,
+      "sessions": [
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "From Relational Model (SQL) to MongoDB's Document Model",
+              "totalEarned": 11
+            }
+          ],
+          "totalEarnedAcrossBadges": 11
+        },
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 0,
+          "badges": [],
+          "totalEarnedAcrossBadges": 0
+        },
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 0,
+          "badges": [],
+          "totalEarnedAcrossBadges": 0
+        }
+      ]
+    },
+    {
+      "id": "69bc0b552e87f6b76286734c",
+      "name": "Build & Learn AMER - RAG with MongoDB",
+      "type": "Webinar",
+      "status": "Completed",
+      "fiscalYear": "FY27",
+      "quarter": "Q1",
+      "date": "2026-03-18",
+      "isVirtual": true,
+      "region": "AMER",
+      "report": {
+        "nps": 0,
+        "csat": 0,
+        "betterEquipped": 0,
+        "attendees_total": 210,
+        "attendees_badged": null,
+        "attendees_badges": null,
+        "attendees_badgesFromAttendees": null
+      },
+      "computed": {
+        "sessionCount": 1,
+        "sessionsWithBadgeLinks": 1,
+        "totalBadgesFromSessions": 43,
+        "badgedUsersCount": 43,
+        "eventAttendeesCount": 0,
+        "engagementCounts": {
+          "premium": 0,
+          "meaningful": 0,
+          "low": 0,
+          "registered": 0
+        }
+      },
+      "zoomStats": null,
+      "sessions": [
+        {
+          "id": null,
+          "hasBadgeLink": true,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "Building RAG Apps Using MongoDB",
+              "totalEarned": 43
+            }
+          ],
+          "totalEarnedAcrossBadges": 43
+        }
+      ]
+    },
+    {
+      "id": "69bc57ddedb475f35e6e9419",
+      "name": "Build & Learn LATAM - Data Modeling",
+      "type": "Webinar",
+      "status": "Completed",
+      "fiscalYear": "FY27",
+      "quarter": "Q1",
+      "date": "2026-03-19",
+      "isVirtual": true,
+      "region": "LATAM",
+      "report": {
+        "nps": 0,
+        "csat": 0,
+        "betterEquipped": 0,
+        "attendees_total": 1721,
+        "attendees_badged": null,
+        "attendees_badges": null,
+        "attendees_badgesFromAttendees": null
+      },
+      "computed": {
+        "sessionCount": 1,
+        "sessionsWithBadgeLinks": 0,
+        "totalBadgesFromSessions": 453,
+        "badgedUsersCount": 453,
+        "eventAttendeesCount": 1155,
+        "engagementCounts": {
+          "premium": 960,
+          "meaningful": 34,
+          "low": 161,
+          "registered": 0
+        }
+      },
+      "zoomStats": {
+        "totalParticipants": 1721,
+        "effectiveWindowStart": "12:00 PM",
+        "effectiveWindowEnd": "1:15 PM"
+      },
+      "sessions": [
+        {
+          "id": null,
+          "hasBadgeLink": false,
+          "badgeCount": 1,
+          "badges": [
+            {
+              "name": "From Relational Model (SQL) to MongoDB's Document Model",
+              "totalEarned": 453
+            }
+          ],
+          "totalEarnedAcrossBadges": 453
+        }
+      ]
+    }
+  ],
+  "plans": [
+    {
+      "id": "69a9fc79ec65fb15d2444595",
+      "name": "Payway FY27Q1 enablement",
+      "eventCount": 3,
+      "eventIds": [
+        "69a9f9b1e4e0ab62a5230125",
+        "698ce2765e576d7f0562c295",
+        "697a73574cbc0ad196b341d6"
+      ],
+      "planAttendees": {
+        "total": 163,
+        "badged": 83,
+        "hybrid": 23,
+        "multiEvent": 76
+      },
+      "totalBadges": 0,
+      "computedScores": {
+        "nps": 83,
+        "npsEventCount": 1,
+        "csat": 100,
+        "csatEventCount": 1,
+        "betterEquipped": 92,
+        "beEventCount": 1
+      },
+      "scoreDistribution": {
+        "min": 2,
+        "max": 9,
+        "sum": 707
+      }
+    },
+    {
+      "id": "69aa08863892a5e3ecf20795",
+      "name": "Grupo Galicia FY27Q1 enablement",
+      "eventCount": 4,
+      "eventIds": [
+        "69aa06191e621fe805ad9cf0",
+        "698e3824c0d2ddddb6831454",
+        "697a73d458a9d313b1491593",
+        "69aa0869b1cfc822233b1593"
+      ],
+      "planAttendees": {
+        "total": 278,
+        "badged": 156,
+        "hybrid": 30,
+        "multiEvent": 67
+      },
+      "totalBadges": 0,
+      "computedScores": {
+        "nps": 91,
+        "npsEventCount": 1,
+        "csat": 100,
+        "csatEventCount": 1,
+        "betterEquipped": 94,
+        "beEventCount": 1
+      },
+      "scoreDistribution": {
+        "min": 2,
+        "max": 11,
+        "sum": 1240
+      }
+    },
+    {
+      "id": "69b858f4c48aff8f3bd7b0b1",
+      "name": "BCI DevDays FY27Q1",
+      "eventCount": 2,
+      "eventIds": [
+        "69b84dba0a93674b5f991992",
+        "69b84da9db5bba4f8d1c9f09"
+      ],
+      "planAttendees": {
+        "total": 60,
+        "badged": 41,
+        "hybrid": 0,
+        "multiEvent": 33
+      },
+      "totalBadges": 0,
+      "computedScores": {
+        "nps": 96,
+        "npsEventCount": 2,
+        "csat": 100,
+        "csatEventCount": 2,
+        "betterEquipped": 96,
+        "beEventCount": 2
+      },
+      "scoreDistribution": {
+        "min": 2,
+        "max": 9,
+        "sum": 367
+      }
+    },
+    {
+      "id": "69b8754ecaa219c2f8f318de",
+      "name": "Cencosud FY27Q1 Enablement",
+      "eventCount": 2,
+      "eventIds": [
+        "69b87332d0fc79fe9637d612",
+        "699f4d3619c7db2359b08684"
+      ],
+      "planAttendees": {
+        "total": 67,
+        "badged": 37,
+        "hybrid": 1,
+        "multiEvent": 1
+      },
+      "totalBadges": 0,
+      "computedScores": {
+        "nps": null,
+        "npsEventCount": 0,
+        "csat": null,
+        "csatEventCount": 0,
+        "betterEquipped": null,
+        "beEventCount": 0
+      },
+      "scoreDistribution": {
+        "min": 2,
+        "max": 6,
+        "sum": 247
+      }
+    },
+    {
+      "id": "69bc0c4d95b0fe9b77e231d6",
+      "name": "Build & Learn AMER",
+      "eventCount": 2,
+      "eventIds": [
+        "69bc0b552e87f6b76286734c",
+        "6983869f390922549d904572"
+      ],
+      "planAttendees": {
+        "total": 0,
+        "badged": 0,
+        "hybrid": 0,
+        "multiEvent": 0
+      },
+      "totalBadges": 0,
+      "computedScores": {
+        "nps": null,
+        "npsEventCount": 0,
+        "csat": null,
+        "csatEventCount": 0,
+        "betterEquipped": null,
+        "beEventCount": 0
+      },
+      "scoreDistribution": {
+        "min": null,
+        "max": null,
+        "sum": 0
+      }
+    }
+  ]
+}

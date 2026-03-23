@@ -16,11 +16,31 @@ export interface IEventAttendee {
   engagement: 'premium' | 'meaningful' | 'low' | 'registered';
 }
 
+// Badge earner whose email fuzzy-matched an attendee (60–84% confidence).
+// Stored on the event for manual review.
+export interface IPossibleMatch {
+  badgedUserName: string;
+  badgedUserEmails: string[];
+  badges: string[];
+  attendeeId: string;
+  attendeeName: string;
+  attendeeEmail: string;
+  confidence: number; // 0–100
+}
+
+// Badge earner with no attendee match (<60% confidence or no name match).
+export interface IUnlinkedEarner {
+  name: string;
+  emails: string[];
+  badges: string[];
+}
+
 export interface IEvent{
   _id?: ObjectId;
   name: string;
   type: EventType;
   status: EventStatus;
+  startTime?: string; // HH:MM (24h). Used as Zoom effective-window start for virtual events.
   duration?: {
     hours: number;
     minutes: number;
@@ -44,9 +64,12 @@ export interface IEvent{
     betterEquipped: number;
     attendees: {
       total: number;
-      badged: number;
-      badges: number;
-      badgesFromAttendees?: number;
+      /** Attendees (checked-in or Zoom) who earned ≥1 badge. Primary metric. */
+      badgedAttendees: number;
+      /** Total badges earned from the skills-platform link (includes post-event earners). */
+      totalBadges: number;
+      /** Badges earned specifically by confirmed attendees (intersection). */
+      badgesByAttendees?: number;
     }
     reviews: [
       {
@@ -74,4 +97,8 @@ export interface IEvent{
   eventAttendees?: IEventAttendee[];
   badgedUsers?: { name: string; emails: string[]; badges: string[] }[];
   zoomStats?: IZoomStats;
+  /** Badge earners whose name fuzzy-matched an attendee (60–84%). Awaiting manual review. */
+  possibleMatches?: IPossibleMatch[];
+  /** Badge earners with no attendee match. Earned via shared link, not confirmed attendees. */
+  unlinkedEarners?: IUnlinkedEarner[];
 }

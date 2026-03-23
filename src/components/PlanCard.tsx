@@ -82,7 +82,7 @@ export function PlanCard({ plan, userRole }: PlanCardProps) {
             </div>
           </div>
         )}
-        {plan.stats.badgesFromAttendees > 0 && (
+        {plan.stats.badgesByAttendees > 0 && (
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 bg-mongodb-green/10 rounded-lg flex items-center justify-center">
               <svg className="w-4 h-4 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
@@ -91,7 +91,7 @@ export function PlanCard({ plan, userRole }: PlanCardProps) {
             </div>
             <div>
               <p className="text-xs text-mongodb-slate">Badges (attendees)</p>
-              <p className="text-sm font-semibold text-mongodb-evergreen">{plan.stats.badgesFromAttendees}</p>
+              <p className="text-sm font-semibold text-mongodb-evergreen">{plan.stats.badgesByAttendees}</p>
             </div>
           </div>
         )}

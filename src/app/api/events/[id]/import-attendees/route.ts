@@ -131,9 +131,30 @@ function minutesToTimeStr(total: number): string {
   return `${h12}:${m.toString().padStart(2, '0')} ${ampm}`;
 }
 
+function inferWindowStart(participants: ZoomParticipant[]): number {
+  const joinRate = new Map<number, number>();
+  for (const p of participants) {
+    const join = parseTimeToMinutes(p.joinTime);
+    joinRate.set(join, (joinRate.get(join) || 0) + 1);
+  }
+  let peakMinute = 0, peakCount = 0;
+  for (const [t, count] of joinRate) {
+    if (count > peakCount) { peakCount = count; peakMinute = t; }
+  }
+  console.log(`[import-attendees] Inferred window start from peak join: ${minutesToTimeStr(peakMinute)} (count: ${peakCount})`);
+  return peakMinute;
+}
+
+function parseTime24ToMinutes(timeStr: string): number {
+  const match = timeStr.match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return -1;
+  return parseInt(match[1]) * 60 + parseInt(match[2]);
+}
+
 function computeZoomAnalysis(
   participants: ZoomParticipant[],
   durationMinutes: number,
+  explicitStartTime?: string, // HH:MM 24h — if provided, skip peak-join inference
 ): {
   effectiveWindow: { start: string; end: string };
   totalParticipants: number;
@@ -142,23 +163,24 @@ function computeZoomAnalysis(
   attendanceRate: number;
   attendees: { name: string; email: string; engagementPct: number; tier: EngagementTier }[];
 } {
-  // Find window start via peak join rate — the minute when the most people join
-  // is when the session content actually begins (vs. peak headcount, which drifts
-  // toward the middle of the session as latecomers arrive and early-leavers stay).
-  const joinRate = new Map<number, number>();
-  for (const p of participants) {
-    const join = parseTimeToMinutes(p.joinTime);
-    joinRate.set(join, (joinRate.get(join) || 0) + 1);
+  let windowStart: number;
+
+  if (explicitStartTime) {
+    // Use the event's configured start time directly
+    const explicit = parseTime24ToMinutes(explicitStartTime);
+    if (explicit >= 0) {
+      windowStart = explicit;
+      console.log(`[import-attendees] Using explicit start time: ${explicitStartTime} (${windowStart} min)`);
+    } else {
+      console.warn(`[import-attendees] Could not parse startTime "${explicitStartTime}", falling back to peak-join inference`);
+      windowStart = inferWindowStart(participants);
+    }
+  } else {
+    windowStart = inferWindowStart(participants);
   }
 
-  let peakMinute = 0, peakCount = 0;
-  for (const [t, count] of joinRate) {
-    if (count > peakCount) { peakCount = count; peakMinute = t; }
-  }
-
-  const windowStart = peakMinute;
   const windowEnd = windowStart + durationMinutes;
-  console.log(`[import-attendees] Effective window: ${minutesToTimeStr(windowStart)}–${minutesToTimeStr(windowEnd)} (peak count: ${peakCount})`);
+  console.log(`[import-attendees] Effective window: ${minutesToTimeStr(windowStart)}–${minutesToTimeStr(windowEnd)}`);
 
   const attendees: { name: string; email: string; engagementPct: number; tier: EngagementTier }[] = [];
   let meaningfulEngagement = 0;
@@ -238,7 +260,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       const durationMinutes = ((event.duration?.hours ?? 1) * 60) + (event.duration?.minutes ?? 0) || 60;
       console.log(`[import-attendees] Session duration: ${durationMinutes} min`);
 
-      const analysis = computeZoomAnalysis(participants, durationMinutes);
+      const analysis = computeZoomAnalysis(participants, durationMinutes, event.startTime);
       console.log(`[import-attendees] Analysis: total=${analysis.totalParticipants}, premium=${analysis.premiumEngagement}, meaningful=${analysis.meaningfulEngagement}, rate=${analysis.attendanceRate}%`);
 
       const filteredAttendees = analysis.attendees.filter(a => !isMongoDBEmail(a.email));
@@ -275,7 +297,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         zoomStats,
         report: {
           ...event.report,
-          attendees: { ...event.report?.attendees, total: analysis.premiumEngagement },
+          attendees: { ...event.report?.attendees, total: analysis.totalParticipants },
         },
       } as never);
 

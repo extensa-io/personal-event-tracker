@@ -16,7 +16,9 @@
     "add-event-indexes": "npx tsx src/scripts/addEventIndexes.ts",
     "migrate-roles": "npx tsx src/scripts/migrateUserRoles.ts",
     "seed-admin": "npx tsx src/scripts/seedAdmin.ts",
-    "check-user": "npx tsx src/scripts/checkUserRole.ts"
+    "check-user": "npx tsx src/scripts/checkUserRole.ts",
+    "snapshot-stats": "npx tsx src/scripts/snapshotStats.ts",
+    "migrate-data-model": "npx tsx src/scripts/migrateDataModel.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.78.0",

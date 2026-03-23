@@ -5,19 +5,71 @@ A web application for tracking technical presentations and events.
 ## Project Overview
 
 This app helps manage and track technical presentations at events (in-person and virtual), including:
-- **Events**: Conferences, meetups, workshops
-- **Sessions/Presentations**: Individual talks within events (run by the user or colleagues)
-- **Skill Badges**: Attendees can earn badges during sessions (primary success metric)
-- **Metrics**: NPS scores, CSAT scores, individual reviews
-- **Files**: Supporting materials (slides, recordings, etc.)
+- **Sessions**: Individual talks, source of truth for badge data
+- **Events**: One or more sessions; has attendees, satisfaction scores
+- **Enablement Plans**: Groups of events; aggregates unique attendees and scores
+- **Skill Badges**: Earned by attendees during sessions via a custom link (primary metric)
+- **Metrics**: NPS, CSAT, betterEquipped scores, individual reviews
+
+## Data Hierarchy & Source of Truth
+
+```
+Session → Event → Enablement Plan
+```
+
+- **Sessions** are the source of truth for badges. Each session may have one or more badge links pointing to the skills platform. Badge earners are fetched from that platform.
+- **Events** aggregate session badge data. An event can be in-person or virtual. Attendees may not attend all sessions. An attendee who earns ≥1 badge at an event is a **badged attendee**.
+- **Enablement Plans** group events. Plan stats aggregate unique attendees across events (a person attending multiple events in the same plan counts once).
+
+### Bubble-up Rule
+Any data change propagates upward automatically:
+- Session badge link changed → badge refresh runs on parent event → plan is recalculated
+- Attendees imported → event counts updated → plan recalculated
+- Event edited → plan recalculated
+
+## Primary Metrics (Priority Order)
+
+1. **Badged Attendees** — confirmed attendees who earned ≥1 badge
+2. **Total Badges** — all badges earned from the session link (includes post-event earners who used the shared link but were not attendees)
+3. **NPS Score**
+4. **CSAT Score**
+5. **Better Equipped**
+6. **Reviews**
+
+## Badge Count Fields (on `event.report.attendees`)
+
+| Field | Meaning |
+|---|---|
+| `totalBadges` | All badges from skills DB link — includes post-event earners |
+| `badgedAttendees` | Attendees (checked-in or Zoom) who earned ≥1 badge |
+| `badgesByAttendees` | Count of badges earned only by confirmed attendees |
+
+## Engagement Tiers
+
+| Context | Premium | Meaningful | Low |
+|---|---|---|---|
+| Virtual (Zoom) | ≥66% overlap OR (≥50% + stayed to end) OR earned badge | ≥50% overlap, no badge | <50% overlap, no badge |
+| In-person | Checked in AND earned ≥1 badge | Checked in, no badge | — |
+
+Badge earners in virtual events are always promoted to premium, regardless of Zoom participation %.
+
+## Attendee Fuzzy Matching
+
+When badge earners can't be matched to attendees by exact email, a fuzzy pipeline runs:
+1. Normalized email match (strip dots, remove +alias, lowercase)
+2. Name Levenshtein similarity
+   - ≥85% → auto-merge (earner's email added to attendee record)
+   - 60–84% → stored as `event.possibleMatches` for manual review
+   - <60% → stored as `event.unlinkedEarners` (counted in `totalBadges` but not `badgedAttendees`)
 
 ## Tech Stack
 
 - **Frontend**: React 19, Next.js 15 (App Router)
 - **Styling**: Tailwind CSS, Framer Motion
 - **Backend**: Next.js API Routes (TypeScript)
-- **Database**: MongoDB Atlas
-- **Auth**: API key-based (Bearer tokens, SHA-256 hashed)
+- **Database**: MongoDB Atlas (`personal_event_tracker`)
+- **Skills DB**: Separate MongoDB instance for badge/delivery data
+- **Auth**: Session-based (NextAuth) + API key (Bearer tokens, SHA-256 hashed)
 
 ## Project Structure
 
@@ -25,65 +77,77 @@ This app helps manage and track technical presentations at events (in-person and
 src/
 ├── app/
 │   └── api/
-│       └── events/
-│           ├── route.ts                    # GET all, POST
-│           └── [id]/
-│               ├── route.ts                # GET, PUT, DELETE
-│               └── sessions/
-│                   ├── route.ts            # GET all, POST
-│                   └── [sessionId]/
-│                       └── route.ts        # GET, PUT, DELETE
+│       ├── events/
+│       │   ├── route.ts                       # GET all, POST
+│       │   └── [id]/
+│       │       ├── route.ts                   # GET, PUT (cascades to plans), DELETE
+│       │       ├── sessions/
+│       │       │   └── [sessionId]/
+│       │       │       └── route.ts           # GET, PUT (triggers badge sync), DELETE
+│       │       ├── import-attendees/route.ts  # Zoom QoS CSV + guest list CSV
+│       │       ├── refresh-badges/route.ts    # Manual badge sync trigger
+│       │       └── import-survey/route.ts     # Qualtrics CSV → NPS/CSAT/reviews
+│       └── plans/
+│           └── [id]/report/route.ts           # HTML plan report
 ├── lib/
-│   ├── db.ts                               # MongoDB connection
-│   └── auth.ts                             # API key auth utilities
+│   ├── badgeSync.ts                           # Shared badge-sync pipeline (called everywhere)
+│   ├── fuzzyMatch.ts                          # Levenshtein + email normalisation
+│   ├── plans.ts                               # Plan CRUD + recalculatePlanAttendees
+│   ├── stats.ts                               # Aggregated event stats by FY/quarter
+│   ├── actions/events.ts                      # Server actions (create/update event)
+│   ├── db.ts                                  # MongoDB connection
+│   └── auth.ts                                # Auth utilities
 ├── server/
 │   ├── models/
-│   │   ├── event.ts                        # IEvent interface
-│   │   ├── session.ts                      # ISession interface
-│   │   └── apiKey.ts                       # IApiKey interface
+│   │   ├── event.ts                           # IEvent, IZoomStats, IPossibleMatch, IUnlinkedEarner
+│   │   ├── session.ts                         # ISession
+│   │   ├── enablementPlan.ts                  # IEnablementPlan, IPlanAttendee, IPlanStats
+│   │   ├── attendee.ts                        # IAttendee (global, deduped by email)
+│   │   └── presentation.ts                    # IPresentation (soft-delete)
 │   └── repositories/
-│       ├── eventRepository.ts              # Event data layer
-│       └── sessionRepository.ts            # Session data layer
+│       ├── eventRepository.ts
+│       ├── sessionRepository.ts
+│       ├── attendeeRepository.ts              # Upsert, engagement recalc, badge overlap
+│       └── skillsRepository.ts               # Query skills platform for badge stats
+└── scripts/
+    ├── snapshotStats.ts                       # Pre/post migration stats capture
+    └── migrateDataModel.ts                    # One-time field rename + data backfill
 ```
 
 ## API Endpoints
 
-All endpoints require `Authorization: Bearer <api_key>` header.
+All endpoints require `Authorization: Bearer <api_key>` header (or active session).
 
 ### Events
-- `GET /api/events` - List all events
-- `POST /api/events` - Create event
-- `GET /api/events/:id` - Get event by ID
-- `PUT /api/events/:id` - Update event
-- `DELETE /api/events/:id` - Delete event
+- `GET /api/events` — List all events
+- `POST /api/events` — Create event
+- `GET /api/events/:id` — Get event
+- `PUT /api/events/:id` — Update event (always cascades to plans)
+- `DELETE /api/events/:id` — Delete event
 
-### Sessions (nested under events)
-- `GET /api/events/:id/sessions` - List sessions for event
-- `POST /api/events/:id/sessions` - Add session to event
-- `GET /api/events/:id/sessions/:sessionId` - Get session
-- `PUT /api/events/:id/sessions/:sessionId` - Update session
-- `DELETE /api/events/:id/sessions/:sessionId` - Delete session
+### Sessions
+- `GET /api/events/:id/sessions` — List sessions
+- `PUT /api/events/:id/sessions/:sessionId` — Update session (auto-triggers badge sync + plan cascade)
+- `DELETE /api/events/:id/sessions/:sessionId` — Delete session (same cascade)
 
-## Data Models
+### Event Actions
+- `POST /api/events/:id/import-attendees` — Import Zoom QoS CSV or guest list CSV
+- `POST /api/events/:id/refresh-badges` — Re-fetch badge data from skills platform
+- `POST /api/events/:id/import-survey` — Parse Qualtrics CSV → NPS/CSAT/reviews
 
-### Event
-- Name, location (city, country, region), language
-- Period: date, fiscalYear (required), quarter (optional)
-- Landing page URL
-- Report: NPS, CSAT, attendee counts (total/badged), reviews
-- Attached files
-- Embedded sessions
+### Plans
+- `GET /api/plans/:id/report` — Render HTML plan report
 
-### Session
-- Name, link
-- Badges earned (name, link, totalEarned)
+## MongoDB Collections
 
-## Key Metrics (Priority Order)
-
-1. **Badges Earned** - Primary success metric
-2. **NPS Score** - Net Promoter Score
-3. **CSAT Score** - Customer Satisfaction
-4. **Reviews** - Individual attendee feedback
+| Collection | Purpose |
+|---|---|
+| `events` | Event documents with embedded sessions |
+| `attendees` | Global attendee profiles (deduped by email) |
+| `enablementPlans` | Plans grouping events |
+| `presentations` | Global presentation catalog (soft-delete) |
+| `reports` | Standalone quarterly reports |
+| `users` | Auth users |
 
 ## Development Commands
 
@@ -95,45 +159,28 @@ npm run lint             # Run ESLint
 npm test                 # Run tests
 npm run test:watch       # Run tests in watch mode
 npm run create-api-key   # Create a new API key
+npm run snapshot-stats   # Capture current DB stats (pre/post migration comparison)
+npm run migrate-data-model  # Run one-time data model migration
 ```
 
 ## Testing
 
-Tests are located in `/tests` and use Vitest with MongoDB Memory Server.
+Tests are in `/tests` using Vitest with MongoDB Memory Server.
 
-```
-tests/
-├── setup.ts             # Test setup (MongoDB Memory Server)
-├── helpers.ts           # Test utilities
-├── auth.test.ts         # Authentication tests
-├── events.test.ts       # Event API tests
-└── sessions.test.ts     # Session API tests
-```
-
-**Pre-push hook**: Tests run automatically before any push to `main`. If tests fail, the push is aborted.
+**Pre-push hook**: Tests run automatically before any push to `main`.
 
 ## Environment Variables (Required)
 
 ```
-MONGODB_URI=     # MongoDB Atlas connection string
+MONGODB_URI=     # MongoDB Atlas connection string (personal_event_tracker DB)
 ```
-
-## Creating an API Key
-
-```bash
-# Create with default name
-npm run create-api-key
-
-# Create with custom name
-npm run create-api-key "my-client-app"
-```
-
-Save the returned key securely - it cannot be retrieved later (only the hash is stored).
 
 ## Conventions
 
 - TypeScript strict mode
 - Models prefixed with `I` (e.g., `IEvent`, `ISession`)
 - API routes in `src/app/api/`
+- Shared business logic in `src/lib/`
 - Data layer in `src/server/repositories/`
 - Use MongoDB ObjectId for document references
+- Badge sync always goes through `src/lib/badgeSync.ts` — do not duplicate logic

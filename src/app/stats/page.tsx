@@ -99,7 +99,7 @@ async function StatsContent({ fy, quarter }: { fy: string; quarter: string }) {
               </div>
               <div>
                 <p className="text-xs text-mongodb-slate uppercase tracking-wider">Badged Attendees</p>
-                <p className="text-3xl font-bold text-mongodb-evergreen">{stats.attendees.badged.toLocaleString()}</p>
+                <p className="text-3xl font-bold text-mongodb-evergreen">{stats.attendees.badgedAttendees.toLocaleString()}</p>
               </div>
             </div>
             <p className="text-xs text-mongodb-slate">Attendees who earned badges</p>
@@ -114,7 +114,7 @@ async function StatsContent({ fy, quarter }: { fy: string; quarter: string }) {
               </div>
               <div>
                 <p className="text-xs text-mongodb-slate uppercase tracking-wider">Total Badges</p>
-                <p className="text-3xl font-bold text-mongodb-evergreen">{stats.attendees.badges.toLocaleString()}</p>
+                <p className="text-3xl font-bold text-mongodb-evergreen">{stats.attendees.totalBadges.toLocaleString()}</p>
               </div>
             </div>
             <p className="text-xs text-mongodb-slate">Badges earned across all sessions</p>
