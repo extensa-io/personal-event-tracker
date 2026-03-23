@@ -52,7 +52,16 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
 
   if (badgeLinks.length === 0) return null;
 
-  const { badges: updatedBadges, badgedUsers } = await getBadgeStatsByUrls(badgeLinks);
+  let updatedBadges: { link: string; name: string; totalEarned: number }[];
+  let badgedUsers: { name: string; emails: string[]; badges: string[] }[];
+  try {
+    const result = await getBadgeStatsByUrls(badgeLinks);
+    updatedBadges = result.badges;
+    badgedUsers = result.badgedUsers;
+  } catch (err) {
+    console.warn('[badgeSync] Skills DB unavailable, skipping badge sync:', (err as Error).message);
+    return null;
+  }
 
   // ── 2. Update sessions with new badge stats ─────────────────────────────────
   const badgeLookup = new Map(updatedBadges.map(b => [b.link, { totalEarned: b.totalEarned, name: b.name }]));

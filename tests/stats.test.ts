@@ -17,8 +17,8 @@ describe('Stats', () => {
       expect(stats.csat).toBe(0);
       expect(stats.betterEquipped).toBe(0);
       expect(stats.attendees.total).toBe(0);
-      expect(stats.attendees.badged).toBe(0);
-      expect(stats.attendees.badges).toBe(0);
+      expect(stats.attendees.badgedAttendees).toBe(0);
+      expect(stats.attendees.totalBadges).toBe(0);
       expect(stats.eventCount).toBe(0);
       expect(stats.presenterStats).toEqual([]);
     });
@@ -37,8 +37,8 @@ describe('Stats', () => {
           betterEquipped: 85,
           attendees: {
             total: 100,
-            badged: 75,
-            badges: 150,
+            badgedAttendees: 75,
+            totalBadges: 150,
           },
         },
         sessions: [
@@ -66,8 +66,8 @@ describe('Stats', () => {
       expect(stats.csat).toBe(90);
       expect(stats.betterEquipped).toBe(85);
       expect(stats.attendees.total).toBe(100);
-      expect(stats.attendees.badged).toBe(75);
-      expect(stats.attendees.badges).toBe(150);
+      expect(stats.attendees.badgedAttendees).toBe(75);
+      expect(stats.attendees.totalBadges).toBe(150);
       expect(stats.eventCount).toBe(1);
       expect(stats.presenterStats).toHaveLength(1);
       expect(stats.presenterStats[0]).toEqual({
@@ -92,7 +92,7 @@ describe('Stats', () => {
             nps: 80,
             csat: 90,
             betterEquipped: 85,
-            attendees: { total: 100, badged: 75, badges: 150 },
+            attendees: { total: 100, badgedAttendees: 75, totalBadges: 150 },
           },
           sessions: [],
         },
@@ -106,7 +106,7 @@ describe('Stats', () => {
             nps: 60,
             csat: 70,
             betterEquipped: 75,
-            attendees: { total: 50, badged: 25, badges: 50 },
+            attendees: { total: 50, badgedAttendees: 25, totalBadges: 50 },
           },
           sessions: [],
         },
@@ -118,8 +118,8 @@ describe('Stats', () => {
       expect(stats.csat).toBe(80); // (90 + 70) / 2 = 80
       expect(stats.betterEquipped).toBe(80); // (85 + 75) / 2 = 80
       expect(stats.attendees.total).toBe(150); // 100 + 50
-      expect(stats.attendees.badged).toBe(100); // 75 + 25
-      expect(stats.attendees.badges).toBe(200); // 150 + 50
+      expect(stats.attendees.badgedAttendees).toBe(100); // 75 + 25
+      expect(stats.attendees.totalBadges).toBe(200); // 150 + 50
       expect(stats.eventCount).toBe(2);
     });
 
@@ -136,7 +136,7 @@ describe('Stats', () => {
             nps: 80,
             csat: 90,
             betterEquipped: 0,
-            attendees: { total: 100, badged: 75, badges: 150 },
+            attendees: { total: 100, badgedAttendees: 75, totalBadges: 150 },
           },
           sessions: [],
         },
@@ -150,7 +150,7 @@ describe('Stats', () => {
             nps: 0,
             csat: 70,
             betterEquipped: 75,
-            attendees: { total: 50, badged: 25, badges: 50 },
+            attendees: { total: 50, badgedAttendees: 25, totalBadges: 50 },
           },
           sessions: [],
         },
