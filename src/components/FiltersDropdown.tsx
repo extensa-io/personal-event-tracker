@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { QUARTERS } from '@/lib/fiscal-year';
 
 interface FiltersDropdownProps {
@@ -16,6 +16,7 @@ export function FiltersDropdown({
 }: FiltersDropdownProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const pathname = usePathname();
 
   const updateFilter = (key: string, value: string) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -24,7 +25,7 @@ export function FiltersDropdown({
     } else {
       params.set(key, value);
     }
-    router.push(`/?${params.toString()}`);
+    router.push(`${pathname}?${params.toString()}`);
   };
 
   return (
