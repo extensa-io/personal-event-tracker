@@ -8,6 +8,11 @@ export enum PresenterName {
   HubertNguyen = 'Hubert Nguyen',
   DianaEsteves = 'Diana Esteves',
   JustinLaBreck = 'Justin LaBreck',
+  LaurenSchaefer = 'Lauren Schaefer',
+  MikeLaSpina = 'Mike LaSpina',
+  DiegoFreniche = 'Diego Freniche',
+  DanielCoupal = 'Daniel Coupal',
+  GraemeRobinson = 'Graeme Robinson',
 }
 
 export enum EventType {
