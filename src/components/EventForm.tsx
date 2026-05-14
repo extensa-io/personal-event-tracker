@@ -230,21 +230,26 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
         return;
       }
       const data = await res.json();
-      // Replace sessions state with refreshed data from the API
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const updatedSessions: SessionItem[] = (data.sessions || []).map((ds: any) => ({
-        presentationName: ds.presentation?.name || '',
-        presenterName: ds.presenter?.name || '',
-        presenterRole: ds.presenter?.role || '',
-        link: ds.link || '',
-        badges: (ds.badges || []).map((b: Badge) => ({
-          name: b.name || '',
-          link: b.link || '',
-          totalEarned: b.totalEarned || 0,
-        })),
-      }));
-      setSessions(updatedSessions);
-      setBadgedAttendees(data.badgedUsers);
+      setBadgedAttendees(data.badgedAttendees);
+
+      // Re-fetch the event to get updated session badge counts
+      const eventRes = await fetch(`/api/events/${event._id}`);
+      if (eventRes.ok) {
+        const updatedEvent = await eventRes.json();
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const updatedSessions: SessionItem[] = (updatedEvent.sessions || []).map((ds: any) => ({
+          presentationName: ds.presentation?.name || '',
+          presenterName: ds.presenter?.name || '',
+          presenterRole: ds.presenter?.role || '',
+          link: ds.link || '',
+          badges: (ds.badges || []).map((b: Badge) => ({
+            name: b.name || '',
+            link: b.link || '',
+            totalEarned: b.totalEarned || 0,
+          })),
+        }));
+        setSessions(updatedSessions);
+      }
     } finally {
       setIsRefreshing(false);
     }
