@@ -73,7 +73,7 @@ function ExpandedDetail({ attendee }: { attendee: PlanAttendeeRow }) {
   const inPersonEvents = attendee.events.filter(e => !e.virtual);
 
   return (
-    <div className="grid grid-cols-2 gap-8 px-8 py-5 bg-mongodb-mint/10 border-t border-mongodb-green/20">
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-8 px-4 sm:px-8 py-4 sm:py-5 bg-mongodb-mint/10 border-t border-mongodb-green/20">
       {/* Badges */}
       <div>
         <h4 className="text-xs font-semibold text-mongodb-slate uppercase tracking-wider mb-3 flex items-center gap-1.5">

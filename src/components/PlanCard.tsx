@@ -127,18 +127,18 @@ export function PlanCard({ plan, userRole }: PlanCardProps) {
             {plan.events.map(event => (
               <Link key={event._id} href={`/events/${event._id}`} className="flex items-center justify-between py-2 px-3 bg-gray-50 rounded-lg hover:bg-mongodb-green/5 transition-colors">
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-mongodb-evergreen">{event.name}</p>
+                  <p className="text-sm font-medium text-mongodb-evergreen truncate">{event.name}</p>
                   <p className="text-xs text-mongodb-slate">
                     {event.location.virtual ? 'Virtual' : `${event.location.city}, ${event.location.country}`}
                     {' · '}{event.period.date}
                   </p>
                 </div>
-                <div className="flex items-center gap-3 shrink-0">
+                <div className="flex items-center gap-2 shrink-0 ml-2">
                   {event.stats.totalAttendees > 0 && (
-                    <span className="text-xs text-mongodb-slate">{event.stats.totalAttendees} att.</span>
+                    <span className="hidden sm:block text-xs text-mongodb-slate">{event.stats.totalAttendees} att.</span>
                   )}
                   {event.stats.badgedAttendees > 0 && (
-                    <span className="text-xs text-mongodb-forest font-medium">{event.stats.badgedAttendees} badged</span>
+                    <span className="hidden sm:block text-xs text-mongodb-forest font-medium">{event.stats.badgedAttendees} badged</span>
                   )}
                   <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full ${
                     event.status === 'Completed' ? 'bg-green-100 text-green-700' :

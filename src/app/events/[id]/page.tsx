@@ -42,22 +42,22 @@ export default async function EventDetailPage({ params }: PageProps) {
 
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
           {/* Header */}
-          <div className="bg-mongodb-evergreen px-8 py-6">
-            <div className="flex items-start justify-between gap-4 mb-2">
-              <h1 className="text-3xl font-bold text-white">{event.name}</h1>
+          <div className="bg-mongodb-evergreen px-4 sm:px-8 py-5 sm:py-6">
+            <div className="flex items-start justify-between gap-3 mb-2">
+              <h1 className="text-2xl sm:text-3xl font-bold text-white">{event.name}</h1>
               {canEditContent(session?.user?.role) && (
                 <Link
                   href={`/events/${id}/edit`}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-mongodb-green text-mongodb-evergreen text-sm font-medium rounded-lg hover:bg-mongodb-green/90 transition-colors shrink-0"
+                  className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 bg-mongodb-green text-mongodb-evergreen text-sm font-medium rounded-lg hover:bg-mongodb-green/90 transition-colors shrink-0"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                   </svg>
-                  Edit Event
+                  <span className="hidden sm:inline">Edit Event</span>
                 </Link>
               )}
             </div>
-            <div className="flex flex-wrap gap-4 text-sm">
+            <div className="flex flex-wrap gap-2 sm:gap-4 text-sm">
               <span className="inline-flex items-center px-3 py-1 bg-mongodb-green text-mongodb-evergreen rounded-full font-medium">
                 {event.type}
               </span>
@@ -71,7 +71,7 @@ export default async function EventDetailPage({ params }: PageProps) {
           </div>
 
           {/* Content */}
-          <div className="p-8 space-y-8">
+          <div className="p-4 sm:p-8 space-y-6 sm:space-y-8">
             {/* Location & Date Section */}
             <section className="grid md:grid-cols-2 gap-6">
               <div>
@@ -401,15 +401,15 @@ export default async function EventDetailPage({ params }: PageProps) {
                 </h2>
                 <div className="space-y-4">
                   {event.sessions.map((session, index) => (
-                    <div key={session._id?.toString() || index} className="bg-gray-50 rounded-lg p-6 border border-gray-200">
-                      <div className="flex items-start justify-between gap-4 mb-4">
+                    <div key={session._id?.toString() || index} className="bg-gray-50 rounded-lg p-4 sm:p-6 border border-gray-200">
+                      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4 mb-4">
                         <div className="flex-1">
-                          <h3 className="text-lg font-semibold text-mongodb-evergreen mb-2">
+                          <h3 className="text-base sm:text-lg font-semibold text-mongodb-evergreen mb-2">
                             {session.presentation.name}
                           </h3>
-                          <div className="flex items-center gap-4 text-sm text-mongodb-slate">
+                          <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-sm text-mongodb-slate">
                             <div className="flex items-center gap-2">
-                              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                              <svg className="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20">
                                 <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
                               </svg>
                               <span>{session.presenter.name}</span>
@@ -424,7 +424,7 @@ export default async function EventDetailPage({ params }: PageProps) {
                             href={session.link}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex items-center gap-2 px-4 py-2 bg-mongodb-green hover:bg-mongodb-green/90 text-mongodb-evergreen rounded-lg transition-colors text-sm font-medium"
+                            className="inline-flex items-center gap-2 px-4 py-2 bg-mongodb-green hover:bg-mongodb-green/90 text-mongodb-evergreen rounded-lg transition-colors text-sm font-medium self-start"
                           >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />

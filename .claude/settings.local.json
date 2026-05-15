@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git push:*)",
+      "Bash(curl:*)",
+      "Bash(python3:*)",
+      "Bash(npm install:*)",
+      "Bash(npm test:*)",
+      "Bash(chmod:*)",
+      "Bash(git -C /Users/nestor.daza/Massive/Repos/personal-event-tracker diff --stat)",
+      "Bash(git -C /Users/nestor.daza/Massive/Repos/personal-event-tracker log --oneline -5)",
+      "Bash(git -C /Users/nestor.daza/Massive/Repos/personal-event-tracker add \"src/app/api/events/[id]/sessions/route.ts\" src/app/api/events/route.ts src/server/models/enums.ts src/server/models/event.ts src/server/repositories/sessionRepository.ts tests/events.test.ts tests/sessions.test.ts src/samples/event-insert.json)",
+      "Bash(npm run build:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(npx tsc:*)",
+      "Bash(ls:*)",
+      "Bash(npx tsx:*)",
+      "WebFetch(domain:personal-event-tracker-seven.vercel.app)",
+      "Bash(npm run:*)"
+    ]
+  }
+}

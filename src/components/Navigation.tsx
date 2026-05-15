@@ -6,6 +6,7 @@ import { UserRole } from '@/server/models/user';
 
 interface NavigationProps {
   userRole?: UserRole;
+  className?: string;
 }
 
 const navItems = [
@@ -33,12 +34,12 @@ const icons = {
   ),
 };
 
-export function Navigation({ userRole }: NavigationProps) {
+export function Navigation({ userRole, className }: NavigationProps) {
   const pathname = usePathname();
   const isAdmin = userRole === UserRole.Admin;
 
   return (
-    <nav className="flex items-center gap-1">
+    <nav className={className ?? 'flex items-center gap-1'}>
       {navItems.map((item) => {
         const isActive = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
         const Icon = icons[item.icon as keyof typeof icons];
@@ -47,32 +48,34 @@ export function Navigation({ userRole }: NavigationProps) {
           <Link
             key={item.href}
             href={item.href}
-            className={`flex items-center gap-2 px-4 py-2 text-sm rounded-lg transition-colors ${
+            className={`flex flex-col sm:flex-row items-center gap-1 sm:gap-2 px-3 py-2 sm:px-4 text-xs sm:text-sm rounded-lg transition-colors ${
               isActive
                 ? 'bg-mongodb-green/20 text-mongodb-green font-medium'
                 : 'text-mongodb-slate hover:text-white hover:bg-white/5'
             }`}
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               {Icon}
             </svg>
-            {item.label}
+            <span className="hidden sm:inline leading-none">{item.label}</span>
+            <span className="sm:hidden text-[10px] leading-none">{item.label.replace('Enablement Plans', 'Plans')}</span>
           </Link>
         );
       })}
       {isAdmin && (
         <Link
           href="/admin/users"
-          className={`flex items-center gap-2 px-4 py-2 text-sm rounded-lg transition-colors ${
+          className={`flex flex-col sm:flex-row items-center gap-1 sm:gap-2 px-3 py-2 sm:px-4 text-xs sm:text-sm rounded-lg transition-colors ${
             pathname.startsWith('/admin')
               ? 'bg-mongodb-green/20 text-mongodb-green font-medium'
               : 'text-mongodb-slate hover:text-white hover:bg-white/5'
           }`}
         >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             {icons.users}
           </svg>
-          Users
+          <span className="hidden sm:inline leading-none">Users</span>
+          <span className="sm:hidden text-[10px] leading-none">Users</span>
         </Link>
       )}
     </nav>

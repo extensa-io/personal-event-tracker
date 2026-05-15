@@ -69,31 +69,31 @@ export default async function PlanDetailPage({ params }: PageProps) {
 
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         {/* Header */}
-        <div className="bg-mongodb-evergreen px-8 py-6">
-          <div className="flex items-start justify-between gap-4">
-            <h1 className="text-3xl font-bold text-white">{plan.name}</h1>
-            <div className="flex items-center gap-2 shrink-0">
+        <div className="bg-mongodb-evergreen px-4 sm:px-8 py-5 sm:py-6">
+          <div className="flex items-start justify-between gap-3">
+            <h1 className="text-2xl sm:text-3xl font-bold text-white">{plan.name}</h1>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
               <a
                 href={`/api/plans/${id}/report`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2 bg-mongodb-green/20 text-mongodb-mint text-sm font-medium rounded-lg hover:bg-mongodb-green/30 transition-colors"
+                className="inline-flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-mongodb-green/20 text-mongodb-mint text-sm font-medium rounded-lg hover:bg-mongodb-green/30 transition-colors"
               >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3M3 17V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
                 </svg>
-                Export (public)
+                <span className="whitespace-nowrap">Export (public)</span>
               </a>
               <a
                 href={fullReportUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2 bg-mongodb-green text-mongodb-evergreen text-sm font-medium rounded-lg hover:bg-mongodb-green/90 transition-colors"
+                className="inline-flex items-center justify-center gap-2 px-3 sm:px-4 py-2 bg-mongodb-green text-mongodb-evergreen text-sm font-medium rounded-lg hover:bg-mongodb-green/90 transition-colors"
               >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3M3 17V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
                 </svg>
-                Export with Attendees
+                <span className="whitespace-nowrap">Export + Attendees</span>
               </a>
             </div>
           </div>
@@ -118,8 +118,8 @@ export default async function PlanDetailPage({ params }: PageProps) {
               { label: 'Multi-event',        value: multiEvent },
             ];
             return (
-              <div className="px-8 py-6">
-                <div className="grid grid-cols-4 sm:grid-cols-7 gap-3">
+              <div className="px-4 sm:px-8 py-4 sm:py-6">
+                <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-3">
                   {stats.map(s => (
                     <div key={s.label} className="bg-mongodb-mint/30 rounded-lg px-4 py-3 text-center">
                       <p className="text-2xl font-bold text-mongodb-evergreen">{s.value}</p>

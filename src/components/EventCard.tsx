@@ -43,25 +43,33 @@ export function EventCard({ event, userRole }: EventCardProps) {
   return (
     <>
       <div className="bg-white rounded-xl p-6 border border-gray-100 hover:border-mongodb-green/30 hover:shadow-lg hover:shadow-mongodb-green/5 transition-all duration-200">
-        <div className="flex justify-between items-start gap-4">
+        <div className="flex justify-between items-start gap-3">
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-1">
+            <div className="flex items-start gap-2 mb-1 flex-wrap">
               <Link href={`/events/${event._id}`}>
-                <h3 className="text-lg font-semibold text-mongodb-evergreen hover:text-mongodb-forest transition-colors cursor-pointer">
+                <h3 className="text-base sm:text-lg font-semibold text-mongodb-evergreen hover:text-mongodb-forest transition-colors cursor-pointer">
                   {event.name}
                 </h3>
               </Link>
-              <span className={`inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full ${getStatusStyles(event.status)}`}>
+              <span className={`inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full shrink-0 ${getStatusStyles(event.status)}`}>
                 {event.status}
               </span>
+            </div>
+            {/* Period info: shown below title on mobile, hidden on sm (shown in the right column) */}
+            <div className="flex items-center gap-2 sm:hidden mb-1">
+              <span className="inline-flex items-center px-2 py-0.5 text-xs font-semibold bg-mongodb-mint text-mongodb-forest rounded-full">
+                {event.period.fiscalYear} {event.period.quarter}
+              </span>
+              <span className="text-xs text-mongodb-slate">{event.period.date}</span>
             </div>
             <p className="text-sm text-mongodb-slate">
               {event.location.virtual ? 'Virtual' : `${event.location.city}, ${event.location.country}`}
             </p>
           </div>
-          <div className="flex items-start gap-3 shrink-0">
-            <div className="flex flex-col items-end gap-2">
-              <span className="inline-flex items-center px-3 py-1 text-xs font-semibold bg-mongodb-mint text-mongodb-forest rounded-full">
+          <div className="flex items-start gap-2 shrink-0">
+            {/* Period info: hidden on mobile (shown inline above), visible on sm+ */}
+            <div className="hidden sm:flex flex-col items-end gap-1.5">
+              <span className="inline-flex items-center px-3 py-1 text-xs font-semibold bg-mongodb-mint text-mongodb-forest rounded-full whitespace-nowrap">
                 {event.period.fiscalYear} {event.period.quarter}
               </span>
               <span className="text-sm text-mongodb-slate">{event.period.date}</span>
