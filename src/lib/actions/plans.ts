@@ -35,3 +35,30 @@ export async function deletePlan(id: string) {
   revalidatePath('/plans');
   return { success: true };
 }
+
+export async function addEventToPlan(planId: string, eventId: string) {
+  const db = await getDb();
+  const result = await db.collection('enablementPlans').updateOne(
+    { _id: new ObjectId(planId) },
+    { $addToSet: { eventIds: new ObjectId(eventId) } }
+  );
+  if (result.matchedCount === 0) throw new Error('Plan not found');
+  await recalculatePlanAttendees(planId);
+  revalidatePath('/plans');
+  revalidatePath(`/plans/${planId}`);
+  return { success: true };
+}
+
+export async function removeEventFromPlan(planId: string, eventId: string) {
+  const db = await getDb();
+  const result = await db.collection('enablementPlans').updateOne(
+    { _id: new ObjectId(planId) },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    { $pull: { eventIds: new ObjectId(eventId) } } as any
+  );
+  if (result.matchedCount === 0) throw new Error('Plan not found');
+  await recalculatePlanAttendees(planId);
+  revalidatePath('/plans');
+  revalidatePath(`/plans/${planId}`);
+  return { success: true };
+}

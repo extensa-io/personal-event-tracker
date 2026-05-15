@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
-import { getPlanById, getEventsForPlan, getOrCreateReportToken } from '@/lib/plans';
+import { getPlanById, getEventsForPlan, getOrCreateReportToken, getUnassignedEvents } from '@/lib/plans';
 import { PlanAttendeeTable, PlanAttendeeRow } from '@/components/PlanAttendeeTable';
+import { PlanEventManager, PlanEventOption } from '@/components/PlanEventManager';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -13,16 +14,32 @@ export default async function PlanDetailPage({ params }: PageProps) {
   const plan = await getPlanById(id);
   if (!plan) notFound();
 
-  const [events, reportToken, headersList] = await Promise.all([
+  const [events, reportToken, headersList, unassignedEvents] = await Promise.all([
     getEventsForPlan(plan),
     getOrCreateReportToken(id),
     headers(),
+    getUnassignedEvents(),
   ]);
   const host = headersList.get('host') ?? '';
   const proto = headersList.get('x-forwarded-proto') ?? 'https';
   const baseUrl = `${proto}://${host}`;
   const fullReportUrl = `${baseUrl}/api/plans/${id}/report/full?token=${reportToken}`;
   const eventById = new Map(events.map(e => [e._id!.toString(), e]));
+
+  const toEventOption = (e: typeof events[number]): PlanEventOption => ({
+    _id: e._id!.toString(),
+    name: e.name,
+    status: e.status,
+    period: e.period,
+    location: { virtual: e.location.virtual, city: e.location.city, country: e.location.country },
+    totalAttendees: e.report?.attendees?.total ?? e.eventAttendees?.length ?? 0,
+    badgedAttendees: e.report?.attendees?.badgedAttendees ?? 0,
+    badgesByAttendees: e.report?.attendees?.badgesByAttendees ?? 0,
+    totalBadges: e.report?.attendees?.totalBadges ?? 0,
+  });
+
+  const assignedEventOptions = events.map(toEventOption);
+  const unassignedEventOptions = unassignedEvents.map(toEventOption);
 
   const planAttendees: PlanAttendeeRow[] = (plan.planAttendees || []).map(a => ({
     name: a.name,
@@ -114,56 +131,12 @@ export default async function PlanDetailPage({ params }: PageProps) {
             );
           })()}
 
-          {/* Events summary */}
-          <div className="py-6">
-            <h2 className="px-8 text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-1">Events</h2>
-            <div className="divide-y divide-gray-50">
-              {events.map(e => (
-                <Link
-                  key={e._id!.toString()}
-                  href={`/events/${e._id!.toString()}`}
-                  className="flex items-center justify-between py-3 px-8 hover:bg-mongodb-green/5 transition-colors"
-                >
-                  <div>
-                    <p className="text-sm font-medium text-mongodb-evergreen">{e.name}</p>
-                    <p className="text-xs text-mongodb-slate">
-                      {e.location.virtual ? 'Virtual' : `${e.location.city}, ${e.location.country}`}
-                      {' · '}{e.period.date}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    {(e.report?.attendees?.total ?? e.eventAttendees?.length ?? 0) > 0 && (
-                      <span className="text-xs text-mongodb-slate">
-                        <span className="font-medium text-mongodb-evergreen">{e.report?.attendees?.total ?? e.eventAttendees?.length}</span> attendees
-                      </span>
-                    )}
-                    {(e.report?.attendees?.badgedAttendees ?? 0) > 0 && (
-                      <span className="text-xs text-mongodb-slate">
-                        <span className="font-medium text-mongodb-forest">{e.report!.attendees.badgedAttendees}</span> badged
-                      </span>
-                    )}
-                    {(e.report?.attendees?.badgesByAttendees ?? 0) > 0 && (
-                      <span className="text-xs text-mongodb-slate">
-                        <span className="font-medium text-mongodb-forest">{e.report!.attendees.badgesByAttendees}</span> badges (att.)
-                      </span>
-                    )}
-                    {(e.report?.attendees?.totalBadges ?? 0) > 0 && (
-                      <span className="text-xs text-mongodb-slate">
-                        <span className="font-medium text-mongodb-forest">{e.report!.attendees.totalBadges}</span> badges (links)
-                      </span>
-                    )}
-                    <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full ${
-                      e.status === 'Completed'   ? 'bg-green-100 text-green-700' :
-                      e.status === 'In Progress' ? 'bg-amber-100 text-amber-700' :
-                                                   'bg-blue-100 text-blue-700'
-                    }`}>
-                      {e.status}
-                    </span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
+          {/* Events */}
+          <PlanEventManager
+            planId={id}
+            assignedEvents={assignedEventOptions}
+            unassignedEvents={unassignedEventOptions}
+          />
 
           {/* Attendee list */}
           <div className="py-6">
