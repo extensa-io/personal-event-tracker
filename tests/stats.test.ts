@@ -76,6 +76,8 @@ describe('Stats', () => {
         sessionCount: 1,
         totalBadges: 80,
         avgBadgesPerSession: 80,
+        totalAttendees: 100,
+        badgedAttendees: 75,
       });
     });
 
@@ -345,6 +347,8 @@ describe('Stats', () => {
         sessionCount: 2,
         totalBadges: 120,
         avgBadgesPerSession: 60,
+        totalAttendees: 0,
+        badgedAttendees: 0,
       });
 
       // Hubert should have 1 session, 60 total badges, avg 60
@@ -355,6 +359,8 @@ describe('Stats', () => {
         sessionCount: 1,
         totalBadges: 60,
         avgBadgesPerSession: 60,
+        totalAttendees: 0,
+        badgedAttendees: 0,
       });
     });
 
@@ -422,6 +428,8 @@ describe('Stats', () => {
         sessionCount: 1,
         totalBadges: 0,
         avgBadgesPerSession: 0,
+        totalAttendees: 0,
+        badgedAttendees: 0,
       });
     });
 
@@ -467,6 +475,8 @@ describe('Stats', () => {
         sessionCount: 2,
         totalBadges: 120,
         avgBadgesPerSession: 60,
+        totalAttendees: 0,
+        badgedAttendees: 0,
       });
     });
   });
