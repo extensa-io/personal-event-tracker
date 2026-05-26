@@ -69,8 +69,24 @@ function isZoomQosCsv(sample: string[]): boolean {
   return sample.length > 0 && parseRow(sample[0])[0]?.trim() === 'Meeting ID';
 }
 
+// New Zoom participants report (no QoS / no Meeting ID preamble): the very
+// first row is the column header. Detect by required columns rather than name
+// (case-insensitive) so the import survives small label changes.
+function isZoomParticipantsCsv(sample: string[]): boolean {
+  if (sample.length === 0) return false;
+  const headers = parseRow(sample[0]).map(h => h.toLowerCase());
+  const hasEmail = headers.includes('email');
+  const hasJoin = headers.some(h => h === 'join time' || h === 'join_time');
+  const hasLeave = headers.some(h => h === 'leave time' || h === 'leave_time');
+  const hasName = headers.some(h => h.startsWith('name') || h === 'participant' || h === 'full name');
+  return hasEmail && hasJoin && hasLeave && hasName;
+}
+
+// Pull "HH:MM[:SS] AM/PM" out of a string. The newer Zoom export prefixes the
+// time with a date ("2026-05-25 05:53:18 PM"); the older QoS format had just
+// the time. An unanchored search handles both.
 function extractTimeString(raw: string): string {
-  const match = raw.match(/^(\d{1,2}:\d{2}(?::\d{2})?\s*[AaPp][Mm])/);
+  const match = raw.match(/(\d{1,2}:\d{2}(?::\d{2})?\s*[AaPp][Mm])/);
   return match ? match[1].trim() : raw.trim();
 }
 
@@ -108,6 +124,48 @@ function parseZoomCsv(lines: string[]): { topic: string; meetingStart: string; p
   }
 
   return { topic, meetingStart, participants };
+}
+
+function parseZoomParticipantsCsv(lines: string[]): { participants: ZoomParticipant[] } {
+  const headers = parseRow(lines[0]);
+  const lowered = headers.map(h => h.toLowerCase());
+
+  const findCol = (...candidates: string[]): number => {
+    for (const c of candidates) {
+      const idx = lowered.indexOf(c.toLowerCase());
+      if (idx !== -1) return idx;
+    }
+    return -1;
+  };
+
+  const findColStartsWith = (prefix: string): number => {
+    const p = prefix.toLowerCase();
+    return lowered.findIndex(h => h.startsWith(p));
+  };
+
+  const nameCol = findCol('Participant', 'Full Name') !== -1
+    ? findCol('Participant', 'Full Name')
+    : findColStartsWith('name');
+  const emailCol = findCol('Email');
+  const joinCol = findCol('Join time', 'Join Time', 'Join_Time');
+  const leaveCol = findCol('Leave time', 'Leave Time', 'Leave_Time');
+
+  console.log(`[import-attendees] Zoom participants headers (${headers.length} cols): ${headers.join(', ')}`);
+  console.log(`[import-attendees] Using cols — name:${nameCol}, email:${emailCol}, join:${joinCol}, leave:${leaveCol}`);
+
+  const participants: ZoomParticipant[] = [];
+  for (let i = 1; i < lines.length; i++) {
+    const row = parseRow(lines[i]);
+    if (!row[nameCol]?.trim()) continue;
+    participants.push({
+      name: row[nameCol].trim().replace(/\s*\(Guest\)\s*$/i, ''),
+      email: row[emailCol]?.trim() || '',
+      joinTime: extractTimeString(row[joinCol] || ''),
+      leaveTime: extractTimeString(row[leaveCol] || ''),
+    });
+  }
+
+  return { participants };
 }
 
 // ─── Deterministic Zoom engagement analysis ───────────────────────────────────
@@ -250,12 +308,21 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     console.log(`[import-attendees] Sample lines:`);
     sample.forEach((l, i) => console.log(`  [${i}] ${l.slice(0, 120)}`));
 
-    // ── Zoom QoS branch ──────────────────────────────────────────────────────
-    if (isZoomQosCsv(sample)) {
-      console.log(`[import-attendees] Detected: Zoom QoS CSV`);
-
-      const { topic, meetingStart, participants } = parseZoomCsv(lines);
-      console.log(`[import-attendees] Parsed: topic="${topic}", meetingStart="${meetingStart}", participants=${participants.length}`);
+    // ── Zoom branch (QoS report OR simple participants report) ───────────────
+    const isQos = isZoomQosCsv(sample);
+    const isParticipants = !isQos && isZoomParticipantsCsv(sample);
+    if (isQos || isParticipants) {
+      let participants: ZoomParticipant[];
+      if (isQos) {
+        console.log(`[import-attendees] Detected: Zoom QoS CSV`);
+        const parsed = parseZoomCsv(lines);
+        console.log(`[import-attendees] Parsed: topic="${parsed.topic}", meetingStart="${parsed.meetingStart}", participants=${parsed.participants.length}`);
+        participants = parsed.participants;
+      } else {
+        console.log(`[import-attendees] Detected: Zoom participants CSV`);
+        participants = parseZoomParticipantsCsv(lines).participants;
+        console.log(`[import-attendees] Parsed: participants=${participants.length}`);
+      }
 
       const durationMinutes = ((event.duration?.hours ?? 1) * 60) + (event.duration?.minutes ?? 0) || 60;
       console.log(`[import-attendees] Session duration: ${durationMinutes} min`);
