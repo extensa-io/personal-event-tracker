@@ -7,7 +7,9 @@ export interface SurveyExtraction {
 }
 
 // Parses NPS, CSAT, and betterEquipped deterministically from a Qualtrics-style
-// raw response CSV (one row per respondent, 3 header rows).
+// raw response CSV (3 header rows, then one row per respondent). Columns are
+// resolved by matching against the human-readable description row (row 2)
+// rather than QID positions, so the parser survives Qualtrics re-numbering.
 export function parseSurveyMetrics(csvContent: string): Pick<SurveyExtraction, 'nps' | 'csat' | 'betterEquipped'> {
   const lines = csvContent.split('\n');
   if (lines.length < 4) return { nps: null, csat: null, betterEquipped: null };
@@ -25,11 +27,36 @@ export function parseSurveyMetrics(csvContent: string): Pick<SurveyExtraction, '
     return fields;
   };
 
-  const headers = parseRow(lines[0]);
-  const npsGroupIdx = headers.indexOf('Q2_NPS_GROUP');
-  const q2Idx       = headers.indexOf('Q2');
-  const q1Idx       = headers.indexOf('Q1');
-  const q27Idx      = headers.indexOf('Q27');
+  const descriptions = parseRow(lines[1]).map(d => d.toLowerCase());
+
+  // Find column index whose description matches any of the given phrases.
+  const findColByDescription = (phrases: string[]): number => {
+    for (let i = 0; i < descriptions.length; i++) {
+      const d = descriptions[i];
+      if (!d) continue;
+      if (phrases.some(p => d.includes(p))) return i;
+    }
+    return -1;
+  };
+
+  const csatIdx = findColByDescription([
+    'how satisfied',
+    'qué tan satisfecho',
+    'cuán satisfecho',
+    'qué tan satisfecha',
+  ]);
+  const betterEquippedIdx = findColByDescription([
+    'better equipped',
+    'mejor preparado',
+    'mejor equipado',
+  ]);
+  const npsIdx = findColByDescription([
+    'how likely',
+    'likely to recommend',
+    'qué tan probable',
+    'recomendaría',
+    'recomendarías',
+  ]);
 
   // Collect only data rows: skip first 3 header rows, skip multi-line continuations
   // (detect a valid data row by checking for a date in column 0)
@@ -43,18 +70,19 @@ export function parseSurveyMetrics(csvContent: string): Pick<SurveyExtraction, '
     }
   }
 
-  // NPS: prefer Q2_NPS_GROUP labels, fall back to Q2 numeric scores
+  // NPS: accept either a promoter/passive/detractor label or a 0-10 numeric score.
   let nps: number | null = null;
-  {
+  if (npsIdx !== -1) {
     let promoters = 0, detractors = 0, total = 0;
     for (const row of dataRows) {
-      if (npsGroupIdx !== -1 && row[npsGroupIdx]) {
-        const group = row[npsGroupIdx].toLowerCase();
-        if (group === 'promoter')  { promoters++; total++; }
-        else if (group === 'detractor') { detractors++; total++; }
-        else if (group === 'passive')   { total++; }
-      } else if (q2Idx !== -1 && row[q2Idx]) {
-        const score = parseInt(row[q2Idx]);
+      const raw = row[npsIdx];
+      if (!raw) continue;
+      const label = raw.toLowerCase();
+      if (label === 'promoter')        { promoters++; total++; }
+      else if (label === 'detractor')  { detractors++; total++; }
+      else if (label === 'passive')    { total++; }
+      else {
+        const score = parseInt(raw);
         if (!isNaN(score)) {
           total++;
           if (score >= 9) promoters++;
@@ -67,10 +95,10 @@ export function parseSurveyMetrics(csvContent: string): Pick<SurveyExtraction, '
 
   // CSAT: top-2 = "Muy satisfecho" + "Satisfecho" (or English equivalents)
   let csat: number | null = null;
-  if (q1Idx !== -1) {
+  if (csatIdx !== -1) {
     let topTwo = 0, total = 0;
     for (const row of dataRows) {
-      const val = row[q1Idx]?.toLowerCase() ?? '';
+      const val = row[csatIdx]?.toLowerCase() ?? '';
       if (!val) continue;
       total++;
       if (val === 'muy satisfecho' || val === 'satisfecho' ||
@@ -83,10 +111,10 @@ export function parseSurveyMetrics(csvContent: string): Pick<SurveyExtraction, '
 
   // Better Equipped: top-2 = "Totalmente de acuerdo" + "De acuerdo" (or English)
   let betterEquipped: number | null = null;
-  if (q27Idx !== -1) {
+  if (betterEquippedIdx !== -1) {
     let topTwo = 0, total = 0;
     for (const row of dataRows) {
-      const val = row[q27Idx]?.toLowerCase() ?? '';
+      const val = row[betterEquippedIdx]?.toLowerCase() ?? '';
       if (!val) continue;
       total++;
       if (val === 'totalmente de acuerdo' || val === 'de acuerdo' ||
