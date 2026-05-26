@@ -141,6 +141,12 @@ async function StatsContent({ fy, quarter }: { fy: string; quarter: string }) {
                       Sessions
                     </th>
                     <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-mongodb-slate uppercase tracking-wider">
+                      Total Attendees
+                    </th>
+                    <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-mongodb-slate uppercase tracking-wider">
+                      Badged Attendees
+                    </th>
+                    <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-mongodb-slate uppercase tracking-wider">
                       Total Badges
                     </th>
                     <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-mongodb-slate uppercase tracking-wider">
@@ -170,6 +176,12 @@ async function StatsContent({ fy, quarter }: { fy: string; quarter: string }) {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-mongodb-evergreen font-medium">
                         {presenter.sessionCount}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-mongodb-evergreen font-medium">
+                        {presenter.totalAttendees.toLocaleString()}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-mongodb-evergreen font-medium">
+                        {presenter.badgedAttendees.toLocaleString()}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-mongodb-evergreen font-medium">
                         {presenter.totalBadges.toLocaleString()}

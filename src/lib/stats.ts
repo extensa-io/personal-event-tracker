@@ -6,6 +6,8 @@ export interface PresenterStats {
   sessionCount: number;
   totalBadges: number;
   avgBadgesPerSession: number;
+  totalAttendees: number;
+  badgedAttendees: number;
 }
 
 export interface EventStats {
@@ -71,6 +73,9 @@ export async function getEventStats(
     role: string;
     sessionCount: number;
     totalBadges: number;
+    totalAttendees: number;
+    badgedAttendees: number;
+    countedEventIds: Set<string>;
   }>();
 
   for (const event of events) {
@@ -103,6 +108,10 @@ export async function getEventStats(
 
     // Aggregate session stats by presenter
     if (event.sessions && Array.isArray(event.sessions)) {
+      const eventId = event._id ? event._id.toString() : '';
+      const eventTotalAttendees = event.report?.attendees?.total || 0;
+      const eventBadgedAttendees = event.report?.attendees?.badgedAttendees || 0;
+
       for (const session of event.sessions) {
         if (session.presenter && session.presenter.name) {
           const presenterName = session.presenter.name;
@@ -110,6 +119,9 @@ export async function getEventStats(
             role: session.presenter.role || '',
             sessionCount: 0,
             totalBadges: 0,
+            totalAttendees: 0,
+            badgedAttendees: 0,
+            countedEventIds: new Set<string>(),
           };
 
           existing.sessionCount++;
@@ -121,6 +133,13 @@ export async function getEventStats(
               0
             );
             existing.totalBadges += sessionBadges;
+          }
+
+          // Sum attendees once per unique event for this presenter
+          if (eventId && !existing.countedEventIds.has(eventId)) {
+            existing.totalAttendees += eventTotalAttendees;
+            existing.badgedAttendees += eventBadgedAttendees;
+            existing.countedEventIds.add(eventId);
           }
 
           presenterMap.set(presenterName, existing);
@@ -139,6 +158,8 @@ export async function getEventStats(
       avgBadgesPerSession: stats.sessionCount > 0
         ? Math.round(stats.totalBadges / stats.sessionCount)
         : 0,
+      totalAttendees: stats.totalAttendees,
+      badgedAttendees: stats.badgedAttendees,
     }))
     .sort((a, b) => b.totalBadges - a.totalBadges); // Sort by total badges descending
 
