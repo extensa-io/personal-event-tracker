@@ -23,7 +23,7 @@ export default async function PublicReportPage({ params }: PageParams) {
   const periodLabel = report.period.label
     ?? [report.period.fiscalYear, report.period.quarter].filter(Boolean).join(' ');
 
-  let dataSection: { events: Awaited<ReturnType<typeof resolveScopeToEvents>>; stats: ReturnType<typeof computeScopeStats> } | null = null;
+  let dataSection: { events: Awaited<ReturnType<typeof applyPresenterFilter>>; stats: ReturnType<typeof computeScopeStats> } | null = null;
   if (report.scope) {
     const rawEvents = await resolveScopeToEvents(report.scope);
     const events = await applyPresenterFilter(rawEvents, report.presenter);

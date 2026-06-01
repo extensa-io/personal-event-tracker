@@ -243,11 +243,27 @@ describe('report-scope', () => {
       expect(filtered[0].report?.attendees?.badgesByAttendees).toBe(1);
     });
 
-    it('returns input unchanged when presenter is undefined', async () => {
-      const e = await insertEventWithSessions({ sessions: [{ presenterName: 'Diana Esteves' }] });
+    it('attaches sessionCount but does not filter when presenter is undefined', async () => {
+      const e = await insertEventWithSessions({
+        sessions: [{ presenterName: 'Diana Esteves' }, { presenterName: 'Néstor Daza' }],
+      });
       const events = await db.collection('events').find({ _id: e }).toArray();
       const filtered = await applyPresenterFilter(events as never, undefined);
-      expect(filtered).toEqual(events);
+      expect(filtered).toHaveLength(1);
+      expect(filtered[0].sessionCount).toBe(2);
+    });
+
+    it('sets sessionCount to the count of presenter sessions only', async () => {
+      const e = await insertEventWithSessions({
+        sessions: [
+          { presenterName: 'Néstor Daza' },
+          { presenterName: 'Néstor Daza' },
+          { presenterName: 'Diana Esteves' },
+        ],
+      });
+      const events = await db.collection('events').find({ _id: e }).toArray();
+      const filtered = await applyPresenterFilter(events as never, 'Néstor Daza');
+      expect(filtered[0].sessionCount).toBe(2);
     });
   });
 
@@ -271,6 +287,16 @@ describe('report-scope', () => {
 
       const stats = computeScopeStats(events as never, attendees);
       expect(stats.uniqueAttendees).toBe(2);
+    });
+
+    it('sums sessionCount across events when set', async () => {
+      const e1 = await insertEvent({});
+      const e2 = await insertEvent({});
+      const events = await db.collection('events').find({ _id: { $in: [e1, e2] } }).toArray();
+      const scoped = events.map(e => ({ ...e, sessionCount: 3 }));
+
+      const stats = computeScopeStats(scoped as never, []);
+      expect(stats.sessionCount).toBe(6);
     });
   });
 });

@@ -1,9 +1,7 @@
-import { WithId } from 'mongodb';
-import { IEvent } from '@/server/models/event';
-import { ScopeStats } from '@/lib/report-scope';
+import { ScopedEvent, ScopeStats } from '@/lib/report-scope';
 
 interface ReportDataSectionProps {
-  events: WithId<IEvent>[];
+  events: ScopedEvent[];
   stats: ScopeStats;
 }
 
@@ -20,6 +18,7 @@ function StatusBadge({ status }: { status: string }) {
 export function ReportDataSection({ events, stats }: ReportDataSectionProps) {
   const tiles: { label: string; value: number | string }[] = [
     { label: 'Events',           value: stats.eventCount },
+    { label: 'Sessions',         value: stats.sessionCount },
     { label: 'Unique attendees', value: stats.uniqueAttendees },
     { label: 'Badged (unique)',  value: stats.badgedUnique },
     { label: 'Total badges',     value: stats.totalBadges },
@@ -54,6 +53,7 @@ export function ReportDataSection({ events, stats }: ReportDataSectionProps) {
               <th className="text-left px-3 py-2 text-xs font-semibold text-mongodb-slate uppercase tracking-wider">Name</th>
               <th className="text-left px-3 py-2 text-xs font-semibold text-mongodb-slate uppercase tracking-wider">Date</th>
               <th className="text-left px-3 py-2 text-xs font-semibold text-mongodb-slate uppercase tracking-wider">Location</th>
+              <th className="text-right px-3 py-2 text-xs font-semibold text-mongodb-slate uppercase tracking-wider">Sessions</th>
               <th className="text-right px-3 py-2 text-xs font-semibold text-mongodb-slate uppercase tracking-wider">Attendees</th>
               <th className="text-right px-3 py-2 text-xs font-semibold text-mongodb-slate uppercase tracking-wider">Badged</th>
               <th className="text-right px-3 py-2 text-xs font-semibold text-mongodb-slate uppercase tracking-wider">Badges</th>
@@ -68,6 +68,7 @@ export function ReportDataSection({ events, stats }: ReportDataSectionProps) {
                   <td className="px-3 py-2 text-gray-700">{e.name}</td>
                   <td className="px-3 py-2 text-gray-600">{e.period.date}</td>
                   <td className="px-3 py-2 text-gray-600">{e.location.virtual ? 'Virtual' : `${e.location.city}, ${e.location.country}`}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-gray-700">{e.sessionCount}</td>
                   <td className="px-3 py-2 text-right tabular-nums text-gray-700">{att?.total ?? '—'}</td>
                   <td className="px-3 py-2 text-right tabular-nums text-gray-700">{att?.badgedAttendees || '—'}</td>
                   <td className="px-3 py-2 text-right tabular-nums text-gray-700">{att?.totalBadges || '—'}</td>

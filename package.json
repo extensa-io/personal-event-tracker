@@ -20,7 +20,8 @@
     "snapshot-stats": "npx tsx src/scripts/snapshotStats.ts",
     "migrate-data-model": "npx tsx src/scripts/migrateDataModel.ts",
     "backfill-badge-attendees": "npx tsx src/scripts/backfillBadgeAttendees.ts",
-    "resync-all-events": "npx tsx src/scripts/resyncAllEvents.ts"
+    "resync-all-events": "npx tsx src/scripts/resyncAllEvents.ts",
+    "resync-report-content": "npx tsx src/scripts/resyncReportContent.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.78.0",

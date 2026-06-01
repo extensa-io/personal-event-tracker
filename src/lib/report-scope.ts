@@ -41,16 +41,22 @@ export async function resolveScopeToEvents(scope: ReportScope): Promise<WithId<I
     .toArray();
 }
 
-// Filter an event list to those with at least one session by the named
-// presenter. For each surviving event, rescopes per-event badge stats and
-// event.badgedUsers to only include badges from sessions presented by the
-// named presenter. Attendees stay event-level because the data model has no
-// per-session attendance.
+export type ScopedEvent = WithId<IEvent> & { sessionCount: number };
+
+// Filter an event list and attach sessionCount per surviving event.
+// Without a presenter: sessionCount = total sessions on the event.
+// With a presenter: excludes events with no sessions by that presenter;
+//   sessionCount = number of presenter-led sessions; rescopes per-event
+//   badge stats and event.badgedUsers to only include badges from those
+//   sessions. Attendees stay event-level because the data model has no
+//   per-session attendance.
 export async function applyPresenterFilter(
   events: WithId<IEvent>[],
   presenter: string | undefined
-): Promise<WithId<IEvent>[]> {
-  if (!presenter) return events;
+): Promise<ScopedEvent[]> {
+  if (!presenter) {
+    return events.map(e => ({ ...e, sessionCount: (e.sessions || []).length }));
+  }
 
   const db = await getDb();
   const allAttendeeIdStrs = new Set<string>();
@@ -65,7 +71,7 @@ export async function applyPresenterFilter(
     attendeeDocs.map(a => [a._id!.toString(), a.emails.map(e => e.toLowerCase())])
   );
 
-  const result: WithId<IEvent>[] = [];
+  const result: ScopedEvent[] = [];
   for (const event of events) {
     const matchingSessions = (event.sessions || []).filter(s => s.presenter?.name === presenter);
     if (matchingSessions.length === 0) continue;
@@ -98,6 +104,7 @@ export async function applyPresenterFilter(
 
     result.push({
       ...event,
+      sessionCount: matchingSessions.length,
       badgedUsers: rescopedBadgedUsers,
       report: {
         ...event.report,
@@ -206,6 +213,7 @@ export interface ScopeStats {
   csatAvg: number | null;
   betterEquippedAvg: number | null;
   eventCount: number;
+  sessionCount: number;
 }
 
 export interface ReportPromptContext {
@@ -219,6 +227,7 @@ export interface ReportPromptContext {
     location: string;
     virtual: boolean;
     status: string;
+    sessionCount: number;
     totalAttendees: number;
     badgedAttendees: number;
     totalBadges: number;
@@ -255,6 +264,7 @@ export async function buildPromptContext(
       location: e.location.virtual ? 'Virtual' : `${e.location.city}, ${e.location.country}`,
       virtual: e.location.virtual,
       status: e.status,
+      sessionCount: e.sessionCount,
       totalAttendees: e.report?.attendees?.total ?? 0,
       badgedAttendees: e.report?.attendees?.badgedAttendees ?? 0,
       totalBadges: e.report?.attendees?.totalBadges ?? 0,
@@ -266,7 +276,7 @@ export async function buildPromptContext(
 }
 
 export function computeScopeStats(
-  events: WithId<IEvent>[],
+  events: ScopedEvent[],
   attendees: IPlanAttendee[]
 ): ScopeStats {
   const totalBadges = events.reduce((s, e) => s + (e.report?.attendees?.totalBadges ?? 0), 0);
@@ -290,5 +300,6 @@ export function computeScopeStats(
     csatAvg: avg(csatVals),
     betterEquippedAvg: avg(beVals),
     eventCount: events.length,
+    sessionCount: events.reduce((s, e) => s + (e.sessionCount ?? (e.sessions || []).length), 0),
   };
 }
