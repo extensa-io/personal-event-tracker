@@ -41,6 +41,79 @@ export async function resolveScopeToEvents(scope: ReportScope): Promise<WithId<I
     .toArray();
 }
 
+// Filter an event list to those with at least one session by the named
+// presenter. For each surviving event, rescopes per-event badge stats and
+// event.badgedUsers to only include badges from sessions presented by the
+// named presenter. Attendees stay event-level because the data model has no
+// per-session attendance.
+export async function applyPresenterFilter(
+  events: WithId<IEvent>[],
+  presenter: string | undefined
+): Promise<WithId<IEvent>[]> {
+  if (!presenter) return events;
+
+  const db = await getDb();
+  const allAttendeeIdStrs = new Set<string>();
+  for (const e of events) {
+    for (const ea of (e.eventAttendees || [])) allAttendeeIdStrs.add(ea.attendeeId.toString());
+  }
+  const allAttendeeIds = [...allAttendeeIdStrs].map(id => new ObjectId(id));
+  const attendeeDocs = allAttendeeIds.length > 0
+    ? await db.collection<IAttendee>('attendees').find({ _id: { $in: allAttendeeIds } }).toArray()
+    : [];
+  const emailsById = new Map<string, string[]>(
+    attendeeDocs.map(a => [a._id!.toString(), a.emails.map(e => e.toLowerCase())])
+  );
+
+  const result: WithId<IEvent>[] = [];
+  for (const event of events) {
+    const matchingSessions = (event.sessions || []).filter(s => s.presenter?.name === presenter);
+    if (matchingSessions.length === 0) continue;
+
+    const allowedBadgeNames = new Set<string>();
+    let totalBadges = 0;
+    for (const s of matchingSessions) {
+      for (const b of (s.badges || [])) {
+        if (b.name) allowedBadgeNames.add(b.name);
+        totalBadges += b.totalEarned ?? 0;
+      }
+    }
+
+    const rescopedBadgedUsers = (event.badgedUsers || [])
+      .map(bu => ({ ...bu, badges: bu.badges.filter(b => allowedBadgeNames.has(b)) }))
+      .filter(bu => bu.badges.length > 0);
+
+    const badgedAttendeeIds = new Set<string>();
+    let badgesByAttendees = 0;
+    for (const ea of (event.eventAttendees || [])) {
+      const emails = emailsById.get(ea.attendeeId.toString()) || [];
+      const matched = rescopedBadgedUsers.filter(bu =>
+        bu.emails.some(buEmail => emails.includes(buEmail.toLowerCase()))
+      );
+      if (matched.length > 0) {
+        badgedAttendeeIds.add(ea.attendeeId.toString());
+        badgesByAttendees += matched.reduce((sum, u) => sum + u.badges.length, 0);
+      }
+    }
+
+    result.push({
+      ...event,
+      badgedUsers: rescopedBadgedUsers,
+      report: {
+        ...event.report,
+        attendees: {
+          ...event.report?.attendees,
+          totalBadges,
+          badgedAttendees: badgedAttendeeIds.size,
+          badgesByAttendees,
+        },
+      },
+    });
+  }
+
+  return result;
+}
+
 // Cross-event attendee aggregation. Mirrors recalculatePlanAttendees in
 // src/lib/plans.ts but operates on an arbitrary event set, so a person who
 // shows up in two events counts once.
@@ -138,6 +211,7 @@ export interface ScopeStats {
 export interface ReportPromptContext {
   scopeKind: 'custom' | 'period';
   periodLabel: string;
+  presenter?: string;
   stats: ScopeStats;
   events: Array<{
     name: string;
@@ -158,9 +232,11 @@ export interface ReportPromptContext {
 // excludes attendee names/emails — only aggregates and event-level data.
 export async function buildPromptContext(
   scope: ReportScope,
-  periodHint?: { fiscalYear?: string; quarter?: string; label?: string }
+  periodHint?: { fiscalYear?: string; quarter?: string; label?: string },
+  presenter?: string
 ): Promise<ReportPromptContext> {
-  const events = await resolveScopeToEvents(scope);
+  const rawEvents = await resolveScopeToEvents(scope);
+  const events = await applyPresenterFilter(rawEvents, presenter);
   const attendees = await aggregateAttendees(events);
   const stats = computeScopeStats(events, attendees);
 
@@ -171,6 +247,7 @@ export async function buildPromptContext(
   return {
     scopeKind: scope.type,
     periodLabel,
+    ...(presenter ? { presenter } : {}),
     stats,
     events: events.map(e => ({
       name: e.name,

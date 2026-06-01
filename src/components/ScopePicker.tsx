@@ -1,7 +1,6 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
 
 export type PickerPlan = {
   _id: string;
@@ -25,8 +24,7 @@ interface ScopePickerProps {
   initialEventIds?: string[];
   initialFiscalYear?: string;
   initialQuarter?: string;
-  onChange?: (scope: ScopeValue) => void;
-  embedded?: boolean;
+  onChange: (scope: ScopeValue) => void;
 }
 
 export type ScopeValue =
@@ -45,16 +43,12 @@ export function ScopePicker({
   initialFiscalYear = '',
   initialQuarter = '',
   onChange,
-  embedded = false,
 }: ScopePickerProps) {
-  const router = useRouter();
   const [mode, setMode] = useState<'custom' | 'period'>(initialMode);
   const [planIds, setPlanIds] = useState<Set<string>>(new Set(initialPlanIds));
   const [eventIds, setEventIds] = useState<Set<string>>(new Set(initialEventIds));
   const [fiscalYear, setFiscalYear] = useState(initialFiscalYear || fiscalYears[0] || '');
   const [quarter, setQuarter] = useState(initialQuarter);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const standaloneEvents = useMemo(() => {
     const consumed = new Set<string>();
@@ -78,42 +72,12 @@ export function ScopePicker({
   };
 
   function notify(state: { mode: 'custom' | 'period'; planIds: Set<string>; eventIds: Set<string>; fiscalYear: string; quarter: string }) {
-    if (!onChange) return;
     if (state.mode === 'custom') {
       onChange({ type: 'custom', planIds: [...state.planIds], eventIds: [...state.eventIds] });
     } else {
       onChange({ type: 'period', fiscalYear: state.fiscalYear, ...(state.quarter ? { quarter: state.quarter } : {}) });
     }
   }
-
-  const currentScope: ScopeValue = mode === 'custom'
-    ? { type: 'custom', planIds: [...planIds], eventIds: [...eventIds] }
-    : { type: 'period', fiscalYear, ...(quarter ? { quarter } : {}) };
-
-  const canSubmit = mode === 'custom'
-    ? (planIds.size + eventIds.size > 0)
-    : fiscalYear.trim().length > 0;
-
-  const handleGenerate = async () => {
-    setIsSubmitting(true);
-    setError(null);
-    try {
-      const res = await fetch('/api/reports/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ scope: currentScope }),
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error ?? 'Failed to generate report');
-      }
-      const created = await res.json();
-      router.push(`/reports/${created._id}/edit`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to generate');
-      setIsSubmitting(false);
-    }
-  };
 
   return (
     <div className="space-y-6">
@@ -211,19 +175,12 @@ export function ScopePicker({
         </div>
       )}
 
-      {!embedded && (
-        <>
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          <button
-            type="button"
-            onClick={handleGenerate}
-            disabled={!canSubmit || isSubmitting}
-            className="w-full px-5 py-2.5 bg-mongodb-green text-mongodb-evergreen font-medium rounded-lg hover:bg-mongodb-green/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {isSubmitting ? 'Generating report... (may take up to a minute)' : 'Generate report'}
-          </button>
-        </>
-      )}
     </div>
   );
+}
+
+export function scopeIsSubmittable(scope: ScopeValue | null): boolean {
+  if (!scope) return false;
+  if (scope.type === 'custom') return scope.planIds.length + scope.eventIds.length > 0;
+  return scope.fiscalYear.trim().length > 0;
 }

@@ -3,7 +3,7 @@ import { withAuthorization } from '@/lib/auth';
 import { Permissions } from '@/lib/permissions';
 import { buildPromptContext, resolveScopeToEvents } from '@/lib/report-scope';
 import { generateTitle, generateTeaser, generateContent } from '@/lib/report-ai';
-import { normalizeScopeFromJson } from '@/lib/report-scope-parse';
+import { normalizeScopeFromJson, normalizePresenter } from '@/lib/report-scope-parse';
 import { createReport, findReportBySlug } from '@/server/repositories/reportRepository';
 import { ReportScope } from '@/server/models/report';
 
@@ -55,10 +55,17 @@ export async function POST(request: NextRequest) {
     if (!scope) {
       return NextResponse.json({ error: 'scope is required' }, { status: 400 });
     }
+    const presenter = normalizePresenter(body.presenter);
+    if (presenter === null) {
+      return NextResponse.json({ error: 'unknown presenter' }, { status: 400 });
+    }
     try {
-      const ctx = await buildPromptContext(scope, body.period);
+      const ctx = await buildPromptContext(scope, body.period, presenter);
       if (ctx.events.length === 0) {
-        return NextResponse.json({ error: 'scope resolves to zero events' }, { status: 400 });
+        const msg = presenter
+          ? `scope and presenter filter resolve to zero events`
+          : `scope resolves to zero events`;
+        return NextResponse.json({ error: msg }, { status: 400 });
       }
       const [title, teaser, content] = await Promise.all([
         generateTitle(ctx),
@@ -82,6 +89,7 @@ export async function POST(request: NextRequest) {
           label: ctx.periodLabel,
         },
         scope,
+        ...(presenter ? { presenter } : {}),
         createdAt: now,
         updatedAt: now,
       });

@@ -44,10 +44,13 @@ function ReportCard({ report, canEdit }: { report: WithId<IReport>; canEdit: boo
               {report.status}
             </span>
           </div>
-          <div className="flex items-center gap-2 mb-3">
+          <div className="flex items-center gap-2 mb-3 flex-wrap">
             <p className="text-xs text-mongodb-slate">{periodLabel}</p>
             {scope && (
               <span className="text-xs px-2 py-0.5 bg-mongodb-mint text-mongodb-forest rounded-full">{scope}</span>
+            )}
+            {report.presenter && (
+              <span className="text-xs px-2 py-0.5 bg-mongodb-evergreen text-white rounded-full">{report.presenter}</span>
             )}
           </div>
           <p className="text-sm text-gray-600 line-clamp-2">{report.teaser}</p>

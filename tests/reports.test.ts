@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/db';
-import { resolveScopeToEvents, aggregateAttendees, computeScopeStats } from '@/lib/report-scope';
+import { resolveScopeToEvents, aggregateAttendees, computeScopeStats, applyPresenterFilter } from '@/lib/report-scope';
 
 describe('report-scope', () => {
   let db: Awaited<ReturnType<typeof getDb>>;
@@ -143,6 +143,111 @@ describe('report-scope', () => {
 
       const result = await aggregateAttendees(events as never);
       expect(result[0].badges.sort()).toEqual(['b1', 'b2']);
+    });
+  });
+
+  describe('applyPresenterFilter', () => {
+    async function insertEventWithSessions(opts: {
+      sessions: { presenterName: string; badges?: { name: string; totalEarned: number }[] }[];
+      attendeeIds?: ObjectId[];
+      badgedUsers?: { name: string; emails: string[]; badges: string[] }[];
+    }): Promise<ObjectId> {
+      const result = await db.collection('events').insertOne({
+        name: 'Test Event',
+        location: { virtual: false, city: 'NYC', country: 'USA' },
+        period: { date: '2026-01-01', fiscalYear: 'FY27', quarter: 'Q1' },
+        status: 'Completed',
+        sessions: opts.sessions.map(s => ({
+          presenter: { name: s.presenterName, role: 'Developer Advocate' },
+          badges: (s.badges || []).map(b => ({ name: b.name, link: 'x', totalEarned: b.totalEarned })),
+        })),
+        eventAttendees: (opts.attendeeIds || []).map(id => ({ attendeeId: id, engagement: 'premium' })),
+        badgedUsers: opts.badgedUsers || [],
+        report: { attendees: {} },
+      });
+      return result.insertedId;
+    }
+
+    it('excludes events with no sessions by the named presenter', async () => {
+      const eHasHer = await insertEventWithSessions({ sessions: [{ presenterName: 'Néstor Daza' }] });
+      const eOther = await insertEventWithSessions({ sessions: [{ presenterName: 'Diana Esteves' }] });
+
+      const events = await db.collection('events').find({ _id: { $in: [eHasHer, eOther] } }).toArray();
+      const filtered = await applyPresenterFilter(events as never, 'Néstor Daza');
+
+      expect(filtered.map(e => e._id!.toString())).toEqual([eHasHer.toString()]);
+    });
+
+    it('keeps multi-session event if at least one session is by the presenter', async () => {
+      const e = await insertEventWithSessions({
+        sessions: [
+          { presenterName: 'Néstor Daza' },
+          { presenterName: 'Diana Esteves' },
+        ],
+      });
+      const events = await db.collection('events').find({ _id: e }).toArray();
+      const filtered = await applyPresenterFilter(events as never, 'Néstor Daza');
+      expect(filtered).toHaveLength(1);
+    });
+
+    it('rescopes totalBadges to only presenter sessions', async () => {
+      const e = await insertEventWithSessions({
+        sessions: [
+          { presenterName: 'Néstor Daza', badges: [{ name: 'badge-a', totalEarned: 50 }] },
+          { presenterName: 'Diana Esteves', badges: [{ name: 'badge-b', totalEarned: 30 }] },
+        ],
+      });
+      const events = await db.collection('events').find({ _id: e }).toArray();
+      const filtered = await applyPresenterFilter(events as never, 'Néstor Daza');
+      expect(filtered[0].report?.attendees?.totalBadges).toBe(50);
+    });
+
+    it('filters badgedUsers to only badges from presenter sessions', async () => {
+      const e = await insertEventWithSessions({
+        sessions: [
+          { presenterName: 'Néstor Daza', badges: [{ name: 'badge-a', totalEarned: 1 }] },
+          { presenterName: 'Diana Esteves', badges: [{ name: 'badge-b', totalEarned: 1 }] },
+        ],
+        badgedUsers: [
+          { name: 'Alice', emails: ['alice@x.com'], badges: ['badge-a', 'badge-b'] },
+          { name: 'Bob', emails: ['bob@x.com'], badges: ['badge-b'] },
+        ],
+      });
+      const events = await db.collection('events').find({ _id: e }).toArray();
+      const filtered = await applyPresenterFilter(events as never, 'Néstor Daza');
+      // Bob disappears (no badge-a). Alice keeps only badge-a.
+      expect(filtered[0].badgedUsers).toEqual([
+        { name: 'Alice', emails: ['alice@x.com'], badges: ['badge-a'] },
+      ]);
+    });
+
+    it('recomputes badgedAttendees and badgesByAttendees against presenter badges only', async () => {
+      const alice = await insertAttendee('Alice', 'alice@x.com');
+      const bob = await insertAttendee('Bob', 'bob@x.com');
+      const e = await insertEventWithSessions({
+        sessions: [
+          { presenterName: 'Néstor Daza', badges: [{ name: 'badge-a', totalEarned: 1 }] },
+          { presenterName: 'Diana Esteves', badges: [{ name: 'badge-b', totalEarned: 1 }] },
+        ],
+        attendeeIds: [alice, bob],
+        badgedUsers: [
+          { name: 'Alice', emails: ['alice@x.com'], badges: ['badge-a'] },
+          { name: 'Bob', emails: ['bob@x.com'], badges: ['badge-b'] },
+        ],
+      });
+      const events = await db.collection('events').find({ _id: e }).toArray();
+      const filtered = await applyPresenterFilter(events as never, 'Néstor Daza');
+
+      // Only Alice earned a badge from Néstor's session.
+      expect(filtered[0].report?.attendees?.badgedAttendees).toBe(1);
+      expect(filtered[0].report?.attendees?.badgesByAttendees).toBe(1);
+    });
+
+    it('returns input unchanged when presenter is undefined', async () => {
+      const e = await insertEventWithSessions({ sessions: [{ presenterName: 'Diana Esteves' }] });
+      const events = await db.collection('events').find({ _id: e }).toArray();
+      const filtered = await applyPresenterFilter(events as never, undefined);
+      expect(filtered).toEqual(events);
     });
   });
 

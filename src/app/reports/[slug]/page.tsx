@@ -3,7 +3,7 @@ import { findReportBySlug } from '@/server/repositories/reportRepository';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkBreaks from 'remark-breaks';
-import { resolveScopeToEvents, aggregateAttendees, computeScopeStats } from '@/lib/report-scope';
+import { resolveScopeToEvents, applyPresenterFilter, aggregateAttendees, computeScopeStats } from '@/lib/report-scope';
 import { ReportDataSection } from '@/components/ReportDataSection';
 
 type PageParams = { params: Promise<{ slug: string }> };
@@ -25,7 +25,8 @@ export default async function PublicReportPage({ params }: PageParams) {
 
   let dataSection: { events: Awaited<ReturnType<typeof resolveScopeToEvents>>; stats: ReturnType<typeof computeScopeStats> } | null = null;
   if (report.scope) {
-    const events = await resolveScopeToEvents(report.scope);
+    const rawEvents = await resolveScopeToEvents(report.scope);
+    const events = await applyPresenterFilter(rawEvents, report.presenter);
     const attendees = await aggregateAttendees(events);
     dataSection = { events, stats: computeScopeStats(events, attendees) };
   }

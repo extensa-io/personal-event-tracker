@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { getDb } from '@/lib/db';
 import { IEnablementPlan } from '@/server/models/enablementPlan';
 import { IEvent } from '@/server/models/event';
-import { ScopePicker, PickerPlan, PickerEvent } from '@/components/ScopePicker';
+import { PickerPlan, PickerEvent } from '@/components/ScopePicker';
+import { NewReportForm } from '@/components/NewReportForm';
 
 export default async function NewReportPage() {
   const db = await getDb();
@@ -38,7 +39,7 @@ export default async function NewReportPage() {
         Pick the data scope. The system computes the aggregates and uses AI to draft a title, teaser, and report content. You can edit everything on the next screen before publishing.
       </p>
       <div className="max-w-3xl">
-        <ScopePicker plans={plans} events={events} fiscalYears={fiscalYears} />
+        <NewReportForm plans={plans} events={events} fiscalYears={fiscalYears} />
       </div>
     </>
   );

@@ -19,6 +19,8 @@ export interface IReport {
     label?: string;
   };
   scope?: ReportScope;
+  /** Optional presenter filter. Value is a PresenterName enum string. */
+  presenter?: string;
   createdAt: Date;
   updatedAt: Date;
 }

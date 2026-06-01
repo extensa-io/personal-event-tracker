@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { withAuthorization } from '@/lib/auth';
 import { Permissions } from '@/lib/permissions';
 import { findReportById, updateReport, deleteReport } from '@/server/repositories/reportRepository';
-import { normalizeScopeFromJson } from '@/lib/report-scope-parse';
+import { normalizeScopeFromJson, normalizePresenter } from '@/lib/report-scope-parse';
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -29,6 +29,13 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       updates.scope = normalized;
     } else {
       delete updates.scope;
+    }
+    if ('presenter' in body) {
+      const presenter = normalizePresenter(body.presenter);
+      if (presenter === null) {
+        return NextResponse.json({ error: 'unknown presenter' }, { status: 400 });
+      }
+      if (presenter === undefined) delete updates.presenter; else updates.presenter = presenter;
     }
 
     const report = await updateReport(id, updates);

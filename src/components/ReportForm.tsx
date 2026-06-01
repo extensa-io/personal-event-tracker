@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { IReport } from '@/server/models/report';
 import { WithId } from 'mongodb';
 import { ScopePicker, PickerPlan, PickerEvent, ScopeValue } from '@/components/ScopePicker';
+import { PresenterSelect } from '@/components/PresenterSelect';
 
 interface ReportFormProps {
   report?: WithId<IReport>;
@@ -51,6 +52,7 @@ export function ReportForm({ report, plans, events, fiscalYears }: ReportFormPro
   const [quarter, setQuarter] = useState(report?.period.quarter ?? '');
   const [periodLabel, setPeriodLabel] = useState(report?.period.label ?? '');
   const [scope, setScope] = useState<ScopeValue | null>(deriveInitialScope(report));
+  const [presenter, setPresenter] = useState(report?.presenter ?? '');
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(isEditing);
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -92,7 +94,7 @@ export function ReportForm({ report, plans, events, fiscalYears }: ReportFormPro
       const res = await fetch(`/api/reports/generate-${field}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ scope }),
+        body: JSON.stringify({ scope, ...(presenter ? { presenter } : {}) }),
       });
       if (!res.ok) {
         const data = await res.json();
@@ -132,6 +134,7 @@ export function ReportForm({ report, plans, events, fiscalYears }: ReportFormPro
         ...(periodLabel && { label: periodLabel }),
       },
       ...(scope ? { scope } : {}),
+      presenter: presenter || '',
     };
 
     try {
@@ -296,8 +299,8 @@ export function ReportForm({ report, plans, events, fiscalYears }: ReportFormPro
             initialFiscalYear={initialScope?.type === 'period' ? initialScope.fiscalYear : ''}
             initialQuarter={initialScope?.type === 'period' ? (initialScope.quarter ?? '') : ''}
             onChange={setScope}
-            embedded
           />
+          <PresenterSelect value={presenter} onChange={setPresenter} />
         </div>
 
         {/* Status + period */}
