@@ -3,7 +3,7 @@ import { findReportBySlug } from '@/server/repositories/reportRepository';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkBreaks from 'remark-breaks';
-import { resolveScopeToEvents, applyPresenterFilter, aggregateAttendees, computeScopeStats } from '@/lib/report-scope';
+import { resolveScopeToEvents, applyPresenterFilter, aggregateAttendees, computeScopeStats, aggregateBadges } from '@/lib/report-scope';
 import { ReportDataSection } from '@/components/ReportDataSection';
 
 type PageParams = { params: Promise<{ slug: string }> };
@@ -23,12 +23,13 @@ export default async function PublicReportPage({ params }: PageParams) {
   const periodLabel = report.period.label
     ?? [report.period.fiscalYear, report.period.quarter].filter(Boolean).join(' ');
 
-  let dataSection: { events: Awaited<ReturnType<typeof applyPresenterFilter>>; stats: ReturnType<typeof computeScopeStats> } | null = null;
+  let dataSection: { badges: ReturnType<typeof aggregateBadges>; stats: ReturnType<typeof computeScopeStats> } | null = null;
   if (report.scope) {
     const rawEvents = await resolveScopeToEvents(report.scope);
     const events = await applyPresenterFilter(rawEvents, report.presenter);
     const attendees = await aggregateAttendees(events);
-    dataSection = { events, stats: computeScopeStats(events, attendees) };
+    const badges = aggregateBadges(events, attendees, report.presenter);
+    dataSection = { badges, stats: computeScopeStats(events, attendees) };
   }
 
   return (
@@ -78,7 +79,7 @@ export default async function PublicReportPage({ params }: PageParams) {
         </article>
 
         {dataSection && (
-          <ReportDataSection events={dataSection.events} stats={dataSection.stats} />
+          <ReportDataSection badges={dataSection.badges} stats={dataSection.stats} />
         )}
 
         {/* Footer */}

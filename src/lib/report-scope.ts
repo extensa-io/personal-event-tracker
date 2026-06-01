@@ -202,6 +202,48 @@ export async function aggregateAttendees(events: WithId<IEvent>[]): Promise<IPla
   return result;
 }
 
+export interface BadgeStats {
+  name: string;
+  totalEarned: number;
+  badgedAttendees: number;
+}
+
+// Aggregate badge data across the scope, grouped by badge name.
+// totalEarned: sum of session.badges[i].totalEarned across all sessions
+//   visible on the (already presenter-filtered) events.
+// badgedAttendees: count of unique attendees in the aggregated set who earned
+//   this badge. Attendees deduped cross-event by aggregateAttendees upstream.
+export function aggregateBadges(
+  events: ScopedEvent[],
+  attendees: IPlanAttendee[],
+  presenter?: string
+): BadgeStats[] {
+  const totalEarned = new Map<string, number>();
+  for (const e of events) {
+    for (const s of (e.sessions || [])) {
+      if (presenter && s.presenter?.name !== presenter) continue;
+      for (const b of (s.badges || [])) {
+        if (!b.name) continue;
+        totalEarned.set(b.name, (totalEarned.get(b.name) ?? 0) + (b.totalEarned ?? 0));
+      }
+    }
+  }
+  const badgedAttendees = new Map<string, number>();
+  for (const a of attendees) {
+    for (const badge of a.badges) {
+      badgedAttendees.set(badge, (badgedAttendees.get(badge) ?? 0) + 1);
+    }
+  }
+  const allNames = new Set<string>([...totalEarned.keys(), ...badgedAttendees.keys()]);
+  return [...allNames]
+    .map(name => ({
+      name,
+      totalEarned: totalEarned.get(name) ?? 0,
+      badgedAttendees: badgedAttendees.get(name) ?? 0,
+    }))
+    .sort((a, b) => b.totalEarned - a.totalEarned || a.name.localeCompare(b.name));
+}
+
 export interface ScopeStats {
   uniqueAttendees: number;
   badgedUnique: number;
@@ -227,6 +269,7 @@ export interface ReportPromptContext {
     location: string;
     virtual: boolean;
     status: string;
+    planName: string | null;
     sessionCount: number;
     totalAttendees: number;
     badgedAttendees: number;
@@ -248,6 +291,7 @@ export async function buildPromptContext(
   const events = await applyPresenterFilter(rawEvents, presenter);
   const attendees = await aggregateAttendees(events);
   const stats = computeScopeStats(events, attendees);
+  const planByEventId = await resolvePlansForEvents(events.map(e => e._id!));
 
   const periodLabel = scope.type === 'period'
     ? [scope.fiscalYear, scope.quarter].filter(Boolean).join(' ')
@@ -264,6 +308,7 @@ export async function buildPromptContext(
       location: e.location.virtual ? 'Virtual' : `${e.location.city}, ${e.location.country}`,
       virtual: e.location.virtual,
       status: e.status,
+      planName: planByEventId.get(e._id!.toString()) ?? null,
       sessionCount: e.sessionCount,
       totalAttendees: e.report?.attendees?.total ?? 0,
       badgedAttendees: e.report?.attendees?.badgedAttendees ?? 0,
@@ -273,6 +318,24 @@ export async function buildPromptContext(
       betterEquipped: e.report?.betterEquipped ?? null,
     })),
   };
+}
+
+// Map each event _id to the name of the first enablement plan that contains
+// it. Events not assigned to any plan don't appear in the map.
+export async function resolvePlansForEvents(eventIds: ObjectId[]): Promise<Map<string, string>> {
+  if (eventIds.length === 0) return new Map();
+  const db = await getDb();
+  const plans = await db.collection<IEnablementPlan>('enablementPlans')
+    .find({ eventIds: { $in: eventIds } }, { projection: { name: 1, eventIds: 1 } })
+    .toArray();
+  const result = new Map<string, string>();
+  for (const plan of plans) {
+    for (const eid of plan.eventIds) {
+      const key = eid.toString();
+      if (!result.has(key)) result.set(key, plan.name);
+    }
+  }
+  return result;
 }
 
 export function computeScopeStats(
