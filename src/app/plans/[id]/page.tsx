@@ -112,7 +112,7 @@ export default async function PlanDetailPage({ params }: PageProps) {
               { label: 'Unique attendees',   value: planAttendees.length },
               { label: 'Badged (unique)',     value: badged },
               { label: 'Badges (attendees)', value: badgesFromAttendees },
-              { label: 'Badges (links)',      value: totalBadges },
+              { label: 'Badges',              value: totalBadges },
               { label: 'In-person',          value: inPerson },
               { label: 'Hybrid',             value: hybrid },
               { label: 'Multi-event',        value: multiEvent },

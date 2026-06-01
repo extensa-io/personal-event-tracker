@@ -9,13 +9,15 @@
 
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/db';
-import { IEvent, IPossibleMatch, IUnlinkedEarner } from '@/server/models/event';
+import { IEvent, IEventAttendee, IPossibleMatch, IUnlinkedEarner } from '@/server/models/event';
 import { IAttendee } from '@/server/models/attendee';
 import { findEventById, updateEvent } from '@/server/repositories/eventRepository';
 import { getBadgeStatsByUrls } from '@/server/repositories/skillsRepository';
 import {
   recalculateEngagementFromBadges,
   countBadgesFromAttendees,
+  upsertAttendee,
+  isMongoDBEmail,
 } from '@/server/repositories/attendeeRepository';
 import { recalculatePlansForEvent } from '@/lib/plans';
 import { normalizeEmail, findMatch } from '@/lib/fuzzyMatch';
@@ -77,6 +79,29 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
     (sum, s) => sum + (s.badges || []).reduce((bs, b) => bs + (b.totalEarned || 0), 0), 0
   );
 
+  // ── 2b. No roster? Materialize badge earners as attendees ──────────────────
+  // A roster import later will fully replace event.eventAttendees (see import-attendees route),
+  // so these synthetic entries are non-sticky.
+  let materializedFromBadges = false;
+  if (!event.eventAttendees?.length && badgedUsers.length > 0) {
+    const synthetic: IEventAttendee[] = [];
+    for (const bu of badgedUsers) {
+      const email = bu.emails.find(e => !isMongoDBEmail(e));
+      if (!email) continue;
+      const attendeeId = await upsertAttendee({
+        name: bu.name,
+        email,
+        company: '',
+        jobTitle: '',
+      });
+      synthetic.push({ attendeeId, engagement: 'premium' });
+    }
+    if (synthetic.length > 0) {
+      event.eventAttendees = synthetic;
+      materializedFromBadges = true;
+    }
+  }
+
   // ── 3. Recalculate engagement tiers ────────────────────────────────────────
   let updatedEventAttendees = event.eventAttendees;
 
@@ -110,6 +135,7 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
       ...event.report,
       attendees: {
         ...event.report?.attendees,
+        ...(materializedFromBadges ? { total: event.eventAttendees!.length } : {}),
         badgedAttendees,
         totalBadges,
         badgesByAttendees,

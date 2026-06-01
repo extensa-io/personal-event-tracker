@@ -103,7 +103,7 @@ export function PlanCard({ plan, userRole }: PlanCardProps) {
               </svg>
             </div>
             <div>
-              <p className="text-xs text-mongodb-slate">Badges (links)</p>
+              <p className="text-xs text-mongodb-slate">Badges</p>
               <p className="text-sm font-semibold text-mongodb-evergreen">{plan.stats.totalBadges}</p>
             </div>
           </div>
