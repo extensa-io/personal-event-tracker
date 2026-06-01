@@ -1,7 +1,31 @@
 import Link from 'next/link';
-import { ReportForm } from '@/components/ReportForm';
+import { getDb } from '@/lib/db';
+import { IEnablementPlan } from '@/server/models/enablementPlan';
+import { IEvent } from '@/server/models/event';
+import { ScopePicker, PickerPlan, PickerEvent } from '@/components/ScopePicker';
 
-export default function NewReportPage() {
+export default async function NewReportPage() {
+  const db = await getDb();
+  const [rawPlans, rawEvents] = await Promise.all([
+    db.collection<IEnablementPlan>('enablementPlans').find().sort({ createdAt: -1 }).toArray(),
+    db.collection<IEvent>('events').find({}, { projection: { name: 1, period: 1, location: 1 } }).sort({ 'period.date': -1 }).toArray(),
+  ]);
+
+  const plans: PickerPlan[] = rawPlans.map(p => ({
+    _id: p._id.toString(),
+    name: p.name,
+    eventIds: p.eventIds.map(id => id.toString()),
+  }));
+
+  const events: PickerEvent[] = rawEvents.map(e => ({
+    _id: e._id.toString(),
+    name: e.name,
+    period: { date: e.period.date, fiscalYear: e.period.fiscalYear, quarter: e.period.quarter },
+    location: { virtual: e.location.virtual, city: e.location.city, country: e.location.country },
+  }));
+
+  const fiscalYears = [...new Set(events.map(e => e.period.fiscalYear).filter(Boolean))].sort().reverse();
+
   return (
     <>
       <div className="flex items-center gap-4 mb-8">
@@ -10,7 +34,12 @@ export default function NewReportPage() {
         </Link>
         <h2 className="text-2xl font-bold text-mongodb-evergreen">New Report</h2>
       </div>
-      <ReportForm />
+      <p className="text-sm text-mongodb-slate mb-6 max-w-2xl">
+        Pick the data scope. The system computes the aggregates and uses AI to draft a title, teaser, and report content. You can edit everything on the next screen before publishing.
+      </p>
+      <div className="max-w-3xl">
+        <ScopePicker plans={plans} events={events} fiscalYears={fiscalYears} />
+      </div>
     </>
   );
 }

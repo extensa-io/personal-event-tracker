@@ -2,6 +2,10 @@ import { ObjectId } from 'mongodb';
 
 export type ReportStatus = 'draft' | 'published';
 
+export type ReportScope =
+  | { type: 'custom'; planIds: ObjectId[]; eventIds: ObjectId[] }
+  | { type: 'period'; fiscalYear: string; quarter?: string };
+
 export interface IReport {
   _id?: ObjectId;
   slug: string;
@@ -14,7 +18,7 @@ export interface IReport {
     quarter?: string;
     label?: string;
   };
-  linkedPlanIds?: ObjectId[];
+  scope?: ReportScope;
   createdAt: Date;
   updatedAt: Date;
 }

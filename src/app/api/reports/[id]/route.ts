@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { withAuthorization } from '@/lib/auth';
 import { Permissions } from '@/lib/permissions';
 import { findReportById, updateReport, deleteReport } from '@/server/repositories/reportRepository';
+import { normalizeScopeFromJson } from '@/lib/report-scope-parse';
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -18,7 +19,19 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
   return withAuthorization(request, Permissions.UPDATE, async () => {
     const { id } = await params;
     const body = await request.json();
-    const report = await updateReport(id, body);
+
+    const updates: Record<string, unknown> = { ...body };
+    if ('scope' in body && body.scope) {
+      const normalized = normalizeScopeFromJson(body.scope);
+      if (!normalized) {
+        return NextResponse.json({ error: 'invalid scope' }, { status: 400 });
+      }
+      updates.scope = normalized;
+    } else {
+      delete updates.scope;
+    }
+
+    const report = await updateReport(id, updates);
     if (!report) return NextResponse.json({ error: 'Report not found' }, { status: 404 });
     return NextResponse.json(report);
   });

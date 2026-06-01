@@ -1,0 +1,217 @@
+import { ObjectId, WithId } from 'mongodb';
+import { getDb } from '@/lib/db';
+import { IEvent } from '@/server/models/event';
+import { IAttendee } from '@/server/models/attendee';
+import { IEnablementPlan, IPlanAttendee } from '@/server/models/enablementPlan';
+import { ReportScope } from '@/server/models/report';
+
+export async function resolveScopeToEvents(scope: ReportScope): Promise<WithId<IEvent>[]> {
+  const db = await getDb();
+
+  if (scope.type === 'period') {
+    const filter: Record<string, unknown> = { 'period.fiscalYear': scope.fiscalYear };
+    if (scope.quarter) filter['period.quarter'] = scope.quarter;
+    return db.collection<IEvent>('events').find(filter).sort({ 'period.date': 1 }).toArray();
+  }
+
+  const planEventIds: ObjectId[] = [];
+  if (scope.planIds.length > 0) {
+    const plans = await db.collection<IEnablementPlan>('enablementPlans')
+      .find({ _id: { $in: scope.planIds.map(id => new ObjectId(id)) } })
+      .toArray();
+    for (const plan of plans) {
+      planEventIds.push(...plan.eventIds);
+    }
+  }
+
+  const allIds = [...planEventIds, ...scope.eventIds.map(id => new ObjectId(id))];
+  if (allIds.length === 0) return [];
+
+  const seen = new Set<string>();
+  const uniqueIds = allIds.filter(id => {
+    const key = id.toString();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+
+  return db.collection<IEvent>('events')
+    .find({ _id: { $in: uniqueIds } })
+    .sort({ 'period.date': 1 })
+    .toArray();
+}
+
+// Cross-event attendee aggregation. Mirrors recalculatePlanAttendees in
+// src/lib/plans.ts but operates on an arbitrary event set, so a person who
+// shows up in two events counts once.
+export async function aggregateAttendees(events: WithId<IEvent>[]): Promise<IPlanAttendee[]> {
+  if (events.length === 0) return [];
+
+  const db = await getDb();
+  const eventIsVirtual = new Map(events.map(e => [e._id!.toString(), e.location.virtual]));
+
+  const allAttendeeIdStrs = new Set<string>();
+  for (const event of events) {
+    for (const ea of (event.eventAttendees || [])) {
+      allAttendeeIdStrs.add(ea.attendeeId.toString());
+    }
+  }
+
+  const allAttendeeIds = [...allAttendeeIdStrs].map(id => new ObjectId(id));
+  const attendeeDocs = allAttendeeIds.length > 0
+    ? await db.collection<IAttendee>('attendees').find({ _id: { $in: allAttendeeIds } }).toArray()
+    : [];
+
+  const attendeeById = new Map(attendeeDocs.map(a => [a._id!.toString(), a]));
+
+  const attendeeIdByEmail = new Map<string, string>();
+  for (const a of attendeeDocs) {
+    for (const email of a.emails) {
+      attendeeIdByEmail.set(email.toLowerCase(), a._id!.toString());
+    }
+  }
+
+  const attendeeEventIds = new Map<string, Set<string>>();
+  const attendeeBadges = new Map<string, Set<string>>();
+
+  for (const event of events) {
+    const eventId = event._id!.toString();
+    for (const ea of (event.eventAttendees || [])) {
+      const aid = ea.attendeeId.toString();
+      if (!attendeeEventIds.has(aid)) attendeeEventIds.set(aid, new Set());
+      attendeeEventIds.get(aid)!.add(eventId);
+    }
+    for (const bu of (event.badgedUsers || [])) {
+      let aid: string | undefined;
+      for (const email of bu.emails) {
+        aid = attendeeIdByEmail.get(email.toLowerCase());
+        if (aid) break;
+      }
+      if (!aid) continue;
+      if (!attendeeBadges.has(aid)) attendeeBadges.set(aid, new Set());
+      for (const badge of bu.badges) {
+        attendeeBadges.get(aid)!.add(badge);
+      }
+    }
+  }
+
+  const result: IPlanAttendee[] = [];
+  for (const [aid, eventIdSet] of attendeeEventIds) {
+    const attendee = attendeeById.get(aid);
+    if (!attendee) continue;
+
+    const badges = [...(attendeeBadges.get(aid) || [])];
+    const eventCount = eventIdSet.size;
+    const badgeCount = badges.length;
+    const score = (eventCount > 0 ? 1 + eventCount : 0) + (badgeCount > 0 ? 2 + badgeCount : 0);
+    const hasVirtual = [...eventIdSet].some(eid => eventIsVirtual.get(eid) === true);
+    const hasInPerson = [...eventIdSet].some(eid => eventIsVirtual.get(eid) === false);
+
+    result.push({
+      attendeeId: new ObjectId(aid),
+      name: attendee.name,
+      email: attendee.emails[0] || '',
+      eventIds: [...eventIdSet].map(id => new ObjectId(id)),
+      badges,
+      score,
+      hybrid: hasVirtual && hasInPerson,
+    });
+  }
+
+  result.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  return result;
+}
+
+export interface ScopeStats {
+  uniqueAttendees: number;
+  badgedUnique: number;
+  totalBadges: number;
+  inPerson: number;
+  hybrid: number;
+  multiEvent: number;
+  npsAvg: number | null;
+  csatAvg: number | null;
+  betterEquippedAvg: number | null;
+  eventCount: number;
+}
+
+export interface ReportPromptContext {
+  scopeKind: 'custom' | 'period';
+  periodLabel: string;
+  stats: ScopeStats;
+  events: Array<{
+    name: string;
+    date: string;
+    location: string;
+    virtual: boolean;
+    status: string;
+    totalAttendees: number;
+    badgedAttendees: number;
+    totalBadges: number;
+    nps: number | null;
+    csat: number | null;
+    betterEquipped: number | null;
+  }>;
+}
+
+// Build the JSON-serializable context handed to the LLM. Intentionally
+// excludes attendee names/emails — only aggregates and event-level data.
+export async function buildPromptContext(
+  scope: ReportScope,
+  periodHint?: { fiscalYear?: string; quarter?: string; label?: string }
+): Promise<ReportPromptContext> {
+  const events = await resolveScopeToEvents(scope);
+  const attendees = await aggregateAttendees(events);
+  const stats = computeScopeStats(events, attendees);
+
+  const periodLabel = scope.type === 'period'
+    ? [scope.fiscalYear, scope.quarter].filter(Boolean).join(' ')
+    : (periodHint?.label ?? ([periodHint?.fiscalYear, periodHint?.quarter].filter(Boolean).join(' ') || 'Custom selection'));
+
+  return {
+    scopeKind: scope.type,
+    periodLabel,
+    stats,
+    events: events.map(e => ({
+      name: e.name,
+      date: e.period.date,
+      location: e.location.virtual ? 'Virtual' : `${e.location.city}, ${e.location.country}`,
+      virtual: e.location.virtual,
+      status: e.status,
+      totalAttendees: e.report?.attendees?.total ?? 0,
+      badgedAttendees: e.report?.attendees?.badgedAttendees ?? 0,
+      totalBadges: e.report?.attendees?.totalBadges ?? 0,
+      nps: e.report?.nps ?? null,
+      csat: e.report?.csat ?? null,
+      betterEquipped: e.report?.betterEquipped ?? null,
+    })),
+  };
+}
+
+export function computeScopeStats(
+  events: WithId<IEvent>[],
+  attendees: IPlanAttendee[]
+): ScopeStats {
+  const totalBadges = events.reduce((s, e) => s + (e.report?.attendees?.totalBadges ?? 0), 0);
+
+  const avg = (vals: number[]) =>
+    vals.length > 0 ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
+  const npsVals = events.map(e => e.report?.nps).filter((v): v is number => typeof v === 'number' && v > 0);
+  const csatVals = events.map(e => e.report?.csat).filter((v): v is number => typeof v === 'number' && v > 0);
+  const beVals = events.map(e => e.report?.betterEquipped).filter((v): v is number => typeof v === 'number' && v > 0);
+
+  return {
+    uniqueAttendees: attendees.length,
+    badgedUnique: attendees.filter(a => a.badges.length > 0).length,
+    totalBadges,
+    inPerson: attendees.filter(a => a.hybrid || a.eventIds.some(eid =>
+      events.find(e => e._id!.toString() === eid.toString())?.location.virtual === false
+    )).length,
+    hybrid: attendees.filter(a => a.hybrid).length,
+    multiEvent: attendees.filter(a => a.eventIds.length > 1).length,
+    npsAvg: avg(npsVals),
+    csatAvg: avg(csatVals),
+    betterEquippedAvg: avg(beVals),
+    eventCount: events.length,
+  };
+}

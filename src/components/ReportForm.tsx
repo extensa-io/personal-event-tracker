@@ -4,9 +4,13 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { IReport } from '@/server/models/report';
 import { WithId } from 'mongodb';
+import { ScopePicker, PickerPlan, PickerEvent, ScopeValue } from '@/components/ScopePicker';
 
 interface ReportFormProps {
   report?: WithId<IReport>;
+  plans: PickerPlan[];
+  events: PickerEvent[];
+  fiscalYears: string[];
 }
 
 function toSlug(title: string) {
@@ -17,7 +21,24 @@ function toSlug(title: string) {
     .replace(/\s+/g, '-');
 }
 
-export function ReportForm({ report }: ReportFormProps) {
+function deriveInitialScope(report: WithId<IReport> | undefined): ScopeValue | null {
+  if (!report?.scope) return null;
+  if (report.scope.type === 'custom') {
+    // After JSON serialization, ObjectIds become hex strings.
+    return {
+      type: 'custom',
+      planIds: (report.scope.planIds as unknown as string[]).map(String),
+      eventIds: (report.scope.eventIds as unknown as string[]).map(String),
+    };
+  }
+  return {
+    type: 'period',
+    fiscalYear: report.scope.fiscalYear,
+    ...(report.scope.quarter ? { quarter: report.scope.quarter } : {}),
+  };
+}
+
+export function ReportForm({ report, plans, events, fiscalYears }: ReportFormProps) {
   const router = useRouter();
   const isEditing = !!report;
 
@@ -29,13 +50,14 @@ export function ReportForm({ report }: ReportFormProps) {
   const [fiscalYear, setFiscalYear] = useState(report?.period.fiscalYear ?? '');
   const [quarter, setQuarter] = useState(report?.period.quarter ?? '');
   const [periodLabel, setPeriodLabel] = useState(report?.period.label ?? '');
+  const [scope, setScope] = useState<ScopeValue | null>(deriveInitialScope(report));
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(isEditing);
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [isGeneratingTeaser, setIsGeneratingTeaser] = useState(false);
+  const [regenerating, setRegenerating] = useState<'title' | 'teaser' | 'content' | null>(null);
 
   const publicUrl = typeof window !== 'undefined'
     ? `${window.location.origin}/reports/${report?.slug ?? slug}`
@@ -59,26 +81,31 @@ export function ReportForm({ report }: ReportFormProps) {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleGenerateTeaser = async () => {
-    if (!content.trim()) return;
-    setIsGeneratingTeaser(true);
+  const regenerateField = async (field: 'title' | 'teaser' | 'content') => {
+    if (!scope) {
+      setError('Set a data scope before regenerating.');
+      return;
+    }
+    setRegenerating(field);
     setError(null);
     try {
-      const res = await fetch('/api/reports/generate-teaser', {
+      const res = await fetch(`/api/reports/generate-${field}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content }),
+        body: JSON.stringify({ scope }),
       });
       if (!res.ok) {
         const data = await res.json();
-        throw new Error(data.error ?? 'Failed to generate teaser');
+        throw new Error(data.error ?? `Failed to regenerate ${field}`);
       }
       const data = await res.json();
-      setTeaser(data.teaser);
+      if (field === 'title') setTitle(data.title);
+      else if (field === 'teaser') setTeaser(data.teaser);
+      else if (field === 'content') setContent(data.content);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to generate teaser');
+      setError(err instanceof Error ? err.message : `Failed to regenerate ${field}`);
     } finally {
-      setIsGeneratingTeaser(false);
+      setRegenerating(null);
     }
   };
 
@@ -104,6 +131,7 @@ export function ReportForm({ report }: ReportFormProps) {
         ...(quarter && { quarter }),
         ...(periodLabel && { label: periodLabel }),
       },
+      ...(scope ? { scope } : {}),
     };
 
     try {
@@ -142,12 +170,17 @@ export function ReportForm({ report }: ReportFormProps) {
     }
   };
 
+  const initialScope = deriveInitialScope(report);
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
       {/* Main form */}
       <div className="lg:col-span-2 space-y-6">
         <div>
-          <label className="block text-sm font-medium text-mongodb-evergreen mb-1">Title</label>
+          <div className="flex items-center justify-between mb-1">
+            <label className="text-sm font-medium text-mongodb-evergreen">Title</label>
+            <RegenButton field="title" busy={regenerating === 'title'} onClick={() => regenerateField('title')} disabled={!scope} />
+          </div>
           <input
             type="text"
             value={title}
@@ -174,48 +207,30 @@ export function ReportForm({ report }: ReportFormProps) {
         <div>
           <div className="flex items-center justify-between mb-1">
             <label className="text-sm font-medium text-mongodb-evergreen">Teaser</label>
-            <button
-              type="button"
-              onClick={handleGenerateTeaser}
-              disabled={isGeneratingTeaser || !content.trim()}
-              className="text-xs text-mongodb-forest hover:text-mongodb-evergreen transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
-            >
-              {isGeneratingTeaser ? (
-                <>
-                  <svg className="w-3 h-3 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                  </svg>
-                  Generating...
-                </>
-              ) : (
-                <>
-                  <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                  </svg>
-                  Generate from content
-                </>
-              )}
-            </button>
+            <RegenButton field="teaser" busy={regenerating === 'teaser'} onClick={() => regenerateField('teaser')} disabled={!scope} />
           </div>
-          <p className="text-xs text-mongodb-slate mb-2">Shared alongside the link. Paste content first, then generate.</p>
+          <p className="text-xs text-mongodb-slate mb-2">Shared alongside the link. Regenerate pulls fresh data only; your edits are kept until you click.</p>
           <textarea
             value={teaser}
             onChange={e => setTeaser(e.target.value)}
             rows={4}
             className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-mongodb-green resize-none"
-            placeholder="Paste content above, then click Generate — or write your own."
+            placeholder="Two to four sentences leading with specific numbers."
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-mongodb-evergreen mb-1">Content</label>
-          <p className="text-xs text-mongodb-slate mb-2">Markdown supported. Tables, bold, headers, blockquotes all render.</p>
+          <div className="flex items-center justify-between mb-1">
+            <label className="text-sm font-medium text-mongodb-evergreen">Content</label>
+            <RegenButton field="content" busy={regenerating === 'content'} onClick={() => regenerateField('content')} disabled={!scope} />
+          </div>
+          <p className="text-xs text-mongodb-slate mb-2">Markdown supported. Regenerate replaces the entire content from the current scope.</p>
           <textarea
             value={content}
             onChange={e => setContent(e.target.value)}
             rows={28}
             className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-mongodb-green resize-y"
-            placeholder="## Executive Summary&#10;&#10;Over FY27 Q1..."
+            placeholder="## Executive Summary..."
           />
         </div>
 
@@ -268,6 +283,23 @@ export function ReportForm({ report }: ReportFormProps) {
 
       {/* Sidebar */}
       <div className="space-y-6">
+        {/* Data scope */}
+        <div className="bg-white rounded-xl border border-gray-200 p-5 space-y-4">
+          <h3 className="text-sm font-semibold text-mongodb-evergreen">Data scope</h3>
+          <ScopePicker
+            plans={plans}
+            events={events}
+            fiscalYears={fiscalYears}
+            initialMode={initialScope?.type ?? 'period'}
+            initialPlanIds={initialScope?.type === 'custom' ? initialScope.planIds : []}
+            initialEventIds={initialScope?.type === 'custom' ? initialScope.eventIds : []}
+            initialFiscalYear={initialScope?.type === 'period' ? initialScope.fiscalYear : ''}
+            initialQuarter={initialScope?.type === 'period' ? (initialScope.quarter ?? '') : ''}
+            onChange={setScope}
+            embedded
+          />
+        </div>
+
         {/* Status + period */}
         <div className="bg-white rounded-xl border border-gray-200 p-5 space-y-4">
           <h3 className="text-sm font-semibold text-mongodb-evergreen">Settings</h3>
@@ -353,5 +385,33 @@ export function ReportForm({ report }: ReportFormProps) {
         )}
       </div>
     </div>
+  );
+}
+
+function RegenButton({ field, busy, onClick, disabled }: { field: string; busy: boolean; onClick: () => void; disabled: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={busy || disabled}
+      title={disabled ? 'Set a data scope first' : `Regenerate ${field} from scope data`}
+      className="text-xs text-mongodb-forest hover:text-mongodb-evergreen transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
+    >
+      {busy ? (
+        <>
+          <svg className="w-3 h-3 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          Regenerating...
+        </>
+      ) : (
+        <>
+          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          Regenerate
+        </>
+      )}
+    </button>
   );
 }

@@ -3,6 +3,8 @@ import { findReportBySlug } from '@/server/repositories/reportRepository';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkBreaks from 'remark-breaks';
+import { resolveScopeToEvents, aggregateAttendees, computeScopeStats } from '@/lib/report-scope';
+import { ReportDataSection } from '@/components/ReportDataSection';
 
 type PageParams = { params: Promise<{ slug: string }> };
 
@@ -20,6 +22,13 @@ export default async function PublicReportPage({ params }: PageParams) {
 
   const periodLabel = report.period.label
     ?? [report.period.fiscalYear, report.period.quarter].filter(Boolean).join(' ');
+
+  let dataSection: { events: Awaited<ReturnType<typeof resolveScopeToEvents>>; stats: ReturnType<typeof computeScopeStats> } | null = null;
+  if (report.scope) {
+    const events = await resolveScopeToEvents(report.scope);
+    const attendees = await aggregateAttendees(events);
+    dataSection = { events, stats: computeScopeStats(events, attendees) };
+  }
 
   return (
     <div className="min-h-screen bg-mongodb-mist">
@@ -66,6 +75,10 @@ export default async function PublicReportPage({ params }: PageParams) {
             {report.content}
           </ReactMarkdown>
         </article>
+
+        {dataSection && (
+          <ReportDataSection events={dataSection.events} stats={dataSection.stats} />
+        )}
 
         {/* Footer */}
         <div className="mt-16 pt-8 border-t border-gray-200">

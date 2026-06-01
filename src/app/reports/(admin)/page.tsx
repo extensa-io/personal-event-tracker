@@ -5,8 +5,20 @@ import { canCreateContent } from '@/lib/client/permissions';
 import { WithId } from 'mongodb';
 import { IReport } from '@/server/models/report';
 
+function scopeSummary(report: WithId<IReport>): string | null {
+  if (!report.scope) return null;
+  if (report.scope.type === 'period') {
+    return [report.scope.fiscalYear, report.scope.quarter].filter(Boolean).join(' ');
+  }
+  const parts: string[] = [];
+  if (report.scope.planIds.length > 0) parts.push(`${report.scope.planIds.length} plan${report.scope.planIds.length !== 1 ? 's' : ''}`);
+  if (report.scope.eventIds.length > 0) parts.push(`${report.scope.eventIds.length} event${report.scope.eventIds.length !== 1 ? 's' : ''}`);
+  return parts.join(' + ') || 'custom';
+}
+
 function ReportCard({ report, canEdit }: { report: WithId<IReport>; canEdit: boolean }) {
   const periodLabel = report.period.label ?? [report.period.fiscalYear, report.period.quarter].filter(Boolean).join(' ');
+  const scope = scopeSummary(report);
 
   return (
     <div className="bg-white rounded-xl border border-gray-200 p-6">
@@ -32,7 +44,12 @@ function ReportCard({ report, canEdit }: { report: WithId<IReport>; canEdit: boo
               {report.status}
             </span>
           </div>
-          <p className="text-xs text-mongodb-slate mb-3">{periodLabel}</p>
+          <div className="flex items-center gap-2 mb-3">
+            <p className="text-xs text-mongodb-slate">{periodLabel}</p>
+            {scope && (
+              <span className="text-xs px-2 py-0.5 bg-mongodb-mint text-mongodb-forest rounded-full">{scope}</span>
+            )}
+          </div>
           <p className="text-sm text-gray-600 line-clamp-2">{report.teaser}</p>
         </div>
         {canEdit && (
