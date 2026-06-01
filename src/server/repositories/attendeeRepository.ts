@@ -141,3 +141,18 @@ export async function countBadgesFromAttendees(
     .filter(u => u.emails.some(e => attendeeEmails.has(e.toLowerCase())))
     .reduce((sum, u) => sum + u.badges.length, 0);
 }
+
+// Unique attendees who earned ≥1 badge. Uses email intersection — independent
+// of engagement tier so virtual-Zoom-premium attendees who never earned a badge
+// don't get counted.
+export async function countAttendeesWithBadges(
+  eventAttendees: IEventAttendee[],
+  badgedUsers: { emails: string[] }[]
+): Promise<number> {
+  if (!eventAttendees?.length || !badgedUsers?.length) return 0;
+  const db = await getDb();
+  const ids = eventAttendees.map(a => new ObjectId(a.attendeeId));
+  const docs = await db.collection<IAttendee>(COLLECTION).find({ _id: { $in: ids } }).toArray();
+  const badgedEmails = new Set(badgedUsers.flatMap(u => u.emails.map(e => e.toLowerCase())));
+  return docs.filter(a => a.emails.some(e => badgedEmails.has(e.toLowerCase()))).length;
+}

@@ -16,6 +16,7 @@ import { getBadgeStatsByUrls } from '@/server/repositories/skillsRepository';
 import {
   recalculateEngagementFromBadges,
   countBadgesFromAttendees,
+  countAttendeesWithBadges,
   upsertAttendee,
   isMongoDBEmail,
 } from '@/server/repositories/attendeeRepository';
@@ -115,9 +116,11 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
     }
   }
 
+  // Count attendees by email-intersection with badge earners, not by engagement
+  // tier — virtual events can have Zoom-premium attendees who never earned a badge.
   const badgedAttendees = updatedEventAttendees?.length
-    ? updatedEventAttendees.filter(a => a.engagement === 'premium').length
-    : badgedUsers.length;
+    ? await countAttendeesWithBadges(updatedEventAttendees, badgedUsers)
+    : 0;
 
   const badgesByAttendees = await countBadgesFromAttendees(event.eventAttendees ?? [], badgedUsers);
 
