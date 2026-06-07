@@ -7,12 +7,16 @@ interface FiltersDropdownProps {
   fiscalYears: string[];
   selectedFY: string;
   selectedQuarter: string;
+  presenters?: string[];
+  selectedPresenter?: string;
 }
 
 export function FiltersDropdown({
   fiscalYears,
   selectedFY,
   selectedQuarter,
+  presenters,
+  selectedPresenter = 'All',
 }: FiltersDropdownProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -20,8 +24,8 @@ export function FiltersDropdown({
 
   const updateFilter = (key: string, value: string) => {
     const params = new URLSearchParams(searchParams.toString());
-    if (value === 'All' && key === 'q') {
-      params.delete('q');
+    if (value === 'All' && (key === 'q' || key === 'presenter')) {
+      params.delete(key);
     } else {
       params.set(key, value);
     }
@@ -66,6 +70,27 @@ export function FiltersDropdown({
           ))}
         </select>
       </div>
+
+      {presenters && (
+        <div>
+          <label htmlFor="presenter" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
+            Presenter
+          </label>
+          <select
+            id="presenter"
+            value={selectedPresenter}
+            onChange={(e) => updateFilter('presenter', e.target.value)}
+            className="block w-56 px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen font-medium focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent transition-shadow cursor-pointer"
+          >
+            <option value="All">All</option>
+            {presenters.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
     </div>
   );
 }

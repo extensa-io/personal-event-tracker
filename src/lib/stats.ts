@@ -10,6 +10,15 @@ export interface PresenterStats {
   badgedAttendees: number;
 }
 
+export interface SessionDetail {
+  eventId: string;
+  eventName: string;
+  eventDate: string;
+  presentationName: string;
+  badges: { name: string; totalEarned: number }[];
+  totalBadges: number;
+}
+
 export interface EventStats {
   nps: number;
   csat: number;
@@ -21,11 +30,14 @@ export interface EventStats {
   };
   eventCount: number;
   presenterStats: PresenterStats[];
+  sessionDetails?: SessionDetail[];
+  selectedPresenter?: string;
 }
 
 export async function getEventStats(
   fiscalYear: string,
-  quarter?: string
+  quarter?: string,
+  presenter?: string
 ): Promise<EventStats> {
   const db = await getDb();
 
@@ -42,6 +54,8 @@ export async function getEventStats(
     .find(filter)
     .toArray();
 
+  const presenterFilter = presenter && presenter !== 'All' ? presenter : undefined;
+
   if (events.length === 0) {
     return {
       nps: 0,
@@ -54,6 +68,7 @@ export async function getEventStats(
       },
       eventCount: 0,
       presenterStats: [],
+      ...(presenterFilter ? { sessionDetails: [], selectedPresenter: presenterFilter } : {}),
     };
   }
 
@@ -77,6 +92,8 @@ export async function getEventStats(
     badgedAttendees: number;
     countedEventIds: Set<string>;
   }>();
+
+  const sessionDetails: SessionDetail[] = [];
 
   for (const event of events) {
     const report = event.report;
@@ -115,6 +132,28 @@ export async function getEventStats(
       for (const session of event.sessions) {
         if (session.presenter && session.presenter.name) {
           const presenterName = session.presenter.name;
+
+          // Calculate total badges for this session
+          const badges: { name: string; totalEarned: number }[] =
+            session.badges && Array.isArray(session.badges)
+              ? session.badges.map((b: { name?: string; totalEarned?: number }) => ({
+                  name: b.name || '',
+                  totalEarned: b.totalEarned || 0,
+                }))
+              : [];
+          const sessionBadges = badges.reduce((sum, b) => sum + b.totalEarned, 0);
+
+          if (presenterFilter && presenterName === presenterFilter) {
+            sessionDetails.push({
+              eventId,
+              eventName: event.name || '',
+              eventDate: event.period?.date || '',
+              presentationName: session.presentation?.name || '',
+              badges,
+              totalBadges: sessionBadges,
+            });
+          }
+
           const existing = presenterMap.get(presenterName) || {
             role: session.presenter.role || '',
             sessionCount: 0,
@@ -125,15 +164,7 @@ export async function getEventStats(
           };
 
           existing.sessionCount++;
-
-          // Calculate total badges for this session
-          if (session.badges && Array.isArray(session.badges)) {
-            const sessionBadges = session.badges.reduce(
-              (sum: number, badge: { totalEarned?: number }) => sum + (badge.totalEarned || 0),
-              0
-            );
-            existing.totalBadges += sessionBadges;
-          }
+          existing.totalBadges += sessionBadges;
 
           // Sum attendees once per unique event for this presenter
           if (eventId && !existing.countedEventIds.has(eventId)) {
@@ -174,5 +205,13 @@ export async function getEventStats(
     },
     eventCount: events.length,
     presenterStats,
+    ...(presenterFilter
+      ? {
+          selectedPresenter: presenterFilter,
+          sessionDetails: sessionDetails.sort((a, b) =>
+            (b.eventDate || '').localeCompare(a.eventDate || '')
+          ),
+        }
+      : {}),
   };
 }

@@ -1,14 +1,18 @@
 import { Suspense } from 'react';
+import Link from 'next/link';
 import { getCurrentFiscalYear, getFiscalYearOptions } from '@/lib/fiscal-year';
 import { FiltersDropdown } from '@/components/FiltersDropdown';
 import { getEventStats } from '@/lib/stats';
+import { PresenterName } from '@/server/models/enums';
+
+const PRESENTERS = Object.values(PresenterName).sort((a, b) => a.localeCompare(b));
 
 interface PageProps {
-  searchParams: Promise<{ fy?: string; q?: string }>;
+  searchParams: Promise<{ fy?: string; q?: string; presenter?: string }>;
 }
 
-async function StatsContent({ fy, quarter }: { fy: string; quarter: string }) {
-  const stats = await getEventStats(fy, quarter);
+async function StatsContent({ fy, quarter, presenter }: { fy: string; quarter: string; presenter: string }) {
+  const stats = await getEventStats(fy, quarter, presenter);
 
   return (
     <div className="space-y-6">
@@ -122,8 +126,96 @@ async function StatsContent({ fy, quarter }: { fy: string; quarter: string }) {
         </div>
       </div>
 
+      {/* Session details for a selected presenter */}
+      {stats.selectedPresenter && stats.sessionDetails && (
+        <div>
+          <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-4">
+            Sessions by {stats.selectedPresenter}
+          </h2>
+          {stats.sessionDetails.length === 0 ? (
+            <div className="bg-white rounded-xl p-6 border border-gray-100 text-mongodb-slate text-sm">
+              No sessions by {stats.selectedPresenter} match the selected filters.
+            </div>
+          ) : (
+            <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-gray-200">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-mongodb-slate uppercase tracking-wider">
+                        Date
+                      </th>
+                      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-mongodb-slate uppercase tracking-wider">
+                        Event
+                      </th>
+                      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-mongodb-slate uppercase tracking-wider">
+                        Presentation
+                      </th>
+                      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-mongodb-slate uppercase tracking-wider">
+                        Badges
+                      </th>
+                      <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-mongodb-slate uppercase tracking-wider">
+                        Total Badges
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white divide-y divide-gray-200">
+                    {stats.sessionDetails.map((s, i) => (
+                      <tr key={`${s.eventId}-${i}`} className="hover:bg-gray-50 transition-colors">
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-mongodb-slate">
+                          {s.eventDate}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-mongodb-evergreen">
+                          {s.eventId ? (
+                            <Link href={`/events/${s.eventId}`} className="hover:underline">
+                              {s.eventName}
+                            </Link>
+                          ) : (
+                            s.eventName
+                          )}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-mongodb-evergreen">
+                          {s.presentationName}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-mongodb-slate">
+                          {s.badges.length === 0 ? (
+                            <span className="text-mongodb-slate/60">—</span>
+                          ) : (
+                            <ul className="space-y-0.5">
+                              {s.badges.map((b, bi) => (
+                                <li key={bi}>
+                                  <span className="text-mongodb-evergreen">{b.name}</span>
+                                  <span className="text-mongodb-slate"> · {b.totalEarned.toLocaleString()}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-mongodb-evergreen font-medium">
+                          {s.totalBadges.toLocaleString()}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="bg-gray-50">
+                    <tr>
+                      <td colSpan={4} className="px-6 py-3 text-right text-xs font-semibold text-mongodb-slate uppercase tracking-wider">
+                        Total
+                      </td>
+                      <td className="px-6 py-3 text-right text-sm font-semibold text-mongodb-evergreen">
+                        {stats.sessionDetails.reduce((sum, s) => sum + s.totalBadges, 0).toLocaleString()}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Presenter Statistics */}
-      {stats.presenterStats.length > 0 && (
+      {!stats.selectedPresenter && stats.presenterStats.length > 0 && (
         <div>
           <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-4">Session Statistics by Presenter</h2>
           <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
@@ -219,6 +311,7 @@ export default async function StatsPage({ searchParams }: PageProps) {
   const defaultFY = getCurrentFiscalYear();
   const selectedFY = params.fy || defaultFY;
   const selectedQuarter = params.q || 'All';
+  const selectedPresenter = params.presenter || 'All';
 
   return (
     <>
@@ -233,6 +326,8 @@ export default async function StatsPage({ searchParams }: PageProps) {
             fiscalYears={fiscalYears}
             selectedFY={selectedFY}
             selectedQuarter={selectedQuarter}
+            presenters={PRESENTERS}
+            selectedPresenter={selectedPresenter}
           />
         </Suspense>
       </div>
@@ -242,7 +337,7 @@ export default async function StatsPage({ searchParams }: PageProps) {
           <div className="text-center py-12 text-mongodb-slate">Loading statistics...</div>
         }
       >
-        <StatsContent fy={selectedFY} quarter={selectedQuarter} />
+        <StatsContent fy={selectedFY} quarter={selectedQuarter} presenter={selectedPresenter} />
       </Suspense>
     </>
   );
