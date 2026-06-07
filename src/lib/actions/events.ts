@@ -50,7 +50,7 @@ export type EventFormData = {
   };
   files?: { name: string; link: string }[];
   sessions?: {
-    presentation: { name: string };
+    presentation: { _id?: string; name: string };
     presenter: { name: string; role: string };
     link: string;
     badges: unknown[];
@@ -113,7 +113,7 @@ export async function createEvent(data: EventFormData) {
       },
     },
     files: data.files || [],
-    sessions: data.sessions || [],
+    sessions: normalizeSessionPresentations(data.sessions) || [],
     badgedUsers: badgedUsers.length > 0 ? badgedUsers : undefined,
   };
 
@@ -176,6 +176,7 @@ export async function updateEvent(id: string, data: EventFormData) {
 
   const updatedData = {
     ...data,
+    sessions: normalizeSessionPresentations(data.sessions) || [],
     report: {
       ...(data.report || {
         nps: 0,
@@ -206,6 +207,17 @@ export async function updateEvent(id: string, data: EventFormData) {
   redirect('/');
 }
 
+function normalizeSessionPresentations(sessions: EventFormData['sessions']): EventFormData['sessions'] {
+  if (!sessions) return sessions;
+  return sessions.map(s => ({
+    ...s,
+    presentation: {
+      ...s.presentation,
+      ...(s.presentation._id ? { _id: new ObjectId(s.presentation._id) as unknown as string } : {}),
+    },
+  }));
+}
+
 function collectBadgeLinks(sessions: EventFormData['sessions']): { name: string; link: string }[] {
   const links: { name: string; link: string }[] = [];
   for (const session of sessions || []) {
@@ -233,8 +245,20 @@ export async function getEventById(id: string) {
 
   if (!event) return null;
 
+  const sessions = (event.sessions || []).map(s => ({
+    ...s,
+    _id: s._id ? s._id.toString() : undefined,
+    presentation: s.presentation
+      ? {
+          ...s.presentation,
+          _id: s.presentation._id ? s.presentation._id.toString() : undefined,
+        }
+      : s.presentation,
+  }));
+
   return {
     ...event,
     _id: event._id.toString(),
+    sessions,
   };
 }

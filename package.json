@@ -19,6 +19,7 @@
     "check-user": "npx tsx src/scripts/checkUserRole.ts",
     "snapshot-stats": "npx tsx src/scripts/snapshotStats.ts",
     "migrate-data-model": "npx tsx src/scripts/migrateDataModel.ts",
+    "unify-presentations": "npx tsx src/scripts/unifyPresentations.ts",
     "backfill-badge-attendees": "npx tsx src/scripts/backfillBadgeAttendees.ts",
     "resync-all-events": "npx tsx src/scripts/resyncAllEvents.ts",
     "resync-report-content": "npx tsx src/scripts/resyncReportContent.ts"
