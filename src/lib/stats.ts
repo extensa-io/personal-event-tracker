@@ -11,12 +11,8 @@ export interface PresenterStats {
 }
 
 export interface SessionDetail {
-  eventId: string;
-  eventName: string;
-  eventDate: string;
   presentationName: string;
-  badges: { name: string; totalEarned: number }[];
-  totalBadges: number;
+  timesPresented: number;
 }
 
 export interface EventStats {
@@ -93,7 +89,7 @@ export async function getEventStats(
     countedEventIds: Set<string>;
   }>();
 
-  const sessionDetails: SessionDetail[] = [];
+  const sessionCountByPresentation = new Map<string, number>();
 
   for (const event of events) {
     const report = event.report;
@@ -134,24 +130,20 @@ export async function getEventStats(
           const presenterName = session.presenter.name;
 
           // Calculate total badges for this session
-          const badges: { name: string; totalEarned: number }[] =
+          const sessionBadges =
             session.badges && Array.isArray(session.badges)
-              ? session.badges.map((b: { name?: string; totalEarned?: number }) => ({
-                  name: b.name || '',
-                  totalEarned: b.totalEarned || 0,
-                }))
-              : [];
-          const sessionBadges = badges.reduce((sum, b) => sum + b.totalEarned, 0);
+              ? session.badges.reduce(
+                  (sum: number, b: { totalEarned?: number }) => sum + (b.totalEarned || 0),
+                  0
+                )
+              : 0;
 
           if (presenterFilter && presenterName === presenterFilter) {
-            sessionDetails.push({
-              eventId,
-              eventName: event.name || '',
-              eventDate: event.period?.date || '',
-              presentationName: session.presentation?.name || '',
-              badges,
-              totalBadges: sessionBadges,
-            });
+            const presentationName = session.presentation?.name || '(Untitled)';
+            sessionCountByPresentation.set(
+              presentationName,
+              (sessionCountByPresentation.get(presentationName) || 0) + 1
+            );
           }
 
           const existing = presenterMap.get(presenterName) || {
@@ -208,9 +200,12 @@ export async function getEventStats(
     ...(presenterFilter
       ? {
           selectedPresenter: presenterFilter,
-          sessionDetails: sessionDetails.sort((a, b) =>
-            (b.eventDate || '').localeCompare(a.eventDate || '')
-          ),
+          sessionDetails: Array.from(sessionCountByPresentation.entries())
+            .map(([presentationName, timesPresented]) => ({ presentationName, timesPresented }))
+            .sort((a, b) =>
+              b.timesPresented - a.timesPresented ||
+              a.presentationName.localeCompare(b.presentationName)
+            ),
         }
       : {}),
   };

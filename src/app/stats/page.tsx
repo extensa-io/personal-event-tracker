@@ -1,5 +1,4 @@
 import { Suspense } from 'react';
-import Link from 'next/link';
 import { getCurrentFiscalYear, getFiscalYearOptions } from '@/lib/fiscal-year';
 import { FiltersDropdown } from '@/components/FiltersDropdown';
 import { getEventStats } from '@/lib/stats';
@@ -143,67 +142,32 @@ async function StatsContent({ fy, quarter, presenter }: { fy: string; quarter: s
                   <thead className="bg-gray-50">
                     <tr>
                       <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-mongodb-slate uppercase tracking-wider">
-                        Date
-                      </th>
-                      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-mongodb-slate uppercase tracking-wider">
-                        Event
-                      </th>
-                      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-mongodb-slate uppercase tracking-wider">
-                        Presentation
-                      </th>
-                      <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-mongodb-slate uppercase tracking-wider">
-                        Badges
+                        Session
                       </th>
                       <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-mongodb-slate uppercase tracking-wider">
-                        Total Badges
+                        Number of Times Presented
                       </th>
                     </tr>
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
                     {stats.sessionDetails.map((s, i) => (
-                      <tr key={`${s.eventId}-${i}`} className="hover:bg-gray-50 transition-colors">
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-mongodb-slate">
-                          {s.eventDate}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-mongodb-evergreen">
-                          {s.eventId ? (
-                            <Link href={`/events/${s.eventId}`} className="hover:underline">
-                              {s.eventName}
-                            </Link>
-                          ) : (
-                            s.eventName
-                          )}
-                        </td>
+                      <tr key={i} className="hover:bg-gray-50 transition-colors">
                         <td className="px-6 py-4 text-sm text-mongodb-evergreen">
                           {s.presentationName}
                         </td>
-                        <td className="px-6 py-4 text-sm text-mongodb-slate">
-                          {s.badges.length === 0 ? (
-                            <span className="text-mongodb-slate/60">—</span>
-                          ) : (
-                            <ul className="space-y-0.5">
-                              {s.badges.map((b, bi) => (
-                                <li key={bi}>
-                                  <span className="text-mongodb-evergreen">{b.name}</span>
-                                  <span className="text-mongodb-slate"> · {b.totalEarned.toLocaleString()}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </td>
                         <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-mongodb-evergreen font-medium">
-                          {s.totalBadges.toLocaleString()}
+                          {s.timesPresented.toLocaleString()}
                         </td>
                       </tr>
                     ))}
                   </tbody>
                   <tfoot className="bg-gray-50">
                     <tr>
-                      <td colSpan={4} className="px-6 py-3 text-right text-xs font-semibold text-mongodb-slate uppercase tracking-wider">
+                      <td className="px-6 py-3 text-right text-xs font-semibold text-mongodb-slate uppercase tracking-wider">
                         Total
                       </td>
                       <td className="px-6 py-3 text-right text-sm font-semibold text-mongodb-evergreen">
-                        {stats.sessionDetails.reduce((sum, s) => sum + s.totalBadges, 0).toLocaleString()}
+                        {stats.sessionDetails.reduce((sum, s) => sum + s.timesPresented, 0).toLocaleString()}
                       </td>
                     </tr>
                   </tfoot>
