@@ -28,11 +28,28 @@ describe('Import Attendees (CSV)', () => {
     return [header, ...lines].join('\n');
   }
 
-  async function importCSV(csvContent: string) {
+  // The column mapping Claude would return for the makeCSV layout. Passing it
+  // explicitly drives the deterministic apply phase without a live AI call (the
+  // AI analyse phase is exercised separately via the lib tests / try script).
+  const MAPPING = {
+    valid: true,
+    reason: '',
+    nameCol: 1,
+    firstNameCol: null,
+    lastNameCol: null,
+    emailCol: 2,
+    companyCol: 3,
+    jobTitleCol: 4,
+    attendanceCol: 0,
+    attendedValues: ['Checked In', 'checked_in'],
+    hasAttendanceSignal: true,
+  };
+
+  async function importCSV(csvContent: string, mapping: unknown = MAPPING) {
     const request = createMockRequest(`/api/events/${eventId}/import-attendees`, {
       method: 'POST',
       headers: authHeader(apiKey),
-      body: { csvContent },
+      body: { csvContent, mapping },
     });
     return POST(request, { params: Promise.resolve({ id: eventId }) });
   }
@@ -138,6 +155,43 @@ describe('Import Attendees (CSV)', () => {
     ]);
     await importCSV(csv2);
     expect(await getEventAttendees()).toHaveLength(1);
+  });
+
+  function zoomCSV(): string {
+    return [
+      'Name,Email,Join Time,Leave Time',
+      'Alice,alice@test.com,10:00 AM,11:00 AM', // full hour -> premium
+      'Bob,bob@test.com,10:00 AM,10:20 AM',     // 20 min -> low
+    ].join('\n');
+  }
+
+  async function postBody(body: object) {
+    const request = createMockRequest(`/api/events/${eventId}/import-attendees`, {
+      method: 'POST',
+      headers: authHeader(apiKey),
+      body,
+    });
+    return POST(request, { params: Promise.resolve({ id: eventId }) });
+  }
+
+  it('returns a Zoom preview without writing, then writes on confirm', async () => {
+    const csvContent = zoomCSV();
+
+    // Phase 1: preview only
+    const previewRes = await postBody({ csvContent });
+    const preview = await previewRes.json();
+    expect(preview.applied).toBe(false);
+    expect(preview.kind).toBe('zoom');
+    expect(preview.zoom.premium).toBe(1);
+    expect(preview.zoom.low).toBe(1);
+    expect(await getEventAttendees()).toBeUndefined(); // nothing written yet
+
+    // Phase 2: confirm and write
+    const applyRes = await postBody({ csvContent, confirm: true });
+    const applied = await applyRes.json();
+    expect(applied.applied).toBe(true);
+    expect(applied.zoomStats).toBeDefined();
+    expect(await getEventAttendees()).toHaveLength(2);
   });
 
   it('returns 404 for a non-existent event', async () => {

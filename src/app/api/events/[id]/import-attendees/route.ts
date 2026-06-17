@@ -1,10 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ObjectId } from 'mongodb';
+import Anthropic from '@anthropic-ai/sdk';
 import { withAuthorization } from '@/lib/auth';
 import { Permissions } from '@/lib/permissions';
 import { findEventById, updateEvent } from '@/server/repositories/eventRepository';
 import { upsertAttendees, recalculateEngagementFromBadges, isMongoDBEmail } from '@/server/repositories/attendeeRepository';
 import { recalculatePlansForEvent } from '@/lib/plans';
+import {
+  parseCsvRecords,
+  cleanHeader,
+  applyMapping,
+  describeMapping,
+  buildMappingPrompt,
+  parseMappingResponse,
+  ColumnMapping,
+} from '@/lib/attendee-mapping';
+
+const MAPPING_MODEL = 'claude-sonnet-4-6';
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -46,21 +58,6 @@ function parseRow(line: string): string[] {
   }
   fields.push(current.trim());
   return fields;
-}
-
-function resolveField(row: Record<string, string>, candidates: string[]): string {
-  for (const key of candidates) {
-    if (row[key] !== undefined && row[key] !== '') return row[key].trim();
-  }
-  return '';
-}
-
-function resolveName(row: Record<string, string>): string {
-  const full = resolveField(row, ['Full Name', 'full name']);
-  if (full) return full;
-  const first = resolveField(row, ['First Name', 'first name']);
-  const last = resolveField(row, ['Last Name', 'last name']);
-  return [first, last].filter(Boolean).join(' ');
 }
 
 // ─── Zoom QoS CSV detection & parsing ────────────────────────────────────────
@@ -294,7 +291,11 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     }
 
     const body = await request.json();
-    const { csvContent } = body;
+    const { csvContent, mapping: confirmedMapping, confirm } = body as {
+      csvContent?: string;
+      mapping?: ColumnMapping;
+      confirm?: boolean;
+    };
 
     if (!csvContent || typeof csvContent !== 'string') {
       return NextResponse.json({ error: 'csvContent is required' }, { status: 400 });
@@ -333,6 +334,26 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       const filteredAttendees = analysis.attendees.filter(a => !isMongoDBEmail(a.email));
       console.log(`[import-attendees] After MongoDB filter: ${filteredAttendees.length} / ${analysis.attendees.length}`);
 
+      // ── Phase 1: return a preview of the computed engagement (no DB write) ──
+      if (!confirm) {
+        const tierCount = (t: EngagementTier) => filteredAttendees.filter(a => a.tier === t).length;
+        return NextResponse.json({
+          applied: false,
+          phase: 'preview',
+          kind: 'zoom',
+          zoom: {
+            format: isQos ? 'Zoom QoS report' : 'Zoom participants report',
+            effectiveWindow: analysis.effectiveWindow,
+            totalParticipants: analysis.totalParticipants,
+            attendanceRate: analysis.attendanceRate,
+            premium: tierCount('premium'),
+            meaningful: tierCount('meaningful'),
+            low: tierCount('low'),
+          },
+        });
+      }
+
+      // ── Phase 2: write ────────────────────────────────────────────────────
       const attendeeIds = await upsertAttendees(
         filteredAttendees.map(a => ({ name: a.name, email: a.email, company: '', jobTitle: '' }))
       );
@@ -376,43 +397,94 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       const low = eventAttendees.filter(a => a.engagement === 'low').length;
       console.log(`[import-attendees] DONE — premium=${premium}, meaningful=${meaningful}, low=${low}`);
 
-      return NextResponse.json({ premium, meaningful, low, registered: 0, total: analysis.totalParticipants, zoomStats });
+      return NextResponse.json({ applied: true, premium, meaningful, low, registered: 0, total: analysis.totalParticipants, zoomStats });
     }
 
-    // ── Regular guest list CSV branch ─────────────────────────────────────────
-    console.log(`[import-attendees] Detected: regular guest list CSV`);
+    // ── Guest list / registration CSV branch (AI-mapped) ──────────────────────
+    // The format is never consistent, so instead of hard-coding header names we
+    // have Claude analyse the header + sample rows and return a column mapping.
+    // Phase 1 (no mapping in body): analyse and return a preview to confirm.
+    // Phase 2 (mapping in body):    apply the confirmed mapping and write.
+    console.log(`[import-attendees] Detected: guest list / registration CSV`);
 
-    const headers = parseRow(lines[0]);
-    console.log(`[import-attendees] Headers (${headers.length}): ${headers.join(', ')}`);
-
-    const rows = lines.slice(1).map(line => {
-      const values = parseRow(line);
-      const row: Record<string, string> = {};
-      headers.forEach((h, i) => { row[h] = values[i] ?? ''; });
-      return row;
-    });
-
-    if (rows.length === 0) {
+    const records = parseCsvRecords(csvContent);
+    if (records.length < 2) {
       return NextResponse.json({ error: 'No data rows found in CSV' }, { status: 400 });
     }
-    console.log(`[import-attendees] Data rows: ${rows.length}`);
+    const headers = records[0].map(cleanHeader);
+    console.log(`[import-attendees] Headers (${headers.length}): ${headers.join(' | ')}`);
 
-    const checkedIn = rows
-      .filter(row => {
-        const rawStatus = resolveField(row, ['Status', 'status']).toLowerCase();
-        return rawStatus === 'checked in' || rawStatus === 'checked_in';
-      })
-      .map(row => ({
-        name: resolveName(row),
-        email: resolveField(row, ['Email', 'email']),
-        company: resolveField(row, ['Custom: Company', 'Company', 'company']),
-        jobTitle: resolveField(row, ['Custom: Job Title', 'Job Title', 'job title']),
-      }))
-      .filter(a => a.name || a.email);
+    // ── Phase 1: analyse headers and return a preview (no DB write) ───────────
+    if (!confirmedMapping) {
+      const apiKey = process.env.ANTHROPIC_API_KEY;
+      if (!apiKey) {
+        return NextResponse.json({ error: 'ANTHROPIC_API_KEY not configured' }, { status: 500 });
+      }
 
-    console.log(`[import-attendees] Checked-in: ${checkedIn.length} / ${rows.length}`);
-    console.log(`[import-attendees] Upserting to DB...`);
-    const attendeeIds = await upsertAttendees(checkedIn);
+      const sampleRows = records.slice(1, 6);
+      const { systemPrompt, userMessage } = buildMappingPrompt(headers, sampleRows);
+
+      const client = new Anthropic({ apiKey });
+      const message = await client.messages.create({
+        model: MAPPING_MODEL,
+        max_tokens: 1024,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: userMessage }],
+      });
+
+      const textBlock = message.content.find(b => b.type === 'text');
+      if (!textBlock || textBlock.type !== 'text') {
+        return NextResponse.json({ error: 'No response from AI' }, { status: 500 });
+      }
+
+      let mapping: ColumnMapping;
+      try {
+        mapping = parseMappingResponse(textBlock.text, headers.length);
+      } catch {
+        return NextResponse.json(
+          { error: 'Failed to parse AI mapping', raw: textBlock.text },
+          { status: 500 }
+        );
+      }
+
+      if (!mapping.valid || (mapping.nameCol === null && mapping.firstNameCol === null && mapping.emailCol === null)) {
+        return NextResponse.json({
+          applied: false,
+          phase: 'preview',
+          valid: false,
+          reason: mapping.reason || 'No name or email column could be identified in this file.',
+          headers,
+          mapping,
+        });
+      }
+
+      const result = applyMapping(records, mapping);
+      console.log(`[import-attendees] Preview — toImport=${result.importCount}, skippedNoShow=${result.skippedNoShow}, total=${result.totalDataRows}`);
+
+      return NextResponse.json({
+        applied: false,
+        phase: 'preview',
+        valid: true,
+        reason: mapping.reason,
+        headers,
+        mapping,
+        resolved: describeMapping(headers, mapping),
+        preview: {
+          totalRows: result.totalDataRows,
+          toImport: result.importCount,
+          skippedNoShow: result.skippedNoShow,
+          hasAttendanceSignal: mapping.hasAttendanceSignal,
+        },
+      });
+    }
+
+    // ── Phase 2: apply the confirmed mapping ──────────────────────────────────
+    const result = applyMapping(records, confirmedMapping);
+    console.log(`[import-attendees] Applying mapping — toImport=${result.importCount}, skippedNoShow=${result.skippedNoShow}`);
+
+    // An empty result is valid (e.g. a reimport where nobody checked in): it
+    // clears the event's attendee list, mirroring the prior import behaviour.
+    const attendeeIds = await upsertAttendees(result.attendees);
     console.log(`[import-attendees] Upserted ${attendeeIds.length} attendees`);
 
     const rawEventAttendees = deduplicateByAttendeeId(
@@ -435,6 +507,14 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     const meaningful = eventAttendees.filter(a => a.engagement === 'meaningful').length;
     console.log(`[import-attendees] DONE — premium=${premium}, meaningful=${meaningful}`);
 
-    return NextResponse.json({ premium, meaningful, low: 0, registered: 0, total: checkedIn.length });
+    return NextResponse.json({
+      applied: true,
+      premium,
+      meaningful,
+      low: 0,
+      registered: 0,
+      total: result.importCount,
+      skippedNoShow: result.skippedNoShow,
+    });
   });
 }
