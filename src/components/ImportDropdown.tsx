@@ -3,6 +3,44 @@
 import { useRef, useState } from 'react';
 import type { SurveyExtraction } from '@/lib/survey-prompt';
 import type { IZoomStats } from '@/server/models/event';
+import type { ColumnMapping } from '@/lib/attendee-mapping';
+
+interface GuestPreview {
+  kind: 'guest';
+  csvContent: string;
+  valid: boolean;
+  reason: string;
+  mapping: ColumnMapping;
+  resolved?: {
+    name: string | null;
+    email: string | null;
+    company: string | null;
+    jobTitle: string | null;
+    attendance: string | null;
+  };
+  preview?: {
+    totalRows: number;
+    toImport: number;
+    skippedNoShow: number;
+    hasAttendanceSignal: boolean;
+  };
+}
+
+interface ZoomPreview {
+  kind: 'zoom';
+  csvContent: string;
+  zoom: {
+    format: string;
+    effectiveWindow: { start: string; end: string };
+    totalParticipants: number;
+    attendanceRate: number;
+    premium: number;
+    meaningful: number;
+    low: number;
+  };
+}
+
+type AttendeePreview = GuestPreview | ZoomPreview;
 
 interface ImportDropdownProps {
   eventId: string;
@@ -29,6 +67,7 @@ export function ImportDropdown({
   const [error, setError] = useState<string | null>(null);
   const [surveyResult, setSurveyResult] = useState<SurveyExtraction | null>(null);
   const [attendeeResult, setAttendeeResult] = useState<{ premium: number; meaningful: number; low: number; registered: number } | null>(null);
+  const [attendeePreview, setAttendeePreview] = useState<AttendeePreview | null>(null);
   const surveyFileRef = useRef<HTMLInputElement>(null);
   const attendeeFileRef = useRef<HTMLInputElement>(null);
 
@@ -72,10 +111,11 @@ export function ImportDropdown({
     const file = e.target.files?.[0];
     if (!file) return;
     setIsOpen(false);
-    setBusyState(true, 'Importing attendees...');
+    setBusyState(true, 'Analyzing attendees...');
     setError(null);
     setSurveyResult(null);
     setAttendeeResult(null);
+    setAttendeePreview(null);
 
     try {
       const csvContent = await file.text();
@@ -89,13 +129,57 @@ export function ImportDropdown({
         throw new Error(err.error || 'Failed to import attendees');
       }
       const data = await res.json();
+
+      // Both Zoom and guest-list imports return a preview to confirm before writing.
+      if (data.phase === 'preview' && data.kind === 'zoom') {
+        setAttendeePreview({ kind: 'zoom', csvContent, zoom: data.zoom });
+      } else if (data.phase === 'preview') {
+        setAttendeePreview({
+          kind: 'guest',
+          csvContent,
+          valid: data.valid,
+          reason: data.reason || '',
+          mapping: data.mapping,
+          resolved: data.resolved,
+          preview: data.preview,
+        });
+      } else if (data.applied) {
+        setAttendeeResult({ premium: data.premium, meaningful: data.meaningful, low: data.low, registered: data.registered });
+        onAttendeesImported({ premium: data.premium, meaningful: data.meaningful, low: data.low, registered: data.registered, zoomStats: data.zoomStats });
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to import attendees');
+    } finally {
+      setBusyState(false);
+      if (attendeeFileRef.current) attendeeFileRef.current.value = '';
+    }
+  };
+
+  const applyAttendees = async () => {
+    if (!attendeePreview) return;
+    setBusyState(true, 'Importing attendees...');
+    setError(null);
+    try {
+      const confirmedBody = attendeePreview.kind === 'zoom'
+        ? { csvContent: attendeePreview.csvContent, confirm: true }
+        : { csvContent: attendeePreview.csvContent, mapping: attendeePreview.mapping };
+      const res = await fetch(`/api/events/${eventId}/import-attendees`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(confirmedBody),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'Failed to import attendees');
+      }
+      const data = await res.json();
+      setAttendeePreview(null);
       setAttendeeResult({ premium: data.premium, meaningful: data.meaningful, low: data.low, registered: data.registered });
       onAttendeesImported({ premium: data.premium, meaningful: data.meaningful, low: data.low, registered: data.registered, zoomStats: data.zoomStats });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to import attendees');
     } finally {
       setBusyState(false);
-      if (attendeeFileRef.current) attendeeFileRef.current.value = '';
     }
   };
 
@@ -221,6 +305,136 @@ export function ImportDropdown({
               className="flex-1 px-3 py-1.5 text-mongodb-slate text-sm hover:text-mongodb-evergreen transition-colors"
             >
               Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Attendee guest-list mapping preview */}
+      {attendeePreview?.kind === 'guest' && (
+        <div className="absolute right-0 top-full mt-2 z-10 w-96 bg-white border border-gray-200 rounded-xl shadow-lg p-4">
+          <h4 className="text-sm font-semibold text-mongodb-evergreen mb-1">Confirm Column Mapping</h4>
+          <p className="text-xs text-mongodb-slate mb-3">Claude analyzed the file headers. Review the mapping before importing.</p>
+
+          {!attendeePreview.valid ? (
+            <div className="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+              {attendeePreview.reason || 'This file does not have the data we need to import attendees.'}
+            </div>
+          ) : (
+            <>
+              <div className="space-y-1.5 mb-3 text-sm">
+                {([
+                  ['Name', attendeePreview.resolved?.name],
+                  ['Email', attendeePreview.resolved?.email],
+                  ['Company', attendeePreview.resolved?.company],
+                  ['Job Title', attendeePreview.resolved?.jobTitle],
+                  ['Attendance', attendeePreview.resolved?.attendance],
+                ] as [string, string | null | undefined][]).map(([label, val]) => (
+                  <div key={label} className="flex items-start justify-between gap-2">
+                    <span className="text-mongodb-slate shrink-0">{label}</span>
+                    <span className={`text-right ${val ? 'font-medium text-mongodb-evergreen' : 'text-gray-400'}`}>
+                      {val || 'not found'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {attendeePreview.preview && (
+                <div className="mb-3 p-2.5 bg-gray-50 rounded-lg text-sm space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-mongodb-slate">To import</span>
+                    <span className="font-semibold text-mongodb-evergreen">{attendeePreview.preview.toImport}</span>
+                  </div>
+                  {attendeePreview.preview.skippedNoShow > 0 && (
+                    <div className="flex justify-between">
+                      <span className="text-mongodb-slate">Skipped (not checked in)</span>
+                      <span className="font-medium text-gray-400">{attendeePreview.preview.skippedNoShow}</span>
+                    </div>
+                  )}
+                  {!attendeePreview.preview.hasAttendanceSignal && (
+                    <p className="text-xs text-amber-600 pt-1">
+                      No check-in column found — importing every row as an attendee.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {attendeePreview.reason && (
+                <p className="text-xs text-mongodb-slate mb-3 italic">{attendeePreview.reason}</p>
+              )}
+            </>
+          )}
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={applyAttendees}
+              disabled={!attendeePreview.valid || isBusy}
+              className="flex-1 px-3 py-1.5 bg-mongodb-green text-mongodb-evergreen text-sm font-medium rounded-lg hover:bg-mongodb-green/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Import
+            </button>
+            <button
+              type="button"
+              onClick={() => setAttendeePreview(null)}
+              className="flex-1 px-3 py-1.5 text-mongodb-slate text-sm hover:text-mongodb-evergreen transition-colors"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Attendee Zoom engagement preview */}
+      {attendeePreview?.kind === 'zoom' && (
+        <div className="absolute right-0 top-full mt-2 z-10 w-96 bg-white border border-gray-200 rounded-xl shadow-lg p-4">
+          <h4 className="text-sm font-semibold text-mongodb-evergreen mb-1">Confirm Zoom Engagement</h4>
+          <p className="text-xs text-mongodb-slate mb-3">
+            {attendeePreview.zoom.format} · window {attendeePreview.zoom.effectiveWindow.start}–{attendeePreview.zoom.effectiveWindow.end}
+          </p>
+
+          <div className="mb-3 p-2.5 bg-gray-50 rounded-lg text-sm space-y-1">
+            <div className="flex justify-between">
+              <span className="text-mongodb-slate">Participants</span>
+              <span className="font-semibold text-mongodb-evergreen">{attendeePreview.zoom.totalParticipants}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-mongodb-slate">Premium</span>
+              <span className="font-medium text-mongodb-evergreen">{attendeePreview.zoom.premium}</span>
+            </div>
+            {attendeePreview.zoom.meaningful > 0 && (
+              <div className="flex justify-between">
+                <span className="text-mongodb-slate">Meaningful</span>
+                <span className="font-medium text-mongodb-evergreen">{attendeePreview.zoom.meaningful}</span>
+              </div>
+            )}
+            {attendeePreview.zoom.low > 0 && (
+              <div className="flex justify-between">
+                <span className="text-mongodb-slate">Low engagement</span>
+                <span className="font-medium text-gray-400">{attendeePreview.zoom.low}</span>
+              </div>
+            )}
+            <div className="flex justify-between pt-1 border-t border-gray-200 mt-1">
+              <span className="text-mongodb-slate">Attendance rate</span>
+              <span className="font-medium text-mongodb-evergreen">{attendeePreview.zoom.attendanceRate}%</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={applyAttendees}
+              disabled={isBusy}
+              className="flex-1 px-3 py-1.5 bg-mongodb-green text-mongodb-evergreen text-sm font-medium rounded-lg hover:bg-mongodb-green/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Import
+            </button>
+            <button
+              type="button"
+              onClick={() => setAttendeePreview(null)}
+              className="flex-1 px-3 py-1.5 text-mongodb-slate text-sm hover:text-mongodb-evergreen transition-colors"
+            >
+              Cancel
             </button>
           </div>
         </div>
