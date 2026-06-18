@@ -54,6 +54,26 @@ interface ImportDropdownProps {
   onBusyChange?: (busy: boolean) => void;
 }
 
+// Read a fetch Response as JSON without throwing the opaque
+// "Unexpected end of JSON input" when the server returns an empty or non-JSON
+// body (e.g. a bare 500/504). Surfaces the status code and any text instead.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function readJson(res: Response): Promise<any> {
+  const text = await res.text();
+  let data: { error?: string } | null = null;
+  if (text) {
+    try { data = JSON.parse(text); } catch { /* non-JSON body */ }
+  }
+  if (!res.ok) {
+    const serverMsg = data?.error || (text ? text.slice(0, 200) : '');
+    throw new Error(serverMsg || `Server error (${res.status} ${res.statusText})`);
+  }
+  if (data === null) {
+    throw new Error(`Empty response from server (${res.status})`);
+  }
+  return data;
+}
+
 export function ImportDropdown({
   eventId,
   currentValues,
@@ -93,11 +113,7 @@ export function ImportDropdown({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ csvContent }),
       });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || 'Failed to analyze survey');
-      }
-      const data: SurveyExtraction = await res.json();
+      const data: SurveyExtraction = await readJson(res);
       setSurveyResult(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to analyze survey');
@@ -124,11 +140,7 @@ export function ImportDropdown({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ csvContent }),
       });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || 'Failed to import attendees');
-      }
-      const data = await res.json();
+      const data = await readJson(res);
 
       // Both Zoom and guest-list imports return a preview to confirm before writing.
       if (data.phase === 'preview' && data.kind === 'zoom') {
@@ -168,11 +180,7 @@ export function ImportDropdown({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(confirmedBody),
       });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || 'Failed to import attendees');
-      }
-      const data = await res.json();
+      const data = await readJson(res);
       setAttendeePreview(null);
       setAttendeeResult({ premium: data.premium, meaningful: data.meaningful, low: data.low, registered: data.registered });
       onAttendeesImported({ premium: data.premium, meaningful: data.meaningful, low: data.low, registered: data.registered, zoomStats: data.zoomStats });

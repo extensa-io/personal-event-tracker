@@ -279,8 +279,13 @@ function computeZoomAnalysis(
 
 // ─── Route handler ────────────────────────────────────────────────────────────
 
+// The guest-list analyse phase calls Claude; give the function room beyond the
+// 10s Vercel default so a slow model response returns JSON instead of a 504.
+export const maxDuration = 60;
+
 export async function POST(request: NextRequest, { params }: RouteParams) {
   return withAuthorization(request, Permissions.UPDATE, async () => {
+   try {
     const { id } = await params;
     console.log(`[import-attendees] START event=${id}`);
 
@@ -516,5 +521,12 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       total: result.importCount,
       skippedNoShow: result.skippedNoShow,
     });
+   } catch (err) {
+     // Always return JSON: a thrown error would otherwise produce an empty-body
+     // 500 that the client can't parse ("Unexpected end of JSON input").
+     const message = err instanceof Error ? err.message : 'Unexpected error during import';
+     console.error(`[import-attendees] ERROR: ${message}`, err);
+     return NextResponse.json({ error: `Import failed: ${message}` }, { status: 500 });
+   }
   });
 }
