@@ -84,7 +84,7 @@ src/
 │       │       ├── sessions/
 │       │       │   └── [sessionId]/
 │       │       │       └── route.ts           # GET, PUT (triggers badge sync), DELETE
-│       │       ├── import-attendees/route.ts  # Zoom QoS CSV + guest list CSV
+│       │       ├── import-attendees/route.ts  # Zoom CSV (deterministic) + AI-mapped guest list; two-phase preview/confirm
 │       │       ├── refresh-badges/route.ts    # Manual badge sync trigger
 │       │       └── import-survey/route.ts     # Qualtrics CSV → NPS/CSAT/reviews
 │       └── plans/
@@ -92,6 +92,7 @@ src/
 ├── lib/
 │   ├── badgeSync.ts                           # Shared badge-sync pipeline (called everywhere)
 │   ├── fuzzyMatch.ts                          # Levenshtein + email normalisation
+│   ├── attendee-mapping.ts                     # Robust CSV parser + AI column-mapping for guest-list import
 │   ├── plans.ts                               # Plan CRUD + recalculatePlanAttendees
 │   ├── stats.ts                               # Aggregated event stats by FY/quarter
 │   ├── actions/events.ts                      # Server actions (create/update event)
@@ -131,7 +132,7 @@ All endpoints require `Authorization: Bearer <api_key>` header (or active sessio
 - `DELETE /api/events/:id/sessions/:sessionId` — Delete session (same cascade)
 
 ### Event Actions
-- `POST /api/events/:id/import-attendees` — Import Zoom QoS CSV or guest list CSV
+- `POST /api/events/:id/import-attendees` — Import Zoom CSV or guest list CSV. Two-phase: a call without `mapping`/`confirm` returns a preview (AI column mapping for guest lists, computed engagement for Zoom) without writing; a second call with the confirmed `mapping` (guest list) or `confirm: true` (Zoom) commits and cascades to plans
 - `POST /api/events/:id/refresh-badges` — Re-fetch badge data from skills platform
 - `POST /api/events/:id/import-survey` — Parse Qualtrics CSV → NPS/CSAT/reviews
 
@@ -184,3 +185,4 @@ MONGODB_URI=     # MongoDB Atlas connection string (personal_event_tracker DB)
 - Data layer in `src/server/repositories/`
 - Use MongoDB ObjectId for document references
 - Badge sync always goes through `src/lib/badgeSync.ts` — do not duplicate logic
+- Guest-list attendee CSV parsing goes through `src/lib/attendee-mapping.ts`. The AI only decides the column mapping (and the attendance signal); row parsing and DB writes stay deterministic. Non-checked-in rows are skipped; when a file has no check-in column, every row is imported as an attendee
