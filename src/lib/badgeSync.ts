@@ -103,7 +103,14 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
     }
   }
 
-  // ── 3. Recalculate engagement tiers ────────────────────────────────────────
+  // ── 3. Fuzzy matching for unmatched badge earners ──────────────────────────
+  // Runs BEFORE the engagement recalc: auto-merges (≥85% name match) add the
+  // earner's email to the attendee doc here, so the recalc below — which
+  // re-reads the attendee docs — promotes them to premium on the SAME sync
+  // rather than leaving them stale until the next one.
+  const { possibleMatches, unlinkedEarners } = await runFuzzyMatch(event, badgedUsers);
+
+  // ── 4. Recalculate engagement tiers (now reflecting any auto-merged emails) ─
   let updatedEventAttendees = event.eventAttendees;
 
   if (event.eventAttendees?.length) {
@@ -123,9 +130,6 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
     : 0;
 
   const badgesByAttendees = await countBadgesFromAttendees(event.eventAttendees ?? [], badgedUsers);
-
-  // ── 4. Fuzzy matching for unmatched badge earners ──────────────────────────
-  const { possibleMatches, unlinkedEarners } = await runFuzzyMatch(event, badgedUsers);
 
   // ── 5. Persist ─────────────────────────────────────────────────────────────
   await updateEvent(eventId, {
@@ -202,6 +206,15 @@ async function runFuzzyMatch(
   const ids = event.eventAttendees.map(a => new ObjectId(a.attendeeId));
   const attendeeDocs = await db.collection<IAttendee>('attendees').find({ _id: { $in: ids } }).toArray();
 
+  // (earner email → attendee) pairs the user has explicitly rejected. A rejected
+  // pair is never auto-merged or re-suggested; the earner falls through to the
+  // unlinked list instead.
+  const rejectedKeys = new Set(
+    (event.rejectedMatches || []).map(r => `${r.attendeeId}|${r.earnerEmail.toLowerCase()}`)
+  );
+  const isRejected = (attendeeId: string, emails: string[]) =>
+    emails.some(e => rejectedKeys.has(`${attendeeId}|${e.toLowerCase()}`));
+
   // Build lookup maps for matching
   const attendeeIdByExactEmail = new Map<string, string>();
   const attendeeIdByNormalizedEmail = new Map<string, string>();
@@ -222,6 +235,12 @@ async function runFuzzyMatch(
     if (exactMatch) continue; // already linked, skip fuzzy
 
     const result = findMatch(bu.emails, bu.name, attendeeIdByNormalizedEmail, attendeeNameById);
+
+    // User said "not the same person" for this pair — don't merge or re-suggest.
+    if (result.attendeeId && isRejected(result.attendeeId, bu.emails)) {
+      unlinkedEarners.push({ name: bu.name, emails: bu.emails, badges: bu.badges });
+      continue;
+    }
 
     if (result.confidence === 'auto' && result.attendeeId) {
       // Auto-merge: add earner's email to the attendee's emails array

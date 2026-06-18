@@ -35,6 +35,13 @@ export interface IUnlinkedEarner {
   badges: string[];
 }
 
+// A possible match the user explicitly rejected ("not the same person"). Kept on
+// the event so badge sync never re-suggests that (earner email → attendee) pair.
+export interface IRejectedMatch {
+  attendeeId: string;
+  earnerEmail: string;
+}
+
 export interface IEvent{
   _id?: ObjectId;
   name: string;
@@ -101,4 +108,6 @@ export interface IEvent{
   possibleMatches?: IPossibleMatch[];
   /** Badge earners with no attendee match. Earned via shared link, not confirmed attendees. */
   unlinkedEarners?: IUnlinkedEarner[];
+  /** (earner email → attendee) pairs the user rejected; never re-suggested as possible matches. */
+  rejectedMatches?: IRejectedMatch[];
 }

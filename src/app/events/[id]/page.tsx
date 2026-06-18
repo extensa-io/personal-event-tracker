@@ -6,6 +6,7 @@ import { canEditContent } from '@/lib/client/permissions';
 import { getEventAttendees } from '@/server/repositories/attendeeRepository';
 import { EventAttendeeTable } from '@/components/EventAttendeeTable';
 import { BadgeCard } from '@/components/BadgeCard';
+import { PossibleMatchReview } from '@/components/PossibleMatchReview';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -293,20 +294,11 @@ export default async function EventDetailPage({ params }: PageProps) {
                 {((event.unlinkedEarners?.length ?? 0) > 0 || (event.possibleMatches?.length ?? 0) > 0) && (
                   <div className="mt-4 space-y-3">
                     {(event.possibleMatches?.length ?? 0) > 0 && (
-                      <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-                        <p className="text-sm font-semibold text-yellow-800 mb-2">
-                          {event.possibleMatches!.length} possible badge-earner match{event.possibleMatches!.length > 1 ? 'es' : ''} need review
-                        </p>
-                        <ul className="text-xs text-yellow-700 space-y-1">
-                          {event.possibleMatches!.map((m, i) => (
-                            <li key={i}>
-                              <span className="font-medium">{m.badgedUserName}</span>
-                              {' '}→ attendee <span className="font-medium">{m.attendeeName}</span>
-                              {' '}({m.confidence}% match)
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
+                      <PossibleMatchReview
+                        eventId={id}
+                        matches={event.possibleMatches!}
+                        canEdit={canEditContent(session?.user?.role)}
+                      />
                     )}
                     {(event.unlinkedEarners?.length ?? 0) > 0 && (
                       <div className="p-4 bg-gray-50 border border-gray-200 rounded-lg">
