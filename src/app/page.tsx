@@ -6,6 +6,7 @@ import { getCurrentFiscalYear, getFiscalYearOptions } from '@/lib/fiscal-year';
 import { FiltersDropdown } from '@/components/FiltersDropdown';
 import { EventsList } from '@/components/EventsList';
 import { AppHeader } from '@/components/AppHeader';
+import { SettingsMenu } from '@/components/SettingsMenu';
 import { canCreateContent } from '@/lib/client/permissions';
 
 interface PageProps {
@@ -42,15 +43,18 @@ export default async function HomePage({ searchParams }: PageProps) {
           </Suspense>
 
           {canCreateContent(session?.user?.role) && (
-            <Link
-              href="/events/new"
-              className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 bg-mongodb-green text-mongodb-evergreen font-medium rounded-lg hover:bg-mongodb-green/90 transition-colors shrink-0"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-              </svg>
-              <span className="hidden sm:inline">Add Event</span>
-            </Link>
+            <div className="flex items-center gap-3 shrink-0">
+              <Link
+                href="/events/new"
+                className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 bg-mongodb-green text-mongodb-evergreen font-medium rounded-lg hover:bg-mongodb-green/90 transition-colors"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                </svg>
+                <span className="hidden sm:inline">Add Event</span>
+              </Link>
+              <SettingsMenu />
+            </div>
           )}
         </div>
 
