@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { EventForm } from '@/components/EventForm';
 import { getEventById } from '@/lib/actions/events';
+import { stripPerEventData } from '@/lib/duplicate-event';
 
 interface PageProps {
   searchParams: Promise<{ duplicate?: string }>;
@@ -12,7 +13,8 @@ export default async function NewEventPage({ searchParams }: PageProps) {
 
   let duplicateEvent = null;
   if (duplicateId) {
-    duplicateEvent = await getEventById(duplicateId);
+    const source = await getEventById(duplicateId);
+    duplicateEvent = source ? stripPerEventData(source) : null;
   }
 
   return (
