@@ -23,6 +23,7 @@ export enum EventType {
   DotLocal= ".local",
   MUG= "MUG",
   IndustryEvent= "Industry Event",
+  Bootcamp= "Bootcamp",
 }
 
 export enum Region {

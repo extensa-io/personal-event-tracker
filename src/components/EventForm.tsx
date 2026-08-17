@@ -417,7 +417,7 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
               className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent cursor-pointer"
             >
               <option value="">Select type...</option>
-              {Object.values(EventType).map((type) => (
+              {Object.values(EventType).sort((a, b) => a.localeCompare(b)).map((type) => (
                 <option key={type} value={type}>{type}</option>
               ))}
             </select>
