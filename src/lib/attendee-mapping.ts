@@ -159,15 +159,55 @@ export function describeMapping(headers: string[], m: ColumnMapping) {
 
 // ─── Prompt ────────────────────────────────────────────────────────────────────
 
-export function buildMappingPrompt(headers: string[], sampleRows: string[][]) {
+// Per-column inventory of the distinct values across EVERY data row.
+//
+// Sample rows alone are not enough to spot the attendance signal: exports are
+// often ordered so the first rows are all no-shows, leaving the check-in column
+// blank exactly where the model looks (the Bogotá export marks 94 of 183 rows,
+// none in the first five). A whole-file value census makes a sparse column
+// unmistakable.
+export function summarizeColumns(records: string[][], headers: string[]) {
+  const dataRecords = records.slice(1);
+  return headers.map((_, i) => {
+    const values = new Map<string, number>();
+    let filled = 0;
+    for (const record of dataRecords) {
+      const v = cleanHeader(record[i] ?? '');
+      if (!v) continue;
+      filled++;
+      if (values.size < 40) values.set(v, (values.get(v) ?? 0) + 1);
+    }
+    const distinct = [...values.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8)
+      .map(([v, n]) => `${JSON.stringify(v.slice(0, 40))} ×${n}`);
+    return { index: i, filled, total: dataRecords.length, distinct, distinctCount: values.size };
+  });
+}
+
+export function buildMappingPrompt(
+  headers: string[],
+  sampleRows: string[][],
+  columnStats?: ReturnType<typeof summarizeColumns>
+) {
   const headerList = headers.map((h, i) => `[${i}] ${h || '(blank)'}`).join('\n');
   const sampleBlock = sampleRows
     .map((row, r) => `Row ${r + 1}:\n` + row.map((v, i) => `  [${i}] ${cleanHeader(v).slice(0, 80)}`).join('\n'))
     .join('\n\n');
+  const statsBlock = (columnStats ?? [])
+    .map(s => {
+      const values = s.distinctCount > s.distinct.length
+        ? `${s.distinct.join(', ')}, … (${s.distinctCount} distinct)`
+        : s.distinct.join(', ') || '(always empty)';
+      return `[${s.index}] ${headers[s.index] || '(blank)'} — ${s.filled}/${s.total} rows filled: ${values}`;
+    })
+    .join('\n');
 
   const systemPrompt = `You map columns of an event attendee / registration CSV to a fixed schema. The format is never consistent: column order changes, headers may be blank or verbose, and the attendance signal varies between exports.
 
-You are given the header row (each column prefixed with its 0-based index) and a few sample data rows. Decide which column index corresponds to each target field. Use indices, not names.
+You are given the header row (each column prefixed with its 0-based index), a few sample data rows, and a per-column census of the distinct values across the WHOLE file. Decide which column index corresponds to each target field. Use indices, not names.
+
+The sample rows are only the first few rows of the file and are often unrepresentative — a check-in column is frequently blank in them because no-shows sort first. Trust the column census over the sample rows when they disagree.
 
 Target fields:
 - nameCol: a single full-name column (e.g. "Full Name", "Name"). null if the file only has separate first/last columns.
@@ -176,8 +216,11 @@ Target fields:
 - companyCol: employer / organization (e.g. "Company", "Custom: Company"). null if absent.
 - jobTitleCol: role / title (e.g. "Job Title", "Custom: Job Title"). null if absent.
 - attendanceCol: the column that indicates whether the person ACTUALLY ATTENDED / checked in. This is usually a boolean-like column ("Checked In" with TRUE/FALSE, "Present", "Attended", "Checked-in" Yes/No).
-- attendedValues: the exact values in attendanceCol that mean the person attended (e.g. ["TRUE"], ["Yes"], ["Checked In"]). Match the casing seen in the data.
+  A partially-filled column is the normal shape of this signal: a value means attended, blank means did not. It counts even when it is blank in every sample row, and even when the values are in another language ("si", "sí", "presente", "oui"). List every casing/spacing variant the census shows.
+- attendedValues: the exact values in attendanceCol that mean the person attended (e.g. ["TRUE"], ["Yes"], ["Checked In"]). Match the casing seen in the data, and include each variant present in the census ("si", "SI", "Si").
 - hasAttendanceSignal: true if attendanceCol is a genuine check-in / attendance indicator. false if the file only contains registrations with no way to tell who showed up.
+
+Duplicated headers: some exports repeat a column (two identical "Attended" columns). Pick whichever copy the census shows as populated; if both are, either is fine.
 
 CRITICAL distinction: an RSVP / registration status column (values like "Attending", "Declined", "Registered", "Invited") is NOT an attendance signal — it only records intent to come. Do NOT use it as attendanceCol. Only a real check-in / present / attended column counts. If the only status-like column is an RSVP status, set attendanceCol=null, attendedValues=[], hasAttendanceSignal=false.
 
@@ -198,7 +241,7 @@ Return ONLY valid JSON, no prose, no code fences, matching exactly:
   "hasAttendanceSignal": false
 }`;
 
-  const userMessage = `Headers:\n${headerList}\n\nSample rows:\n${sampleBlock}\n\nReturn the JSON mapping.`;
+  const userMessage = `Headers:\n${headerList}\n\nColumn census (whole file):\n${statsBlock || '(unavailable)'}\n\nSample rows (first few only — may not be representative):\n${sampleBlock}\n\nReturn the JSON mapping.`;
 
   return { systemPrompt, userMessage };
 }

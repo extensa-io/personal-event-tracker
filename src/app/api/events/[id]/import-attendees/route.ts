@@ -12,6 +12,7 @@ import {
   applyMapping,
   describeMapping,
   buildMappingPrompt,
+  summarizeColumns,
   parseMappingResponse,
   ColumnMapping,
 } from '@/lib/attendee-mapping';
@@ -428,7 +429,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       }
 
       const sampleRows = records.slice(1, 6);
-      const { systemPrompt, userMessage } = buildMappingPrompt(headers, sampleRows);
+      const columnStats = summarizeColumns(records, headers);
+      const { systemPrompt, userMessage } = buildMappingPrompt(headers, sampleRows, columnStats);
 
       const client = new Anthropic({ apiKey });
       const message = await client.messages.create({
