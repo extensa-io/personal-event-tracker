@@ -1,17 +1,19 @@
 import { ObjectId } from 'mongodb';
 import { ReportScope } from '@/server/models/report';
-import { PresenterName } from '@/server/models/enums';
 
-const VALID_PRESENTERS = new Set<string>(Object.values(PresenterName));
-
-// Returns the presenter name if it matches a known PresenterName, undefined if
-// empty/missing, or null if a non-empty value doesn't match a known presenter.
-export function normalizePresenter(raw: unknown): string | undefined | null {
+// Returns the presenter name if it is in `validPresenters`, undefined if
+// empty/missing, or null if a non-empty value isn't a known presenter.
+// Callers pass the active presenter names (see findPresenterNames) so this
+// stays pure and the `presenters` collection remains the source of truth.
+export function normalizePresenter(
+  raw: unknown,
+  validPresenters: Set<string>
+): string | undefined | null {
   if (raw === undefined || raw === null || raw === '') return undefined;
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
   if (!trimmed) return undefined;
-  return VALID_PRESENTERS.has(trimmed) ? trimmed : null;
+  return validPresenters.has(trimmed) ? trimmed : null;
 }
 
 // Wire format: { type: 'custom', planIds: string[], eventIds: string[] }

@@ -11,6 +11,8 @@
     "test:watch": "vitest",
     "create-api-key": "npx tsx src/scripts/createApiKey.ts",
     "seed-presentations": "npx tsx src/scripts/seedPresentations.ts",
+    "seed-presenters": "npx tsx src/scripts/seedPresenters.ts",
+    "add-presenter": "npx tsx src/scripts/addPresenter.ts",
     "seed-user": "npx tsx src/scripts/seedUser.ts",
     "add-event-name-index": "npx tsx src/scripts/addEventNameIndex.ts",
     "add-event-indexes": "npx tsx src/scripts/addEventIndexes.ts",

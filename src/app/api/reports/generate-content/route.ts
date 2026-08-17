@@ -4,6 +4,7 @@ import { Permissions } from '@/lib/permissions';
 import { buildPromptContext } from '@/lib/report-scope';
 import { generateContent } from '@/lib/report-ai';
 import { normalizeScopeFromJson, normalizePresenter } from '@/lib/report-scope-parse';
+import { findPresenterNames } from '@/server/repositories/presenterRepository';
 
 export async function POST(request: NextRequest) {
   return withAuthorization(request, Permissions.UPDATE, async () => {
@@ -12,7 +13,7 @@ export async function POST(request: NextRequest) {
     if (!scope) {
       return NextResponse.json({ error: 'scope is required' }, { status: 400 });
     }
-    const presenter = normalizePresenter(body.presenter);
+    const presenter = normalizePresenter(body.presenter, await findPresenterNames());
     if (presenter === null) {
       return NextResponse.json({ error: 'unknown presenter' }, { status: 400 });
     }

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { createTestApiKey, createMockRequest, authHeader, seedTestPresentations } from './helpers';
+import { createTestApiKey, createMockRequest, authHeader, seedTestPresentations, seedTestPresenters } from './helpers';
 import { POST as CREATE_EVENT } from '@/app/api/events/route';
 import { GET as GET_SESSIONS } from '@/app/api/events/[id]/sessions/route';
 import {
@@ -32,6 +32,7 @@ describe('Sessions API', () => {
   beforeEach(async () => {
     apiKey = await createTestApiKey();
     await seedTestPresentations();
+    await seedTestPresenters();
 
     const createEventRequest = createMockRequest('/api/events', {
       method: 'POST',

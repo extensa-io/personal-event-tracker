@@ -2,11 +2,12 @@
 
 import { useActionState, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { EventType, EventStatus, Region, PresenterName, PresenterRole } from '@/server/models/enums';
+import { EventType, EventStatus, Region, PresenterRole } from '@/server/models/enums';
 import { QUARTERS, getFiscalYearOptions } from '@/lib/fiscal-year';
 import { createEvent, updateEvent, type EventFormData } from '@/lib/actions/events';
 import { ImportDropdown } from './ImportDropdown';
 import { PresentationPicker, PRESENTATION_OTHER } from './PresentationPicker';
+import { PresenterPicker, PRESENTER_OTHER } from './PresenterPicker';
 import type { SurveyExtraction } from '@/lib/survey-prompt';
 import type { IZoomStats } from '@/server/models/event';
 
@@ -35,6 +36,7 @@ interface Badge {
 interface SessionItem {
   presentationId: string;
   presentationName: string;
+  presenterId: string;
   presenterName: string;
   presenterRole: string;
   link: string;
@@ -44,6 +46,12 @@ interface SessionItem {
 interface PresentationOption {
   _id: string;
   name: string;
+}
+
+interface PresenterOption {
+  _id: string;
+  name: string;
+  role: string;
 }
 
 interface EventFormProps {
@@ -100,6 +108,7 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
     event?.sessions?.map(s => ({
       presentationId: s.presentation?._id || '',
       presentationName: s.presentation?.name || '',
+      presenterId: '',
       presenterName: s.presenter?.name || '',
       presenterRole: s.presenter?.role || '',
       link: s.link || '',
@@ -108,12 +117,20 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
   );
 
   const [presentations, setPresentations] = useState<PresentationOption[]>([]);
+  const [presenters, setPresenters] = useState<PresenterOption[]>([]);
 
   useEffect(() => {
     fetch('/api/presentations')
       .then(r => (r.ok ? r.json() : []))
       .then((list: PresentationOption[]) => setPresentations(list))
       .catch(() => setPresentations([]));
+  }, []);
+
+  useEffect(() => {
+    fetch('/api/presenters')
+      .then(r => (r.ok ? r.json() : []))
+      .then((list: PresenterOption[]) => setPresenters(list))
+      .catch(() => setPresenters([]));
   }, []);
 
   const [eventType, setEventType] = useState(event?.type || '');
@@ -202,10 +219,19 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
   };
 
   const addSession = () => {
-    setSessions([...sessions, { presentationId: '', presentationName: '', presenterName: '', presenterRole: '', link: '', badges: [] }]);
+    setSessions([...sessions, { presentationId: '', presentationName: '', presenterId: '', presenterName: '', presenterRole: '', link: '', badges: [] }]);
   };
 
   const updateSessionPresentation = (index: number, next: { presentationId: string; presentationName: string }) => {
+    const updated = [...sessions];
+    updated[index] = { ...updated[index], ...next };
+    setSessions(updated);
+  };
+
+  const updateSessionPresenter = (
+    index: number,
+    next: { presenterId: string; presenterName: string; presenterRole: string }
+  ) => {
     const updated = [...sessions];
     updated[index] = { ...updated[index], ...next };
     setSessions(updated);
@@ -318,17 +344,52 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
     return null;
   };
 
+  const resolvePresenterId = async (
+    name: string,
+    role: string
+  ): Promise<string | null> => {
+    const trimmed = name.trim();
+    if (!trimmed) return null;
+    const known = presenters.find(p => p.name.toLowerCase() === trimmed.toLowerCase());
+    if (known) return known._id;
+    const res = await fetch('/api/presenters', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: trimmed, role }),
+    });
+    if (res.ok) {
+      const created = (await res.json()) as PresenterOption;
+      setPresenters(prev => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
+      return created._id;
+    }
+    if (res.status === 409) {
+      const refreshed = await fetch('/api/presenters').then(r => r.json()) as PresenterOption[];
+      setPresenters(refreshed);
+      const match = refreshed.find(p => p.name.toLowerCase() === trimmed.toLowerCase());
+      return match?._id || null;
+    }
+    return null;
+  };
+
   const handleSubmit = async (prevState: unknown, formData: FormData) => {
-    // Resolve any "Other" presentations by creating them in the collection first.
+    // Resolve any "Other" presentations/presenters by creating them in their
+    // collections first, so the session embeds a real _id.
     const resolvedSessions = await Promise.all(
       sessions.map(async s => {
-        if (s.presentationId === PRESENTATION_OTHER && s.presentationName.trim()) {
-          const id = await resolvePresentationId(s.presentationName);
-          return id
-            ? { ...s, presentationId: id, presentationName: s.presentationName.trim() }
-            : s;
+        let next = s;
+        if (next.presentationId === PRESENTATION_OTHER && next.presentationName.trim()) {
+          const id = await resolvePresentationId(next.presentationName);
+          if (id) {
+            next = { ...next, presentationId: id, presentationName: next.presentationName.trim() };
+          }
         }
-        return s;
+        if (next.presenterId === PRESENTER_OTHER && next.presenterName.trim()) {
+          const id = await resolvePresenterId(next.presenterName, next.presenterRole);
+          if (id) {
+            next = { ...next, presenterId: id, presenterName: next.presenterName.trim() };
+          }
+        }
+        return next;
       })
     );
 
@@ -1008,16 +1069,13 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
                 />
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
-                <select
-                  value={session.presenterName}
-                  onChange={(e) => updateSession(index, 'presenterName', e.target.value)}
-                  className="block w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent cursor-pointer"
-                >
-                  <option value="">Select presenter...</option>
-                  {Object.values(PresenterName).map((name) => (
-                    <option key={name} value={name}>{name}</option>
-                  ))}
-                </select>
+                <PresenterPicker
+                  presenters={presenters}
+                  presenterId={session.presenterId}
+                  presenterName={session.presenterName}
+                  presenterRole={session.presenterRole}
+                  onChange={(next) => updateSessionPresenter(index, next)}
+                />
                 <select
                   value={session.presenterRole}
                   onChange={(e) => updateSession(index, 'presenterRole', e.target.value)}

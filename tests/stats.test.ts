@@ -1,12 +1,13 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { getDb } from '@/lib/db';
 import { getEventStats } from '@/lib/stats';
-import { seedTestPresentations } from './helpers';
+import { seedTestPresentations, seedTestPresenters } from './helpers';
 import { EventType, EventStatus, PresenterName, PresenterRole, Region } from '@/server/models/enums';
 
 describe('Stats', () => {
   beforeEach(async () => {
     await seedTestPresentations();
+    await seedTestPresenters();
   });
 
   describe('getEventStats', () => {

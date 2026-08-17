@@ -3,6 +3,7 @@ import { withAuthorization } from '@/lib/auth';
 import { Permissions } from '@/lib/permissions';
 import { findReportById, updateReport, deleteReport } from '@/server/repositories/reportRepository';
 import { normalizeScopeFromJson, normalizePresenter } from '@/lib/report-scope-parse';
+import { findPresenterNames } from '@/server/repositories/presenterRepository';
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -31,7 +32,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       delete updates.scope;
     }
     if ('presenter' in body) {
-      const presenter = normalizePresenter(body.presenter);
+      const presenter = normalizePresenter(body.presenter, await findPresenterNames());
       if (presenter === null) {
         return NextResponse.json({ error: 'unknown presenter' }, { status: 400 });
       }

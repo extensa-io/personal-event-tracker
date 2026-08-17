@@ -2,9 +2,7 @@ import { Suspense } from 'react';
 import { getCurrentFiscalYear, getFiscalYearOptions } from '@/lib/fiscal-year';
 import { FiltersDropdown } from '@/components/FiltersDropdown';
 import { getEventStats } from '@/lib/stats';
-import { PresenterName } from '@/server/models/enums';
-
-const PRESENTERS = Object.values(PresenterName).sort((a, b) => a.localeCompare(b));
+import { findAllPresenters } from '@/server/repositories/presenterRepository';
 
 interface PageProps {
   searchParams: Promise<{ fy?: string; q?: string; presenter?: string }>;
@@ -272,6 +270,7 @@ export default async function StatsPage({ searchParams }: PageProps) {
   const params = await searchParams;
 
   const fiscalYears = getFiscalYearOptions();
+  const presenterNames = (await findAllPresenters()).map(p => p.name);
   const defaultFY = getCurrentFiscalYear();
   const selectedFY = params.fy || defaultFY;
   const selectedQuarter = params.q || 'All';
@@ -290,7 +289,7 @@ export default async function StatsPage({ searchParams }: PageProps) {
             fiscalYears={fiscalYears}
             selectedFY={selectedFY}
             selectedQuarter={selectedQuarter}
-            presenters={PRESENTERS}
+            presenters={presenterNames}
             selectedPresenter={selectedPresenter}
           />
         </Suspense>

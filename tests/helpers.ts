@@ -65,3 +65,27 @@ export async function seedTestPresentations(): Promise<void> {
     );
   }
 }
+
+const TEST_PRESENTERS: { name: string; role: string }[] = [
+  { name: 'Néstor Daza', role: 'Developer Advocate' },
+  { name: 'Diana Esteves', role: 'Solution Architect' },
+  { name: 'Hubert Nguyen', role: 'Developer Advocate' },
+];
+
+export async function seedTestPresenters(): Promise<void> {
+  const db = await getDb();
+  for (const { name, role } of TEST_PRESENTERS) {
+    await db.collection('presenters').updateOne(
+      { name },
+      {
+        $setOnInsert: {
+          name,
+          role,
+          isActive: true,
+          createdAt: new Date(),
+        },
+      },
+      { upsert: true }
+    );
+  }
+}

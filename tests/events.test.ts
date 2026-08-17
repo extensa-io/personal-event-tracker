@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { createTestApiKey, createMockRequest, authHeader, seedTestPresentations } from './helpers';
+import { createTestApiKey, createMockRequest, authHeader, seedTestPresentations, seedTestPresenters } from './helpers';
 import { GET, POST } from '@/app/api/events/route';
+import { POST as CREATE_PRESENTER } from '@/app/api/presenters/route';
 import {
   GET as GET_BY_ID,
   PUT,
@@ -27,6 +28,7 @@ describe('Events API', () => {
   beforeEach(async () => {
     apiKey = await createTestApiKey();
     await seedTestPresentations();
+    await seedTestPresenters();
   });
 
   describe('GET /api/events', () => {
@@ -274,6 +276,54 @@ describe('Events API', () => {
 
       expect(response.status).toBe(400);
       expect(body.error).toContain('Session 1: Invalid presenter name');
+    });
+
+    it('accepts a presenter created on the fly via /api/presenters', async () => {
+      const newName = 'Brand New Presenter';
+
+      // Not in the catalog yet, so the event is rejected.
+      const before = await POST(createMockRequest('/api/events', {
+        method: 'POST',
+        headers: authHeader(apiKey),
+        body: {
+          name: 'Test Event',
+          period: { date: '2024-06-10', fiscalYear: 'FY25' },
+          type: EventType.Webinar,
+          status: EventStatus.Scheduled,
+          location: { city: 'NYC', country: 'USA', region: Region.AMER },
+          sessions: [{
+            presentationName: VALID_PRESENTATION,
+            presenter: { name: newName, role: PresenterRole.SolutionArchitect },
+          }],
+        },
+      }));
+      expect(before.status).toBe(400);
+
+      await CREATE_PRESENTER(createMockRequest('/api/presenters', {
+        method: 'POST',
+        headers: authHeader(apiKey),
+        body: { name: newName, role: PresenterRole.SolutionArchitect },
+      }));
+
+      const after = await POST(createMockRequest('/api/events', {
+        method: 'POST',
+        headers: authHeader(apiKey),
+        body: {
+          name: 'Test Event',
+          period: { date: '2024-06-10', fiscalYear: 'FY25' },
+          type: EventType.Webinar,
+          status: EventStatus.Scheduled,
+          location: { city: 'NYC', country: 'USA', region: Region.AMER },
+          sessions: [{
+            presentationName: VALID_PRESENTATION,
+            presenter: { name: newName, role: PresenterRole.SolutionArchitect },
+          }],
+        },
+      }));
+      const body = await after.json();
+
+      expect(after.status).toBe(201);
+      expect(body.sessions[0].presenter.name).toBe(newName);
     });
 
     it('should reject event with session having invalid presentation', async () => {

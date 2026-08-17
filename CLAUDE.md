@@ -104,10 +104,12 @@ src/
 │   │   ├── session.ts                         # ISession
 │   │   ├── enablementPlan.ts                  # IEnablementPlan, IPlanAttendee, IPlanStats
 │   │   ├── attendee.ts                        # IAttendee (global, deduped by email)
-│   │   └── presentation.ts                    # IPresentation (soft-delete)
+│   │   ├── presentation.ts                    # IPresentation (soft-delete)
+│   │   └── presenter.ts                       # IPresenter (soft-delete, name + default role)
 │   └── repositories/
 │       ├── eventRepository.ts
 │       ├── sessionRepository.ts
+│       ├── presenterRepository.ts             # Presenter catalog CRUD + findPresenterNames
 │       ├── attendeeRepository.ts              # Upsert, engagement recalc, badge overlap
 │       └── skillsRepository.ts               # Query skills platform for badge stats
 └── scripts/
@@ -136,6 +138,11 @@ All endpoints require `Authorization: Bearer <api_key>` header (or active sessio
 - `POST /api/events/:id/refresh-badges` — Re-fetch badge data from skills platform
 - `POST /api/events/:id/import-survey` — Parse Qualtrics CSV → NPS/CSAT/reviews
 
+### Presenters
+- `GET /api/presenters` — List active presenters
+- `POST /api/presenters` — Create presenter (`{ name, role }`); 409 if the name exists
+- `GET|PUT|DELETE /api/presenters/:id` — Get, update (name + role), soft-delete
+
 ### Plans
 - `GET /api/plans/:id/report` — Render HTML plan report
 
@@ -147,6 +154,7 @@ All endpoints require `Authorization: Bearer <api_key>` header (or active sessio
 | `attendees` | Global attendee profiles (deduped by email) |
 | `enablementPlans` | Plans grouping events |
 | `presentations` | Global presentation catalog (soft-delete) |
+| `presenters` | Global presenter catalog, name + default role (soft-delete) |
 | `reports` | Standalone quarterly reports |
 | `users` | Auth users |
 
@@ -160,6 +168,7 @@ npm run lint             # Run ESLint
 npm test                 # Run tests
 npm run test:watch       # Run tests in watch mode
 npm run create-api-key   # Create a new API key
+npm run seed-presenters  # Seed `presenters` from enum + existing sessions, link sessions by _id
 npm run snapshot-stats   # Capture current DB stats (pre/post migration comparison)
 npm run migrate-data-model  # Run one-time data model migration
 ```
@@ -185,4 +194,6 @@ MONGODB_URI=     # MongoDB Atlas connection string (personal_event_tracker DB)
 - Data layer in `src/server/repositories/`
 - Use MongoDB ObjectId for document references
 - Badge sync always goes through `src/lib/badgeSync.ts` — do not duplicate logic
+- The `presenters` collection is the source of truth for presenter names, not the `PresenterName` enum. The enum survives only as the seed list for `src/scripts/seedPresenters.ts`; `PresenterRole` is still the canonical role set. New presenters can be added on the fly from the event form ("Other (add new)…" in `PresenterPicker`), mirroring `PresentationPicker`. A presenter carries a default role that prefills the session role select; the session keeps its own role snapshot so it can be overridden.
+- `normalizePresenter` in `src/lib/report-scope-parse.ts` takes the valid presenter names as an argument (from `findPresenterNames`) so it stays pure and DB-backed.
 - Guest-list attendee CSV parsing goes through `src/lib/attendee-mapping.ts`. The AI only decides the column mapping (and the attendance signal); row parsing and DB writes stay deterministic. Non-checked-in rows are skipped; when a file has no check-in column, every row is imported as an attendee

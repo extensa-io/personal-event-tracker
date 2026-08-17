@@ -4,7 +4,8 @@ import { withAuthorization } from '@/lib/auth';
 import { Permissions } from '@/lib/permissions';
 import { findAllEvents, createEvent } from '@/server/repositories/eventRepository';
 import { findPresentationByName } from '@/server/repositories/presentationRepository';
-import { EventType, EventStatus, PresenterName, PresenterRole, Region } from '@/server/models/enums';
+import { findPresenterNames } from '@/server/repositories/presenterRepository';
+import { EventType, EventStatus, PresenterRole, Region } from '@/server/models/enums';
 
 export async function GET(request: NextRequest) {
   return withAuthorization(request, Permissions.READ, async () => {
@@ -76,8 +77,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const validNames = Object.values(PresenterName);
-    const validRoles = Object.values(PresenterRole);
+    const validNames = [...(await findPresenterNames())];
+    const validRoles = Object.values(PresenterRole) as string[];
 
     const processedSessions = [];
     for (let i = 0; i < body.sessions.length; i++) {
