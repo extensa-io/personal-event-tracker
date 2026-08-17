@@ -2,7 +2,7 @@
  * Add (or reactivate) a single presenter in the `presenters` collection.
  *
  * Usage:
- *   npx tsx src/scripts/addPresenter.ts "Javier Camacho" "Solution Architect"
+ *   npx tsx src/scripts/addPresenter.ts "Javier Camacho" "Solutions Architect"
  *
  * Idempotent: an existing active presenter is left untouched (role is reported,
  * not overwritten); a soft-deleted one is reactivated.

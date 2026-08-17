@@ -68,7 +68,7 @@ export async function seedTestPresentations(): Promise<void> {
 
 const TEST_PRESENTERS: { name: string; role: string }[] = [
   { name: 'Néstor Daza', role: 'Developer Advocate' },
-  { name: 'Diana Esteves', role: 'Solution Architect' },
+  { name: 'Diana Esteves', role: 'Solutions Architect' },
   { name: 'Hubert Nguyen', role: 'Developer Advocate' },
 ];
 

@@ -1,6 +1,6 @@
 export enum PresenterRole {
   DeveloperAdvocate = 'Developer Advocate',
-  SolutionArchitect = 'Solution Architect',
+  SolutionArchitect = 'Solutions Architect',
 }
 
 export enum PresenterName {

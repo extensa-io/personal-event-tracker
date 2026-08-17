@@ -8,7 +8,7 @@ import {
 } from '@/app/api/presenters/[id]/route';
 
 const DA = 'Developer Advocate';
-const SA = 'Solution Architect';
+const SA = 'Solutions Architect';
 
 describe('Presenters API', () => {
   let apiKey: string;

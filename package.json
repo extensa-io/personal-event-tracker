@@ -13,6 +13,7 @@
     "seed-presentations": "npx tsx src/scripts/seedPresentations.ts",
     "seed-presenters": "npx tsx src/scripts/seedPresenters.ts",
     "add-presenter": "npx tsx src/scripts/addPresenter.ts",
+    "fix-presenter-data": "npx tsx src/scripts/fixPresenterData.ts",
     "seed-user": "npx tsx src/scripts/seedUser.ts",
     "add-event-name-index": "npx tsx src/scripts/addEventNameIndex.ts",
     "add-event-indexes": "npx tsx src/scripts/addEventIndexes.ts",
