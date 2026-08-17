@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { stripPerEventData } from '@/lib/duplicate-event';
 
 const SOURCE = {
@@ -76,10 +76,17 @@ describe('stripPerEventData', () => {
     expect(copy.sessions![0].badges).toEqual([]);
   });
 
-  it('clears the date but keeps the fiscal period and landing page', () => {
+  it('clears the date and resets the fiscal period to the current one', () => {
+    vi.setSystemTime(new Date('2026-08-17T12:00:00Z'));
     const copy = stripPerEventData(SOURCE);
 
-    expect(copy.period).toEqual({ date: '', fiscalYear: 'FY27', quarter: 'Q2' });
+    // Source ran in FY27 Q2; the copy is a new run happening in FY27 Q3.
+    expect(copy.period).toEqual({ date: '', fiscalYear: 'FY27', quarter: 'Q3' });
+    vi.useRealTimers();
+  });
+
+  it('keeps the landing page', () => {
+    const copy = stripPerEventData(SOURCE);
     expect(copy.landingPage).toBe('https://example.com/devday');
   });
 

@@ -1,3 +1,5 @@
+import { getCurrentPeriod } from '@/lib/fiscal-year';
+
 /**
  * Strips the per-event data from an event so it can seed a new one.
  *
@@ -14,10 +16,12 @@
  *  - session links and badge links, which point at one skills-platform
  *    delivery; a refresh on the copy would otherwise pull the old event's
  *    earners
- *  - the date, since a copy is by definition a different run
+ *  - the whole period: the date is blanked and the fiscal year and quarter are
+ *    reset to the current ones, since a copy is a new run happening now rather
+ *    than whenever the source event ran
  *
- * Kept: name, type, status, timing, location, language, fiscal period, landing
- * page, files, and each session's presentation and presenter.
+ * Kept: name, type, status, timing, location, language, landing page, files,
+ * and each session's presentation and presenter.
  */
 
 interface DuplicatableSession {
@@ -67,7 +71,7 @@ export function stripPerEventData<T extends DuplicatableEvent>(event: T): T {
 
   return {
     ...rest,
-    period: { ...event.period, date: '' },
+    period: { date: '', ...getCurrentPeriod() },
     report: EMPTY_REPORT,
     sessions: (event.sessions || []).map((session) => ({
       ...session,
