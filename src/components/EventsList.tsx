@@ -8,6 +8,15 @@ interface EventsListProps {
   userRole?: UserRole;
 }
 
+// Mirror the "Total" tile on the event detail page: Zoom participant count for
+// virtual events, otherwise the full attendee list. `report.attendees.total` is
+// only a fallback — it can go stale relative to `eventAttendees`.
+function totalAttendees(event: WithId<IEvent>): number | undefined {
+  if (event.zoomStats) return event.zoomStats.totalParticipants;
+  if (event.eventAttendees?.length) return event.eventAttendees.length;
+  return event.report?.attendees?.total;
+}
+
 export function EventsList({ events, userRole }: EventsListProps) {
   if (events.length === 0) {
     return (
@@ -34,7 +43,7 @@ export function EventsList({ events, userRole }: EventsListProps) {
             status: event.status,
             location: event.location,
             period: event.period,
-            report: event.report,
+            report: { ...event.report, attendees: { ...event.report?.attendees, total: totalAttendees(event) } },
             sessions: event.sessions,
           }}
           userRole={userRole}
