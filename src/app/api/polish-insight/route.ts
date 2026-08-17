@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { withAuthorization } from '@/lib/auth';
 import { Permissions } from '@/lib/permissions';
+import { ANTHROPIC_MODEL } from '@/lib/ai-model';
 
 export async function POST(request: NextRequest) {
   return withAuthorization(request, Permissions.UPDATE, async () => {
@@ -19,7 +20,7 @@ export async function POST(request: NextRequest) {
     const client = new Anthropic({ apiKey });
 
     const message = await client.messages.create({
-      model: 'claude-sonnet-4-20250514',
+      model: ANTHROPIC_MODEL,
       max_tokens: 512,
       system: `You polish raw attendee feedback into a concise, specific technical insight. Keep the original meaning and technical details intact. Make it sound like a genuine attendee quote — first person, conversational but clear. Fix grammar, remove filler, and tighten the language. Do NOT add information that wasn't in the original. Return ONLY the polished text, nothing else.`,
       messages: [{ role: 'user', content: text }],

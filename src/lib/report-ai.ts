@@ -1,7 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { ReportPromptContext } from '@/lib/report-scope';
+import { ANTHROPIC_MODEL } from '@/lib/ai-model';
 
-const MODEL = 'claude-sonnet-4-6';
+const MODEL = ANTHROPIC_MODEL;
 
 function client(): Anthropic | null {
   const apiKey = process.env.ANTHROPIC_API_KEY;

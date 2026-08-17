@@ -14,6 +14,7 @@ import {
   buildMappingPrompt,
   parseMappingResponse,
 } from '../lib/attendee-mapping';
+import { ANTHROPIC_MODEL } from '../lib/ai-model';
 
 config({ path: '.env.local' });
 
@@ -33,7 +34,7 @@ async function main() {
   const { systemPrompt, userMessage } = buildMappingPrompt(headers, records.slice(1, 6));
   const client = new Anthropic({ apiKey });
   const message = await client.messages.create({
-    model: 'claude-sonnet-4-6',
+    model: ANTHROPIC_MODEL,
     max_tokens: 1024,
     system: systemPrompt,
     messages: [{ role: 'user', content: userMessage }],

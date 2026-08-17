@@ -4,6 +4,7 @@ import { withAuthorization } from '@/lib/auth';
 import { Permissions } from '@/lib/permissions';
 import { findEventById } from '@/server/repositories/eventRepository';
 import { buildSurveyPrompt, parseSurveyMetrics, SurveyExtraction } from '@/lib/survey-prompt';
+import { ANTHROPIC_MODEL } from '@/lib/ai-model';
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -32,7 +33,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     const { systemPrompt, userMessage } = buildSurveyPrompt(csvContent);
 
     const message = await client.messages.create({
-      model: 'claude-sonnet-4-20250514',
+      model: ANTHROPIC_MODEL,
       max_tokens: 4096,
       system: systemPrompt,
       messages: [{ role: 'user', content: userMessage }],

@@ -15,8 +15,9 @@ import {
   parseMappingResponse,
   ColumnMapping,
 } from '@/lib/attendee-mapping';
+import { ANTHROPIC_MODEL } from '@/lib/ai-model';
 
-const MAPPING_MODEL = 'claude-sonnet-4-6';
+const MAPPING_MODEL = ANTHROPIC_MODEL;
 
 type RouteParams = { params: Promise<{ id: string }> };
 
