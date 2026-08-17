@@ -1,10 +1,24 @@
 import { MongoClient, Db } from 'mongodb';
+import { mongoClientOptions } from './mongoOptions';
 
 let client: MongoClient | null = null;
 let clientPromise: Promise<MongoClient> | null = null;
 
 declare global {
   var _mongoClientPromise: Promise<MongoClient> | undefined;
+}
+
+// Memoising the connect() promise is what keeps a warm instance from
+// reconnecting per request — but a REJECTED promise must not stay memoised, or
+// one transient Atlas timeout poisons the instance for its whole lifetime and
+// every later request replays the original error long after the cluster is
+// healthy again. Clearing the slot on failure lets the next request retry.
+function connect(uri: string, clear: () => void): Promise<MongoClient> {
+  client = new MongoClient(uri, mongoClientOptions);
+  return client.connect().catch(err => {
+    clear();
+    throw err;
+  });
 }
 
 function getClientPromise(): Promise<MongoClient> {
@@ -16,15 +30,13 @@ function getClientPromise(): Promise<MongoClient> {
 
   if (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test') {
     if (!global._mongoClientPromise) {
-      client = new MongoClient(uri);
-      global._mongoClientPromise = client.connect();
+      global._mongoClientPromise = connect(uri, () => { global._mongoClientPromise = undefined; });
     }
     return global._mongoClientPromise;
   }
 
   if (!clientPromise) {
-    client = new MongoClient(uri);
-    clientPromise = client.connect();
+    clientPromise = connect(uri, () => { clientPromise = null; });
   }
 
   return clientPromise;

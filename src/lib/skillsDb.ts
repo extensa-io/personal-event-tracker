@@ -1,10 +1,21 @@
 import { MongoClient, Db } from 'mongodb';
+import { mongoClientOptions } from './mongoOptions';
 
 let skillsClient: MongoClient | null = null;
 let skillsClientPromise: Promise<MongoClient> | null = null;
 
 declare global {
   var _mongoSkillsClientPromise: Promise<MongoClient> | undefined;
+}
+
+// See the note in db.ts: a rejected connect() promise is cleared so a transient
+// failure doesn't poison the instance for the rest of its lifetime.
+function connect(uri: string, clear: () => void): Promise<MongoClient> {
+  skillsClient = new MongoClient(uri, mongoClientOptions);
+  return skillsClient.connect().catch(err => {
+    clear();
+    throw err;
+  });
 }
 
 function getSkillsClientPromise(): Promise<MongoClient> {
@@ -16,15 +27,13 @@ function getSkillsClientPromise(): Promise<MongoClient> {
 
   if (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test') {
     if (!global._mongoSkillsClientPromise) {
-      skillsClient = new MongoClient(uri);
-      global._mongoSkillsClientPromise = skillsClient.connect();
+      global._mongoSkillsClientPromise = connect(uri, () => { global._mongoSkillsClientPromise = undefined; });
     }
     return global._mongoSkillsClientPromise;
   }
 
   if (!skillsClientPromise) {
-    skillsClient = new MongoClient(uri);
-    skillsClientPromise = skillsClient.connect();
+    skillsClientPromise = connect(uri, () => { skillsClientPromise = null; });
   }
 
   return skillsClientPromise;

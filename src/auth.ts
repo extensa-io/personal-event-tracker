@@ -34,12 +34,42 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
       return true;
     },
+    // Cache role + id on the JWT so the session callback has something to fall
+    // back on. Without this, a Mongo outage leaves the session with no role at
+    // all; with it, the user keeps their last-known role until the DB is back.
+    async jwt({ token, trigger }) {
+      if (token.email && (trigger === 'signIn' || trigger === 'signUp' || token.role === undefined)) {
+        try {
+          const user = await findUserByEmail(token.email);
+          if (user) {
+            token.role = user.role;
+            token.userId = user._id.toString();
+          }
+        } catch (err) {
+          console.error('[auth] jwt: failed to load user, leaving token as-is', err);
+        }
+      }
+      return token;
+    },
     async session({ session, token }) {
+      // Seed from the token first so the session is always populated, then try
+      // to refresh from the DB to pick up role changes without a re-login.
+      if (token.role !== undefined) session.user.role = token.role;
+      if (token.userId) session.user.id = token.userId;
+
       if (session.user?.email) {
-        const user = await findUserByEmail(session.user.email);
-        if (user) {
-          session.user.role = user.role;
-          session.user.id = user._id.toString();
+        // A DB failure here used to throw straight out of the callback, which
+        // NextAuth surfaces as JWTSessionError — taking down every page rather
+        // than degrading. Serving the cached token values is the safe fallback:
+        // the role is stale at worst, and permission checks still run per route.
+        try {
+          const user = await findUserByEmail(session.user.email);
+          if (user) {
+            session.user.role = user.role;
+            session.user.id = user._id.toString();
+          }
+        } catch (err) {
+          console.error('[auth] session: DB unavailable, using cached token role', err);
         }
       }
       return session;
