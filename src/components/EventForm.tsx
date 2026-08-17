@@ -382,6 +382,13 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
           if (id) {
             next = { ...next, presentationId: id, presentationName: next.presentationName.trim() };
           }
+        } else if (!next.presentationId && next.presentationName.trim()) {
+          // Legacy session stored only a name. Re-link it by name on save rather
+          // than writing the session back without a presentation._id.
+          const match = presentations.find(
+            p => p.name.toLowerCase() === next.presentationName.trim().toLowerCase()
+          );
+          if (match) next = { ...next, presentationId: match._id };
         }
         if (next.presenterId === PRESENTER_OTHER && next.presenterName.trim()) {
           const id = await resolvePresenterId(next.presenterName, next.presenterRole);
