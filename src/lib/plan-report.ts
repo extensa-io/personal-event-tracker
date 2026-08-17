@@ -1,3 +1,5 @@
+import type { BadgeStats } from '@/lib/report-scope';
+
 export type ReportEvent = {
   name: string;
   date: string;
@@ -34,7 +36,8 @@ export function buildReportHtml(
   uniqueBadgedCount: number,
   events: ReportEvent[],
   attendees: ReportAttendee[],
-  includeAttendees: boolean
+  includeAttendees: boolean,
+  badges: BadgeStats[] = []
 ): string {
   const totalAttendees  = attendees.length;
   const hybridCount     = attendees.filter(a => a.hybrid).length;
@@ -52,6 +55,19 @@ export function buildReportHtml(
       <td class="num">${e.badges > 0 ? e.badges : '—'}</td>
       <td><span class="status status-${e.status.toLowerCase().replace(' ', '-')}">${e.status}</span></td>
     </tr>`).join('');
+
+  const badgeRows = badges.map(b => `
+    <tr class="group-row">
+      <td class="bold">${b.name}</td>
+      <td class="num bold">${b.totalEarned > 0 ? b.totalEarned : '—'}</td>
+      <td class="num bold">${b.badgedAttendees > 0 ? b.badgedAttendees : '—'}</td>
+    </tr>
+    ${b.byEvent.map(ev => `
+    <tr>
+      <td class="sub muted">${ev.eventName} <span class="faint">· ${ev.date}</span></td>
+      <td class="num">${ev.totalEarned > 0 ? ev.totalEarned : '—'}</td>
+      <td class="num">${ev.badgedAttendees > 0 ? ev.badgedAttendees : '—'}</td>
+    </tr>`).join('')}`).join('');
 
   const attendeeRows = attendees.map((a, i) => `
     <tr>
@@ -153,6 +169,10 @@ export function buildReportHtml(
     .center { text-align: center; }
     .muted { color: var(--slate); }
     .bold  { font-weight: 700; color: var(--forest); }
+    .faint { color: #9CA3AF; }
+    .sub   { padding-left: 28px; font-size: 12px; }
+    .group-row { background: #F9FAFB; }
+    .caption { margin-top: 8px; font-size: 11px; color: var(--slate); line-height: 1.6; }
     .table-wrap { border: 1px solid #E5E7EB; border-radius: 0; overflow: hidden; border-left: none; border-right: none; }
 
     /* Status badges */
@@ -240,6 +260,27 @@ export function buildReportHtml(
     </table>
   </div>
 </section>
+
+${badges.length > 0 ? `
+<section>
+  <h2>Badges earned — by badge and event</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Badge / Event</th>
+          <th style="text-align:right">Total earned</th>
+          <th style="text-align:right">Badged attendees</th>
+        </tr>
+      </thead>
+      <tbody>${badgeRows}</tbody>
+    </table>
+  </div>
+  <p class="caption">
+    Indented rows show the events where each badge was earned. Badged attendees count each
+    person once per badge across the plan, so a badge row can be lower than the sum of its events.
+  </p>
+</section>` : ''}
 
 ${includeAttendees ? `
 <section>

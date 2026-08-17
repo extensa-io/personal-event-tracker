@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getPlanById, getEventsForPlan } from '@/lib/plans';
 import { buildReportHtml, participation } from '@/lib/plan-report';
+import { applyPresenterFilter, aggregateBadges } from '@/lib/report-scope';
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -45,12 +46,15 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
       };
     });
 
+  const scopedEvents = await applyPresenterFilter(events, undefined);
+  const badges = await aggregateBadges(scopedEvents, plan.planAttendees || []);
+
   const generatedAt = new Date().toLocaleString('en-US', {
     year: 'numeric', month: 'long', day: 'numeric',
     hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
   });
 
-  const html = buildReportHtml(plan.name, generatedAt, totalBadgesFromReports, uniqueBadgedEmails.size, eventRows, attendeeRows, false);
+  const html = buildReportHtml(plan.name, generatedAt, totalBadgesFromReports, uniqueBadgedEmails.size, eventRows, attendeeRows, false, badges);
 
   return new NextResponse(html, {
     headers: {

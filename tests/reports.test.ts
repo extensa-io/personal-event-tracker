@@ -326,7 +326,7 @@ describe('report-scope', () => {
       const events = await db.collection('events').find({ _id: { $in: [e1.insertedId, e2.insertedId] } }).toArray();
       const scoped = await applyPresenterFilter(events as never, undefined);
       const attendees = await aggregateAttendees(scoped);
-      const badges = aggregateBadges(scoped, attendees);
+      const badges = await aggregateBadges(scoped, attendees);
 
       const badgeA = badges.find(b => b.name === 'badge-a')!;
       const badgeB = badges.find(b => b.name === 'badge-b')!;
@@ -334,6 +334,48 @@ describe('report-scope', () => {
       expect(badgeA.badgedAttendees).toBe(2); // Alice + Bob
       expect(badgeB.totalEarned).toBe(3);
       expect(badgeB.badgedAttendees).toBe(1); // Alice only
+    });
+
+    it('aggregateBadges breaks each badge down by event', async () => {
+      const alice = await insertAttendee('Alice', 'alice@x.com');
+      const bob = await insertAttendee('Bob', 'bob@x.com');
+      const e1 = await db.collection('events').insertOne({
+        name: 'E1',
+        location: { virtual: false, city: 'NYC', country: 'USA' },
+        period: { date: '2026-01-01', fiscalYear: 'FY27', quarter: 'Q1' },
+        status: 'Completed',
+        sessions: [{ presenter: { name: 'Néstor Daza', role: 'DA' }, badges: [{ name: 'badge-a', link: '', totalEarned: 10 }] }],
+        eventAttendees: [{ attendeeId: alice, engagement: 'premium' }, { attendeeId: bob, engagement: 'premium' }],
+        badgedUsers: [
+          { name: 'Alice', emails: ['alice@x.com'], badges: ['badge-a'] },
+          { name: 'Bob', emails: ['bob@x.com'], badges: ['badge-a'] },
+        ],
+        report: { attendees: {} },
+      });
+      const e2 = await db.collection('events').insertOne({
+        name: 'E2',
+        location: { virtual: false, city: 'NYC', country: 'USA' },
+        period: { date: '2026-01-02', fiscalYear: 'FY27', quarter: 'Q1' },
+        status: 'Completed',
+        sessions: [{ presenter: { name: 'Néstor Daza', role: 'DA' }, badges: [{ name: 'badge-a', link: '', totalEarned: 5 }] }],
+        eventAttendees: [{ attendeeId: alice, engagement: 'premium' }],
+        badgedUsers: [{ name: 'Alice', emails: ['alice@x.com'], badges: ['badge-a'] }],
+        report: { attendees: {} },
+      });
+
+      const events = await db.collection('events').find({ _id: { $in: [e1.insertedId, e2.insertedId] } }).toArray();
+      const scoped = await applyPresenterFilter(events as never, undefined);
+      const attendees = await aggregateAttendees(scoped);
+      const badges = await aggregateBadges(scoped, attendees);
+
+      const badgeA = badges.find(b => b.name === 'badge-a')!;
+      expect(badgeA.byEvent.map(r => [r.eventName, r.totalEarned, r.badgedAttendees])).toEqual([
+        ['E1', 10, 2],
+        ['E2', 5, 1],
+      ]);
+      // Alice earned badge-a at both events but counts once at plan level.
+      expect(badgeA.badgedAttendees).toBe(2);
+      expect(badgeA.totalEarned).toBe(15);
     });
 
     it('sums sessionCount across events when set', async () => {

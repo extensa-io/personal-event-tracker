@@ -43,6 +43,22 @@ export async function resolveScopeToEvents(scope: ReportScope): Promise<WithId<I
 
 export type ScopedEvent = WithId<IEvent> & { sessionCount: number };
 
+// Lowercased emails of every attendee referenced by the given events, keyed by
+// attendee _id string. One query for the whole event set.
+async function loadAttendeeEmails(events: WithId<IEvent>[]): Promise<Map<string, string[]>> {
+  const idStrs = new Set<string>();
+  for (const e of events) {
+    for (const ea of (e.eventAttendees || [])) idStrs.add(ea.attendeeId.toString());
+  }
+  if (idStrs.size === 0) return new Map();
+
+  const db = await getDb();
+  const docs = await db.collection<IAttendee>('attendees')
+    .find({ _id: { $in: [...idStrs].map(id => new ObjectId(id)) } })
+    .toArray();
+  return new Map(docs.map(a => [a._id!.toString(), a.emails.map(e => e.toLowerCase())]));
+}
+
 // Filter an event list and attach sessionCount per surviving event.
 // Without a presenter: sessionCount = total sessions on the event.
 // With a presenter: excludes events with no sessions by that presenter;
@@ -58,18 +74,7 @@ export async function applyPresenterFilter(
     return events.map(e => ({ ...e, sessionCount: (e.sessions || []).length }));
   }
 
-  const db = await getDb();
-  const allAttendeeIdStrs = new Set<string>();
-  for (const e of events) {
-    for (const ea of (e.eventAttendees || [])) allAttendeeIdStrs.add(ea.attendeeId.toString());
-  }
-  const allAttendeeIds = [...allAttendeeIdStrs].map(id => new ObjectId(id));
-  const attendeeDocs = allAttendeeIds.length > 0
-    ? await db.collection<IAttendee>('attendees').find({ _id: { $in: allAttendeeIds } }).toArray()
-    : [];
-  const emailsById = new Map<string, string[]>(
-    attendeeDocs.map(a => [a._id!.toString(), a.emails.map(e => e.toLowerCase())])
-  );
+  const emailsById = await loadAttendeeEmails(events);
 
   const result: ScopedEvent[] = [];
   for (const event of events) {
@@ -202,45 +207,95 @@ export async function aggregateAttendees(events: WithId<IEvent>[]): Promise<IPla
   return result;
 }
 
-export interface BadgeStats {
-  name: string;
+export interface BadgeEventStats {
+  eventId: string;
+  eventName: string;
+  date: string;
   totalEarned: number;
   badgedAttendees: number;
 }
 
-// Aggregate badge data across the scope, grouped by badge name.
+export interface BadgeStats {
+  name: string;
+  totalEarned: number;
+  badgedAttendees: number;
+  byEvent: BadgeEventStats[];
+}
+
+// Aggregate badge data across the scope, grouped by badge name, with a
+// per-event breakdown of where each badge was earned.
 // totalEarned: sum of session.badges[i].totalEarned across all sessions
 //   visible on the (already presenter-filtered) events.
 // badgedAttendees: count of unique attendees in the aggregated set who earned
-//   this badge. Attendees deduped cross-event by aggregateAttendees upstream.
-export function aggregateBadges(
+//   this badge. Attendees deduped cross-event by aggregateAttendees upstream,
+//   so the parent row is not the sum of its byEvent rows when someone earned
+//   the same badge at two events.
+export async function aggregateBadges(
   events: ScopedEvent[],
   attendees: IPlanAttendee[],
   presenter?: string
-): BadgeStats[] {
-  const totalEarned = new Map<string, number>();
+): Promise<BadgeStats[]> {
+  const emailsById = await loadAttendeeEmails(events);
+
+  // badge name -> eventId -> per-event counts
+  const perEvent = new Map<string, Map<string, BadgeEventStats>>();
+  const rowFor = (badge: string, e: ScopedEvent): BadgeEventStats => {
+    if (!perEvent.has(badge)) perEvent.set(badge, new Map());
+    const byEvent = perEvent.get(badge)!;
+    const key = e._id!.toString();
+    if (!byEvent.has(key)) {
+      byEvent.set(key, {
+        eventId: key,
+        eventName: e.name,
+        date: e.period.date,
+        totalEarned: 0,
+        badgedAttendees: 0,
+      });
+    }
+    return byEvent.get(key)!;
+  };
+
   for (const e of events) {
     for (const s of (e.sessions || [])) {
       if (presenter && s.presenter?.name !== presenter) continue;
       for (const b of (s.badges || [])) {
         if (!b.name) continue;
-        totalEarned.set(b.name, (totalEarned.get(b.name) ?? 0) + (b.totalEarned ?? 0));
+        rowFor(b.name, e).totalEarned += b.totalEarned ?? 0;
       }
     }
+
+    // Attendees of this event who earned each badge, matched by email.
+    for (const ea of (e.eventAttendees || [])) {
+      const emails = emailsById.get(ea.attendeeId.toString()) || [];
+      if (emails.length === 0) continue;
+      const earned = new Set<string>();
+      for (const bu of (e.badgedUsers || [])) {
+        if (!bu.emails.some(buEmail => emails.includes(buEmail.toLowerCase()))) continue;
+        for (const badge of bu.badges) earned.add(badge);
+      }
+      for (const badge of earned) rowFor(badge, e).badgedAttendees += 1;
+    }
   }
+
   const badgedAttendees = new Map<string, number>();
   for (const a of attendees) {
     for (const badge of a.badges) {
       badgedAttendees.set(badge, (badgedAttendees.get(badge) ?? 0) + 1);
     }
   }
-  const allNames = new Set<string>([...totalEarned.keys(), ...badgedAttendees.keys()]);
+
+  const allNames = new Set<string>([...perEvent.keys(), ...badgedAttendees.keys()]);
   return [...allNames]
-    .map(name => ({
-      name,
-      totalEarned: totalEarned.get(name) ?? 0,
-      badgedAttendees: badgedAttendees.get(name) ?? 0,
-    }))
+    .map(name => {
+      const byEvent = [...(perEvent.get(name)?.values() ?? [])]
+        .sort((a, b) => b.totalEarned - a.totalEarned || a.date.localeCompare(b.date));
+      return {
+        name,
+        totalEarned: byEvent.reduce((s, r) => s + r.totalEarned, 0),
+        badgedAttendees: badgedAttendees.get(name) ?? 0,
+        byEvent,
+      };
+    })
     .sort((a, b) => b.totalEarned - a.totalEarned || a.name.localeCompare(b.name));
 }
 

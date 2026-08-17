@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { ScopeStats, BadgeStats } from '@/lib/report-scope';
 
 interface ReportDataSectionProps {
@@ -49,15 +50,31 @@ export function ReportDataSection({ badges, stats }: ReportDataSectionProps) {
               </thead>
               <tbody>
                 {badges.map(b => (
-                  <tr key={b.name} className="border-b border-gray-100 last:border-0 hover:bg-mongodb-mist/40">
-                    <td className="px-3 py-2 text-gray-700">{b.name}</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-gray-700">{b.totalEarned}</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-gray-700">{b.badgedAttendees}</td>
-                  </tr>
+                  <Fragment key={b.name}>
+                    <tr className="border-b border-gray-100 hover:bg-mongodb-mist/40">
+                      <td className="px-3 py-2 font-medium text-mongodb-evergreen">{b.name}</td>
+                      <td className="px-3 py-2 text-right tabular-nums font-medium text-mongodb-evergreen">{b.totalEarned}</td>
+                      <td className="px-3 py-2 text-right tabular-nums font-medium text-mongodb-evergreen">{b.badgedAttendees}</td>
+                    </tr>
+                    {b.byEvent.map(ev => (
+                      <tr key={`${b.name}:${ev.eventId}`} className="border-b border-gray-100 hover:bg-mongodb-mist/40">
+                        <td className="pl-8 pr-3 py-1.5 text-xs text-mongodb-slate">
+                          {ev.eventName} <span className="text-gray-400">· {ev.date}</span>
+                        </td>
+                        <td className="px-3 py-1.5 text-right tabular-nums text-xs text-mongodb-slate">{ev.totalEarned || '—'}</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums text-xs text-mongodb-slate">{ev.badgedAttendees || '—'}</td>
+                      </tr>
+                    ))}
+                  </Fragment>
                 ))}
               </tbody>
             </table>
           </div>
+          <p className="text-xs text-mongodb-slate mt-2">
+            Indented rows show the events where each badge was earned. Badged-attendee totals
+            count each person once per badge across the scope, so a badge row can be lower than
+            the sum of its events.
+          </p>
         </>
       )}
     </section>
