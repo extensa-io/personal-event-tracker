@@ -1,6 +1,7 @@
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { MongoClient, Db } from 'mongodb';
 import { beforeAll, afterAll, beforeEach, vi } from 'vitest';
+import { DB_NAME } from '@/lib/db';
 
 // Mock next-auth to avoid Next.js server dependency
 vi.mock('../src/auth', () => ({
@@ -21,7 +22,7 @@ beforeAll(async () => {
 
   client = new MongoClient(uri);
   await client.connect();
-  db = client.db('personal_event_tracker');
+  db = client.db(DB_NAME);
 });
 
 beforeEach(async () => {

@@ -1,5 +1,6 @@
 import { config } from 'dotenv';
 import { MongoClient } from 'mongodb';
+import { DB_NAME } from '@/lib/db';
 
 config({ path: '.env.local' });
 
@@ -10,7 +11,7 @@ const client = new MongoClient(uri);
 
 async function run() {
   await client.connect();
-  const db = client.db('personal_event_tracker');
+  const db = client.db(DB_NAME);
   const col = db.collection('attendees');
 
   const affected = await col.find({ name: /\(Guest\)/i }).toArray();

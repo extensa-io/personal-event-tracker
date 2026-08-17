@@ -19,6 +19,7 @@
 
 import { config } from 'dotenv';
 import { MongoClient, ObjectId } from 'mongodb';
+import { DB_NAME } from '@/lib/db';
 
 config({ path: '.env.local' });
 
@@ -38,7 +39,7 @@ async function main() {
   const client = new MongoClient(uri!);
   try {
     await client.connect();
-    const db = client.db('personal_event_tracker');
+    const db = client.db(DB_NAME);
     const events = db.collection('events');
     const attendees = db.collection<AttendeeDoc>('attendees');
     const plans = db.collection('enablementPlans');

@@ -1,6 +1,7 @@
 import { config } from 'dotenv';
 import { MongoClient } from 'mongodb';
 import { createHash, randomBytes } from 'crypto';
+import { DB_NAME } from '@/lib/db';
 
 config({ path: '.env.local' });
 
@@ -17,7 +18,7 @@ async function main() {
 
   try {
     await client.connect();
-    const db = client.db('personal_event_tracker');
+    const db = client.db(DB_NAME);
 
     const key = randomBytes(32).toString('hex');
     const keyHash = createHash('sha256').update(key).digest('hex');

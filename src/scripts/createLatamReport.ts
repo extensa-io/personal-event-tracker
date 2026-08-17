@@ -2,13 +2,14 @@ import { config } from 'dotenv';
 config({ path: '.env.local' });
 import { readFileSync } from 'fs';
 import { MongoClient } from 'mongodb';
+import { DB_NAME } from '@/lib/db';
 
 const TEASER = `In Q1 FY27, MongoDB's LATAM Developer Relations team ran 11 enablement events across four enterprise accounts in Argentina and Chile — reaching 568 professionals, 56% of whom earned verified MongoDB skill badges. NPS scores for in-person events averaged 91.5 out of 100, with one event hitting 97. This report covers what the numbers mean, what drove them, and the delivery model behind results that are worth replicating.`;
 
 async function main() {
   const client = new MongoClient(process.env.MONGODB_URI!);
   await client.connect();
-  const db = client.db('personal_event_tracker');
+  const db = client.db(DB_NAME);
 
   const content = readFileSync('assets/latam-enablement-report-fy27q1.md', 'utf-8');
 

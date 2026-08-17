@@ -11,6 +11,7 @@
 import { config } from 'dotenv';
 import { MongoClient } from 'mongodb';
 import { PresenterRole } from '../server/models/enums';
+import { DB_NAME } from '@/lib/db';
 
 config({ path: '.env.local' });
 
@@ -37,7 +38,7 @@ async function main() {
   const client = new MongoClient(uri!);
   try {
     await client.connect();
-    const presenters = client.db('personal_event_tracker').collection('presenters');
+    const presenters = client.db(DB_NAME).collection('presenters');
 
     const existing = await presenters.findOne({ name });
     if (existing) {

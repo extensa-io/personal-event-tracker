@@ -1,6 +1,11 @@
 import { MongoClient, Db } from 'mongodb';
 import { mongoClientOptions } from './mongoOptions';
 
+// The database name. Hyphenated form is canonical as of the move to the
+// ndaz-m10-prod cluster; MONGODB_DB overrides it so an environment still
+// pointing at the old cluster can keep reading personal_event_tracker.
+export const DB_NAME = process.env.MONGODB_DB || 'personal-event-tracker';
+
 let client: MongoClient | null = null;
 let clientPromise: Promise<MongoClient> | null = null;
 
@@ -44,7 +49,7 @@ function getClientPromise(): Promise<MongoClient> {
 
 export async function getDb(): Promise<Db> {
   const client = await getClientPromise();
-  return client.db('personal_event_tracker');
+  return client.db(DB_NAME);
 }
 
 export default getClientPromise;
