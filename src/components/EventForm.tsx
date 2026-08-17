@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { EventType, EventStatus, Region, PresenterRole } from '@/server/models/enums';
-import { QUARTERS, getFiscalYearOptions } from '@/lib/fiscal-year';
+import { QUARTERS, getCurrentPeriod, getFiscalYearOptions } from '@/lib/fiscal-year';
 import { createEvent, updateEvent, type EventFormData } from '@/lib/actions/events';
 import { ImportDropdown } from './ImportDropdown';
 import { PresentationPicker, PRESENTATION_OTHER } from './PresentationPicker';
@@ -91,6 +91,7 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
   const router = useRouter();
   const isEditing = !!event && !isDuplicate;
   const fiscalYears = getFiscalYearOptions();
+  const currentPeriod = getCurrentPeriod();
 
   const [reviews, setReviews] = useState<Review[]>(
     event?.report?.reviews?.filter(r => r.text || r.attendee?.name) || []
@@ -692,7 +693,7 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
               id="fiscalYear"
               name="fiscalYear"
               required
-              defaultValue={event?.period.fiscalYear}
+              defaultValue={event?.period.fiscalYear ?? currentPeriod.fiscalYear}
               className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent cursor-pointer"
             >
               <option value="">Select fiscal year...</option>
@@ -710,7 +711,7 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
               id="quarter"
               name="quarter"
               required
-              defaultValue={event?.period.quarter}
+              defaultValue={event?.period.quarter ?? currentPeriod.quarter}
               className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent cursor-pointer"
             >
               <option value="">Select quarter...</option>

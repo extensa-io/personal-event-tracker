@@ -8,6 +8,7 @@ import {
   DELETE,
 } from '@/app/api/events/[id]/route';
 import { EventType, EventStatus, PresenterName, PresenterRole, Region } from '@/server/models/enums';
+import { getCurrentFiscalYear, getCurrentQuarter } from '@/lib/fiscal-year';
 
 const VALID_PRESENTATION = 'MongoDB Overview';
 const VALID_PRESENTER = {
@@ -108,7 +109,7 @@ describe('Events API', () => {
       const body = await response.json();
 
       expect(response.status).toBe(400);
-      expect(body.error).toBe('Name, period.date, and period.fiscalYear are required');
+      expect(body.error).toBe('Name and period.date are required');
     });
 
     it('should reject event without period', async () => {
@@ -121,20 +122,28 @@ describe('Events API', () => {
       const body = await response.json();
 
       expect(response.status).toBe(400);
-      expect(body.error).toBe('Name, period.date, and period.fiscalYear are required');
+      expect(body.error).toBe('Name and period.date are required');
     });
 
-    it('should reject event without fiscalYear', async () => {
+    it('should default fiscalYear and quarter to the current period', async () => {
       const request = createMockRequest('/api/events', {
         method: 'POST',
         headers: authHeader(apiKey),
-        body: { name: 'Test Event', period: { date: '2024-06-10' }, type: EventType.Webinar, sessions: [VALID_SESSION] },
+        body: {
+          name: 'Test Event',
+          period: { date: '2024-06-10' },
+          type: EventType.Webinar,
+          status: EventStatus.Completed,
+          location: { region: Region.AMER },
+          sessions: [VALID_SESSION],
+        },
       });
       const response = await POST(request);
       const body = await response.json();
 
-      expect(response.status).toBe(400);
-      expect(body.error).toBe('Name, period.date, and period.fiscalYear are required');
+      expect(response.status).toBe(201);
+      expect(body.period.fiscalYear).toBe(getCurrentFiscalYear());
+      expect(body.period.quarter).toBe(getCurrentQuarter());
     });
 
     it('should reject event without type', async () => {

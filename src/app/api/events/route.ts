@@ -6,6 +6,7 @@ import { findAllEvents, createEvent } from '@/server/repositories/eventRepositor
 import { findPresentationByName } from '@/server/repositories/presentationRepository';
 import { findPresenterNames } from '@/server/repositories/presenterRepository';
 import { EventType, EventStatus, PresenterRole, Region } from '@/server/models/enums';
+import { getCurrentPeriod } from '@/lib/fiscal-year';
 
 export async function GET(request: NextRequest) {
   return withAuthorization(request, Permissions.READ, async () => {
@@ -18,9 +19,9 @@ export async function POST(request: NextRequest) {
   return withAuthorization(request, Permissions.CREATE, async () => {
     const body = await request.json();
 
-    if (!body.name || !body.period?.date || !body.period?.fiscalYear) {
+    if (!body.name || !body.period?.date) {
       return NextResponse.json(
-        { error: 'Name, period.date, and period.fiscalYear are required' },
+        { error: 'Name and period.date are required' },
         { status: 400 }
       );
     }
@@ -135,8 +136,14 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    const currentPeriod = getCurrentPeriod();
     const eventData = {
       ...body,
+      period: {
+        ...body.period,
+        fiscalYear: body.period.fiscalYear || currentPeriod.fiscalYear,
+        quarter: body.period.quarter || currentPeriod.quarter,
+      },
       sessions: processedSessions,
     };
 
