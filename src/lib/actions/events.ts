@@ -51,7 +51,7 @@ export type EventFormData = {
   files?: { name: string; link: string }[];
   sessions?: {
     presentation: { _id?: string; name: string };
-    presenter: { name: string; role: string };
+    presenter: { _id?: string; name: string; role: string };
     link: string;
     badges: unknown[];
   }[];
@@ -207,6 +207,8 @@ export async function updateEvent(id: string, data: EventFormData) {
   redirect('/');
 }
 
+// Converts the string _ids that arrive from the form into ObjectId, for both the
+// presentation and presenter catalog links, so the session keeps its references.
 function normalizeSessionPresentations(sessions: EventFormData['sessions']): EventFormData['sessions'] {
   if (!sessions) return sessions;
   return sessions.map(s => ({
@@ -214,6 +216,10 @@ function normalizeSessionPresentations(sessions: EventFormData['sessions']): Eve
     presentation: {
       ...s.presentation,
       ...(s.presentation._id ? { _id: new ObjectId(s.presentation._id) as unknown as string } : {}),
+    },
+    presenter: {
+      ...s.presenter,
+      ...(s.presenter._id ? { _id: new ObjectId(s.presenter._id) as unknown as string } : {}),
     },
   }));
 }
@@ -254,6 +260,12 @@ export async function getEventById(id: string) {
           _id: s.presentation._id ? s.presentation._id.toString() : undefined,
         }
       : s.presentation,
+    presenter: s.presenter
+      ? {
+          ...s.presenter,
+          _id: s.presenter._id ? s.presenter._id.toString() : undefined,
+        }
+      : s.presenter,
   }));
 
   return {

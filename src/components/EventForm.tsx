@@ -77,7 +77,7 @@ interface EventFormProps {
     files?: FileItem[];
     sessions?: {
       presentation?: { _id?: string; name: string };
-      presenter?: { name: string; role: string };
+      presenter?: { _id?: string; name: string; role: string };
       link: string;
       badges?: Badge[];
     }[];
@@ -108,7 +108,7 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
     event?.sessions?.map(s => ({
       presentationId: s.presentation?._id || '',
       presentationName: s.presentation?.name || '',
-      presenterId: '',
+      presenterId: s.presenter?._id || '',
       presenterName: s.presenter?.name || '',
       presenterRole: s.presenter?.role || '',
       link: s.link || '',
@@ -388,6 +388,13 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
           if (id) {
             next = { ...next, presenterId: id, presenterName: next.presenterName.trim() };
           }
+        } else if (!next.presenterId && next.presenterName.trim()) {
+          // Legacy session stored only a name. Re-link it by name on save rather
+          // than writing the session back without a presenter._id.
+          const match = presenters.find(
+            p => p.name.toLowerCase() === next.presenterName.trim().toLowerCase()
+          );
+          if (match) next = { ...next, presenterId: match._id };
         }
         return next;
       })
@@ -428,7 +435,9 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
         presentation: s.presentationId && s.presentationId !== PRESENTATION_OTHER
           ? { _id: s.presentationId, name: s.presentationName }
           : { name: s.presentationName },
-        presenter: { name: s.presenterName, role: s.presenterRole },
+        presenter: s.presenterId && s.presenterId !== PRESENTER_OTHER
+          ? { _id: s.presenterId, name: s.presenterName, role: s.presenterRole }
+          : { name: s.presenterName, role: s.presenterRole },
         link: s.link,
         badges: s.badges.filter(b => b.name || b.link),
       })),
