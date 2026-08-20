@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/db';
-import { resolveScopeToEvents, aggregateAttendees, computeScopeStats, applyPresenterFilter, aggregateBadges } from '@/lib/report-scope';
+import { resolveScopeToEvents, aggregateAttendees, computeScopeStats, applyPresenterFilter, aggregateBadges, collectQuotes, quoteAttribution } from '@/lib/report-scope';
 
 describe('report-scope', () => {
   let db: Awaited<ReturnType<typeof getDb>>;
@@ -29,6 +29,8 @@ describe('report-scope', () => {
     attendeeIds?: ObjectId[];
     badgedUsers?: { name: string; emails: string[]; badges: string[] }[];
     reportAttendees?: { total?: number; badgedAttendees?: number; totalBadges?: number };
+    insights?: { name: string; email: string; text: string }[];
+    reviews?: { attendee: { name: string; email: string; company: string }; text: string }[];
   }): Promise<ObjectId> {
     const result = await db.collection('events').insertOne({
       name: opts.name ?? 'Test Event',
@@ -41,7 +43,11 @@ describe('report-scope', () => {
       status: 'Completed',
       eventAttendees: (opts.attendeeIds || []).map(id => ({ attendeeId: id, engagement: 'premium' })),
       badgedUsers: opts.badgedUsers || [],
-      report: { attendees: opts.reportAttendees || {} },
+      report: {
+        attendees: opts.reportAttendees || {},
+        insights: opts.insights || [],
+        reviews: opts.reviews || [],
+      },
     });
     return result.insertedId;
   }
@@ -386,6 +392,109 @@ describe('report-scope', () => {
 
       const stats = computeScopeStats(scoped as never, []);
       expect(stats.sessionCount).toBe(6);
+    });
+  });
+
+  describe('collectQuotes', () => {
+    async function quotesFor(ids: ObjectId[]) {
+      const events = await db.collection('events')
+        .find({ _id: { $in: ids } }).sort({ 'period.date': 1 }).toArray();
+      return collectQuotes(events as never);
+    }
+
+    it('collects insights and reviews with the event they came from', async () => {
+      const e1 = await insertEvent({
+        name: 'E1',
+        date: '2026-01-01',
+        insights: [{ name: 'Alice', email: 'alice@a.com', text: 'The aggregation lab clicked for me.' }],
+      });
+      const e2 = await insertEvent({
+        name: 'E2',
+        date: '2026-02-01',
+        reviews: [{ attendee: { name: 'Bob', email: 'bob@b.com', company: 'Acme' }, text: 'Great pacing.' }],
+      });
+
+      const quotes = await quotesFor([e1, e2]);
+      expect(quotes).toEqual([
+        {
+          eventName: 'E1',
+          date: '2026-01-01',
+          kind: 'insight',
+          name: 'Alice',
+          company: null,
+          text: 'The aggregation lab clicked for me.',
+        },
+        {
+          eventName: 'E2',
+          date: '2026-02-01',
+          kind: 'review',
+          name: 'Bob',
+          company: 'Acme',
+          text: 'Great pacing.',
+        },
+      ]);
+    });
+
+    it('never carries an email', async () => {
+      const e = await insertEvent({
+        insights: [{ name: 'Alice', email: 'alice@a.com', text: 'Loved it.' }],
+        reviews: [{ attendee: { name: 'Bob', email: 'bob@b.com', company: 'Acme' }, text: 'Solid.' }],
+      });
+      const quotes = await quotesFor([e]);
+      expect(JSON.stringify(quotes)).not.toContain('@');
+    });
+
+    it('skips empty and whitespace-only text', async () => {
+      const e = await insertEvent({
+        insights: [{ name: 'Alice', email: '', text: '   ' }],
+        reviews: [{ attendee: { name: 'Bob', email: '', company: '' }, text: '' }],
+      });
+      expect(await quotesFor([e])).toEqual([]);
+    });
+
+    it('keeps a text once per event, insight winning over the duplicate review', async () => {
+      const e = await insertEvent({
+        insights: [{ name: 'Alice', email: '', text: 'Same words.' }],
+        reviews: [{ attendee: { name: 'Alice', email: '', company: 'Acme' }, text: 'same words.' }],
+      });
+      const quotes = await quotesFor([e]);
+      expect(quotes).toHaveLength(1);
+      expect(quotes[0].kind).toBe('insight');
+    });
+
+    it('keeps the same text when it comes from two different events', async () => {
+      const e1 = await insertEvent({ name: 'E1', date: '2026-01-01', insights: [{ name: 'A', email: '', text: 'Same words.' }] });
+      const e2 = await insertEvent({ name: 'E2', date: '2026-02-01', insights: [{ name: 'A', email: '', text: 'Same words.' }] });
+      const quotes = await quotesFor([e1, e2]);
+      expect(quotes.map(q => q.eventName)).toEqual(['E1', 'E2']);
+    });
+
+    it('normalises a blank company to null', async () => {
+      const e = await insertEvent({
+        reviews: [{ attendee: { name: 'Bob', email: '', company: '  ' }, text: 'Fine.' }],
+      });
+      expect((await quotesFor([e]))[0].company).toBeNull();
+    });
+
+    it('returns an empty list when no events carry feedback', async () => {
+      const e = await insertEvent({});
+      expect(await quotesFor([e])).toEqual([]);
+    });
+  });
+
+  describe('quoteAttribution', () => {
+    const base = { eventName: 'E', date: '2026-01-01', kind: 'review' as const, text: 't' };
+
+    it('joins name and company', () => {
+      expect(quoteAttribution({ ...base, name: 'Alice', company: 'Acme' })).toBe('Alice, Acme');
+    });
+
+    it('falls back to the name alone', () => {
+      expect(quoteAttribution({ ...base, name: 'Alice', company: null })).toBe('Alice');
+    });
+
+    it('is empty when nothing is on record', () => {
+      expect(quoteAttribution({ ...base, name: '', company: null })).toBe('');
     });
   });
 });

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getPlanById, getEventsForPlan } from '@/lib/plans';
 import { buildReportHtml, participation } from '@/lib/plan-report';
-import { applyPresenterFilter, aggregateBadges } from '@/lib/report-scope';
+import { applyPresenterFilter, aggregateBadges, collectQuotes } from '@/lib/report-scope';
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -54,7 +54,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
     hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
   });
 
-  const html = buildReportHtml(plan.name, generatedAt, totalBadgesFromReports, uniqueBadgedEmails.size, eventRows, attendeeRows, false, badges);
+  const html = buildReportHtml(plan.name, generatedAt, totalBadgesFromReports, uniqueBadgedEmails.size, eventRows, attendeeRows, false, badges, collectQuotes(events));
 
   return new NextResponse(html, {
     headers: {

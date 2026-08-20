@@ -3,7 +3,11 @@
  * saved scope + presenter. Useful after tightening prompts or adding new
  * data to the prompt context.
  *
- * Usage: npx tsx src/scripts/resyncReportContent.ts <reportId>
+ * Usage: npx tsx src/scripts/resyncReportContent.ts <reportId> [--content-only]
+ *
+ * --content-only rewrites just the body and leaves the existing title and
+ * teaser untouched, which is what you want for an already-published report
+ * whose headline someone may have shared.
  */
 
 import { config } from 'dotenv';
@@ -15,9 +19,11 @@ if (!process.env.MONGODB_URI) {
   process.exit(1);
 }
 
-const reportId = process.argv[2];
+const args = process.argv.slice(2);
+const contentOnly = args.includes('--content-only');
+const reportId = args.find(a => !a.startsWith('--'));
 if (!reportId) {
-  console.error('Usage: npx tsx src/scripts/resyncReportContent.ts <reportId>');
+  console.error('Usage: npx tsx src/scripts/resyncReportContent.ts <reportId> [--content-only]');
   process.exit(1);
 }
 
@@ -44,21 +50,30 @@ async function main() {
   const ctx = await buildPromptContext(report.scope, report.period, report.presenter);
   console.log(`  context: ${ctx.events.length} events, ${ctx.stats.sessionCount} sessions`);
 
-  console.log('  generating title, teaser, content in parallel...');
-  const [title, teaser, content] = await Promise.all([
-    generateTitle(ctx),
-    generateTeaser(ctx),
-    generateContent(ctx),
-  ]);
+  console.log(contentOnly
+    ? '  generating content only (title and teaser preserved)...'
+    : '  generating title, teaser, content in parallel...');
+
+  const [title, teaser, content] = contentOnly
+    ? [report.title as string, report.teaser as string, await generateContent(ctx)]
+    : await Promise.all([generateTitle(ctx), generateTeaser(ctx), generateContent(ctx)]);
+
+  const update = contentOnly
+    ? { content, updatedAt: new Date() }
+    : { title, teaser, content, updatedAt: new Date() };
 
   await db.collection('reports').updateOne(
     { _id: new ObjectId(reportId) },
-    { $set: { title, teaser, content, updatedAt: new Date() } }
+    { $set: update }
   );
 
-  console.log('\nDone. New title:');
-  console.log(`  ${title}`);
-  console.log(`\nNew teaser:\n  ${teaser}\n`);
+  if (contentOnly) {
+    console.log(`\nDone. Title and teaser left as-is: ${title}`);
+  } else {
+    console.log('\nDone. New title:');
+    console.log(`  ${title}`);
+    console.log(`\nNew teaser:\n  ${teaser}\n`);
+  }
   console.log(`New content (${content.length} chars) written to the report.`);
 
   process.exit(0);

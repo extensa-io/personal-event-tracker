@@ -1,4 +1,14 @@
-import type { BadgeStats } from '@/lib/report-scope';
+import { quoteAttribution, type BadgeStats, type EventQuote } from '@/lib/report-scope';
+
+// Quote text is free-form attendee input, so it gets escaped before it lands in
+// the report markup.
+function esc(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
 
 export type ReportEvent = {
   name: string;
@@ -37,7 +47,8 @@ export function buildReportHtml(
   events: ReportEvent[],
   attendees: ReportAttendee[],
   includeAttendees: boolean,
-  badges: BadgeStats[] = []
+  badges: BadgeStats[] = [],
+  quotes: EventQuote[] = []
 ): string {
   const totalAttendees  = attendees.length;
   const hybridCount     = attendees.filter(a => a.hybrid).length;
@@ -68,6 +79,15 @@ export function buildReportHtml(
       <td class="num">${ev.totalEarned > 0 ? ev.totalEarned : '—'}</td>
       <td class="num">${ev.badgedAttendees > 0 ? ev.badgedAttendees : '—'}</td>
     </tr>`).join('')}`).join('');
+
+  const quoteBlocks = quotes.map(q => {
+    const attribution = quoteAttribution(q);
+    return `
+    <blockquote class="quote">
+      <p class="quote-text">${esc(q.text)}</p>
+      <p class="quote-meta">${attribution ? `<strong>${esc(attribution)}</strong> · ` : ''}${esc(q.eventName)} <span class="faint">· ${esc(q.date)}</span></p>
+    </blockquote>`;
+  }).join('');
 
   const attendeeRows = attendees.map((a, i) => `
     <tr>
@@ -175,6 +195,18 @@ export function buildReportHtml(
     .caption { margin-top: 8px; font-size: 11px; color: var(--slate); line-height: 1.6; }
     .table-wrap { border: 1px solid #E5E7EB; border-radius: 0; overflow: hidden; border-left: none; border-right: none; }
 
+    /* Quotes */
+    .quote {
+      border-left: 4px solid var(--green);
+      background: var(--mint);
+      border-radius: 0 6px 6px 0;
+      padding: 12px 18px;
+      margin-bottom: 10px;
+    }
+    .quote-text { font-size: 13px; color: var(--forest); line-height: 1.6; white-space: pre-line; }
+    .quote-meta { font-size: 11px; color: var(--slate); margin-top: 6px; }
+    .quote-meta strong { color: var(--forest); }
+
     /* Status badges */
     .status { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 500; }
     .status-completed   { background: #DCFCE7; color: #15803D; }
@@ -203,6 +235,7 @@ export function buildReportHtml(
     @media print {
       body { padding: 20px 24px; }
       .note { break-inside: avoid; }
+      .quote { break-inside: avoid; }
       table { break-inside: auto; }
       tr { break-inside: avoid; }
     }
@@ -280,6 +313,12 @@ ${badges.length > 0 ? `
     Indented rows show the events where each badge was earned. Badged attendees count each
     person once per badge across the plan, so a badge row can be lower than the sum of its events.
   </p>
+</section>` : ''}
+
+${quotes.length > 0 ? `
+<section>
+  <h2>Insights and reviews (${quotes.length})</h2>
+  ${quoteBlocks}
 </section>` : ''}
 
 ${includeAttendees ? `

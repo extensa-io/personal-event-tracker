@@ -1,12 +1,13 @@
 import { Fragment } from 'react';
-import { ScopeStats, BadgeStats } from '@/lib/report-scope';
+import { ScopeStats, BadgeStats, EventQuote, quoteAttribution } from '@/lib/report-scope';
 
 interface ReportDataSectionProps {
   badges: BadgeStats[];
   stats: ScopeStats;
+  quotes?: EventQuote[];
 }
 
-export function ReportDataSection({ badges, stats }: ReportDataSectionProps) {
+export function ReportDataSection({ badges, stats, quotes = [] }: ReportDataSectionProps) {
   const tiles: { label: string; value: number | string }[] = [
     { label: 'Events',           value: stats.eventCount },
     { label: 'Sessions',         value: stats.sessionCount },
@@ -76,6 +77,33 @@ export function ReportDataSection({ badges, stats }: ReportDataSectionProps) {
             the sum of its events.
           </p>
         </>
+      )}
+
+      {/* Insights and reviews, verbatim */}
+      {quotes.length > 0 && (
+        <div className="mt-10">
+          <h3 className="text-xs font-semibold text-mongodb-slate uppercase tracking-wider mb-3">
+            Insights and reviews ({quotes.length})
+          </h3>
+          <div className="space-y-3">
+            {quotes.map((q, i) => {
+              const attribution = quoteAttribution(q);
+              return (
+                <blockquote
+                  key={`${q.eventName}:${q.kind}:${i}`}
+                  className="border-l-4 border-mongodb-green/60 bg-mongodb-mint/50 rounded-r-lg py-3 px-5"
+                >
+                  <p className="text-sm text-mongodb-forest leading-relaxed whitespace-pre-line">{q.text}</p>
+                  <p className="text-xs text-mongodb-slate mt-2">
+                    {attribution && <span className="font-medium">{attribution}</span>}
+                    {attribution && ' · '}
+                    {q.eventName} <span className="text-gray-400">· {q.date}</span>
+                  </p>
+                </blockquote>
+              );
+            })}
+          </div>
+        </div>
       )}
     </section>
   );

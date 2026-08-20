@@ -299,6 +299,57 @@ export async function aggregateBadges(
     .sort((a, b) => b.totalEarned - a.totalEarned || a.name.localeCompare(b.name));
 }
 
+export interface EventQuote {
+  eventName: string;
+  date: string;
+  /** 'insight' = hand-curated (and optionally AI-polished) quote; 'review' = survey free-text. */
+  kind: 'insight' | 'review';
+  name: string;
+  company: string | null;
+  text: string;
+}
+
+// Pull attendee voices off the events in scope. Emails are dropped on purpose:
+// these quotes end up in a shareable report and in the LLM prompt, so only the
+// name and company travel. An insight polished from a survey review would
+// otherwise appear twice, so the same text is kept once, insight first.
+export function collectQuotes(events: WithId<IEvent>[]): EventQuote[] {
+  const seen = new Set<string>();
+  const quotes: EventQuote[] = [];
+
+  const push = (e: WithId<IEvent>, kind: EventQuote['kind'], name: string, company: string | null, text: string) => {
+    const trimmed = (text || '').trim();
+    if (!trimmed) return;
+    const key = `${e._id!.toString()}:${trimmed.toLowerCase()}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    quotes.push({
+      eventName: e.name,
+      date: e.period.date,
+      kind,
+      name: (name || '').trim(),
+      company: company?.trim() || null,
+      text: trimmed,
+    });
+  };
+
+  for (const e of events) {
+    for (const i of (e.report?.insights || [])) {
+      push(e, 'insight', i?.name, null, i?.text);
+    }
+    for (const r of (e.report?.reviews || [])) {
+      push(e, 'review', r?.attendee?.name, r?.attendee?.company ?? null, r?.text);
+    }
+  }
+
+  return quotes;
+}
+
+/** "Jane Doe, Acme" / "Jane Doe" / "" when nothing is on record. */
+export function quoteAttribution(q: EventQuote): string {
+  return [q.name, q.company].filter(Boolean).join(', ');
+}
+
 export interface ScopeStats {
   uniqueAttendees: number;
   badgedUnique: number;
@@ -333,10 +384,13 @@ export interface ReportPromptContext {
     csat: number | null;
     betterEquipped: number | null;
   }>;
+  /** Attendee insights and survey reviews, verbatim. Name + company only, no emails. */
+  quotes: EventQuote[];
 }
 
-// Build the JSON-serializable context handed to the LLM. Intentionally
-// excludes attendee names/emails — only aggregates and event-level data.
+// Build the JSON-serializable context handed to the LLM. Carries aggregates,
+// event-level data, and attendee quotes (name + company); attendee emails and
+// the full attendee roster are intentionally excluded.
 export async function buildPromptContext(
   scope: ReportScope,
   periodHint?: { fiscalYear?: string; quarter?: string; label?: string },
@@ -372,6 +426,7 @@ export async function buildPromptContext(
       csat: e.report?.csat ?? null,
       betterEquipped: e.report?.betterEquipped ?? null,
     })),
+    quotes: collectQuotes(events),
   };
 }
 
