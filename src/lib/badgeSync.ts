@@ -22,6 +22,7 @@ import {
 } from '@/server/repositories/attendeeRepository';
 import { recalculatePlansForEvent } from '@/lib/plans';
 import { normalizeEmail, findMatch } from '@/lib/fuzzyMatch';
+import { resolveAttendeeTotal } from '@/lib/attendeeTotals';
 
 export interface BadgeSyncResult {
   totalBadges: number;
@@ -60,7 +61,19 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
   try {
     const result = await getBadgeStatsByUrls(badgeLinks);
     updatedBadges = result.badges;
-    badgedUsers = result.badgedUsers;
+    // Drop MongoDB staff (presenters earning a badge at their own session) the
+    // same way attendee imports do via upsertAttendees. Without this they count
+    // as badge earners and, having no attendee record, surface as bogus
+    // `unlinkedEarners` — i.e. as external people who used the shared link.
+    // An earner is only excluded when EVERY address is a mongodb.com one, so a
+    // genuine attendee who also happens to have a MongoDB alias is kept.
+    badgedUsers = result.badgedUsers.filter(
+      bu => !bu.emails?.length || !bu.emails.every(isMongoDBEmail)
+    );
+    const excluded = result.badgedUsers.length - badgedUsers.length;
+    if (excluded > 0) {
+      console.log(`[badgeSync] Excluded ${excluded} MongoDB-staff badge earner(s)`);
+    }
   } catch (err) {
     console.warn('[badgeSync] Skills DB unavailable, skipping badge sync:', (err as Error).message);
     return null;
@@ -76,14 +89,22 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
     }),
   }));
 
-  const totalBadges = updatedSessions.reduce(
-    (sum, s) => sum + (s.badges || []).reduce((bs, b) => bs + (b.totalEarned || 0), 0), 0
-  );
+  // Derived from the filtered earner list rather than the skills platform's
+  // totalEarned aggregate, so MongoDB staff badges (a presenter earning at their
+  // own session) are excluded here too. This keeps the invariant
+  //   totalBadges === badgesByAttendees + badges earned by outside earners
+  // which the aggregate broke by counting staff.
+  //
+  // Session-level `badge.totalEarned` deliberately still carries the platform's
+  // raw count — that is the unfiltered source-of-truth figure for the link
+  // itself, so the two can differ by the number of staff badges.
+  const totalBadges = badgedUsers.reduce((sum, bu) => sum + (bu.badges?.length ?? 0), 0);
 
   // ── 2b. No roster? Materialize badge earners as attendees ──────────────────
   // A roster import later will fully replace event.eventAttendees (see import-attendees route),
   // so these synthetic entries are non-sticky.
-  let materializedFromBadges = false;
+  // `total` no longer needs a flag here — resolveAttendeeTotal derives it from
+  // the resulting roster either way.
   if (!event.eventAttendees?.length && badgedUsers.length > 0) {
     const synthetic: IEventAttendee[] = [];
     for (const bu of badgedUsers) {
@@ -99,7 +120,6 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
     }
     if (synthetic.length > 0) {
       event.eventAttendees = synthetic;
-      materializedFromBadges = true;
     }
   }
 
@@ -131,6 +151,17 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
 
   const badgesByAttendees = await countBadgesFromAttendees(event.eventAttendees ?? [], badgedUsers);
 
+  // Recomputed on every sync from the one shared rule, so `total` cannot drift
+  // apart from the attendee list again. Uses the post-recalc tiers, which is
+  // what makes badge-promoted virtual attendees count.
+  const total = resolveAttendeeTotal({
+    virtual: !!event.location?.virtual,
+    hasZoomStats: !!event.zoomStats,
+    eventAttendees: updatedEventAttendees,
+    badgedAttendees,
+    currentTotal: event.report?.attendees?.total,
+  });
+
   // ── 5. Persist ─────────────────────────────────────────────────────────────
   await updateEvent(eventId, {
     sessions: updatedSessions,
@@ -142,7 +173,7 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
       ...event.report,
       attendees: {
         ...event.report?.attendees,
-        ...(materializedFromBadges ? { total: event.eventAttendees!.length } : {}),
+        total,
         badgedAttendees,
         totalBadges,
         badgesByAttendees,

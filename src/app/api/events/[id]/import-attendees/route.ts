@@ -4,7 +4,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import { withAuthorization } from '@/lib/auth';
 import { Permissions } from '@/lib/permissions';
 import { findEventById, updateEvent } from '@/server/repositories/eventRepository';
-import { upsertAttendees, recalculateEngagementFromBadges, isMongoDBEmail } from '@/server/repositories/attendeeRepository';
+import { upsertAttendees, recalculateEngagementFromBadges, isMongoDBEmail, countAttendeesWithBadges } from '@/server/repositories/attendeeRepository';
+import { resolveAttendeeTotal } from '@/lib/attendeeTotals';
 import { recalculatePlansForEvent } from '@/lib/plans';
 import {
   parseCsvRecords,
@@ -386,13 +387,24 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         importedAt: new Date().toISOString(),
       };
 
-      console.log(`[import-attendees] Saving event (${eventAttendees.length} attendees)...`);
+      // `total` is the engaged subset (premium + meaningful), not every Zoom
+      // join — see resolveAttendeeTotal. A later badge sync recomputes it with
+      // the same rule once badge earners have been promoted to premium.
+      const total = resolveAttendeeTotal({
+        virtual: !!event.location?.virtual,
+        hasZoomStats: true,
+        eventAttendees,
+        badgedAttendees: event.report?.attendees?.badgedAttendees ?? 0,
+        currentTotal: event.report?.attendees?.total,
+      });
+
+      console.log(`[import-attendees] Saving event (${eventAttendees.length} attendees, total=${total})...`);
       await updateEvent(id, {
         eventAttendees,
         zoomStats,
         report: {
           ...event.report,
-          attendees: { ...event.report?.attendees, total: analysis.totalParticipants },
+          attendees: { ...event.report?.attendees, total },
         },
       } as never);
 
@@ -500,11 +512,21 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     );
     const eventAttendees = await recalculateEngagementFromBadges(rawEventAttendees, event.badgedUsers || []);
 
+    // In-person: every stored row is a verified check-in (non-checked-in rows
+    // were skipped by applyMapping). Virtual falls back to Zoom tiers or badges.
+    const total = resolveAttendeeTotal({
+      virtual: !!event.location?.virtual,
+      hasZoomStats: !!event.zoomStats,
+      eventAttendees,
+      badgedAttendees: await countAttendeesWithBadges(eventAttendees, event.badgedUsers || []),
+      currentTotal: event.report?.attendees?.total,
+    });
+
     await updateEvent(id, {
       eventAttendees,
       report: {
         ...event.report,
-        attendees: { ...event.report?.attendees, total: eventAttendees.length },
+        attendees: { ...event.report?.attendees, total },
       },
     } as never);
 
