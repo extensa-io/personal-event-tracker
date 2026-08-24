@@ -42,20 +42,36 @@ interface IndexDef {
  */
 const DESIRED: Record<string, IndexDef[]> = {
   events: [
-    { key: { name: 1 } },
+    // Unique: event names are the human identifier used across reports, and the
+    // live index has enforced this since before these definitions existed.
+    { key: { name: 1 }, options: { unique: true } },
     { key: { 'period.quarter': 1 } },
     { key: { 'period.fiscalYear': 1, 'period.quarter': 1 } },
     { key: { 'period.date': -1 } },
   ],
   /**
-   * `emails` is an array, so this is a multikey index: it indexes every element
-   * and backs the dedup lookup ({ emails: <addr> }), which was previously a
-   * collection scan. Deliberately NOT unique — as of 2026-08-24 there are 40
-   * addresses each present on 2 different attendee documents, so a unique build
-   * would fail. Make it unique only after those pairs are merged.
+   * `emails` is an array, so this is a unique multikey index: every element is
+   * indexed and no address may appear on two attendee documents. It both backs
+   * the dedup lookup ({ emails: <addr> }) and enforces the one-person-per-address
+   * rule at the database rather than by convention.
+   *
+   * The partial filter is load-bearing, not an optimisation: an empty or absent
+   * `emails` array indexes as a single `undefined` key, so without it only ONE
+   * attendee document could ever have no email. Restricting the index to
+   * documents holding at least one string keeps those out of it entirely.
+   *
+   * Duplicates within a single document are fine — the index de-duplicates per
+   * document.
+   *
+   * Every write path is conflict-aware: upsertAttendee retries on E11000, and
+   * attachEmailsToAttendee skips addresses another attendee already owns.
    */
-  attendees: [{ key: { emails: 1 } }],
-  users: [{ key: { email: 1 } }, { key: { role: 1 } }],
+  attendees: [{
+    key: { emails: 1 },
+    options: { unique: true, partialFilterExpression: { emails: { $type: 'string' } } },
+  }],
+  // Login identity, unique in the live database since before these definitions.
+  users: [{ key: { email: 1 }, options: { unique: true } }, { key: { role: 1 } }],
 };
 
 const dryRun = process.argv.includes('--dry');
@@ -83,10 +99,35 @@ async function main() {
 
     for (const def of defs) {
       const name = def.options?.name ?? indexName(def.key);
-      if (existingNames.has(name)) {
-        console.log(`  ok       ${name}`);
+      const live = existing.find((i) => i.name === name);
+
+      if (live) {
+        // Matching on name alone would silently ignore a changed option, so
+        // compare the ones that alter behaviour. createIndex will not modify an
+        // existing index — it errors with IndexOptionsConflict — so drift is
+        // resolved by dropping and rebuilding.
+        const wantUnique = def.options?.unique === true;
+        const hasUnique = live.unique === true;
+        const wantFilter = JSON.stringify(def.options?.partialFilterExpression ?? null);
+        const hasFilter = JSON.stringify(live.partialFilterExpression ?? null);
+        if (wantUnique === hasUnique && wantFilter === hasFilter) {
+          console.log(`  ok       ${name}`);
+          continue;
+        }
+        const change = [
+          wantUnique !== hasUnique ? `unique: ${hasUnique} -> ${wantUnique}` : null,
+          wantFilter !== hasFilter ? `partialFilter: ${hasFilter} -> ${wantFilter}` : null,
+        ].filter(Boolean).join(', ');
+        if (dryRun) {
+          console.log(`  drift    ${name} (${change})`);
+          continue;
+        }
+        await coll.dropIndex(name);
+        await coll.createIndex(def.key, { name, ...def.options });
+        console.log(`  rebuilt  ${name} (${change})`);
         continue;
       }
+
       if (dryRun) {
         console.log(`  missing  ${name}`);
         continue;

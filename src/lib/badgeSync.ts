@@ -19,6 +19,7 @@ import {
   countAttendeesWithBadges,
   upsertAttendee,
   isMongoDBEmail,
+  attachEmailsToAttendee,
 } from '@/server/repositories/attendeeRepository';
 import { recalculatePlansForEvent } from '@/lib/plans';
 import { normalizeEmail, findMatch } from '@/lib/fuzzyMatch';
@@ -275,11 +276,17 @@ async function runFuzzyMatch(
     }
 
     if (result.confidence === 'auto' && result.attendeeId) {
-      // Auto-merge: add earner's email to the attendee's emails array
-      await db.collection<IAttendee>('attendees').updateOne(
-        { _id: new ObjectId(result.attendeeId) },
-        { $addToSet: { emails: { $each: bu.emails.map(e => e.toLowerCase()) } } }
-      );
+      // Auto-merge: add earner's email to the attendee's emails array. Any
+      // address already owned by a different attendee is skipped rather than
+      // duplicated — see attachEmailsToAttendee.
+      const { conflicts } = await attachEmailsToAttendee(result.attendeeId, bu.emails);
+      if (conflicts.length > 0) {
+        console.warn(
+          `[badgeSync] ${bu.name}: ${conflicts.length} email(s) already held by another attendee ` +
+          `(${conflicts.map(c => `${c.email} -> ${c.ownedBy}`).join(', ')}). ` +
+          `Run merge-attendees to consolidate.`
+        );
+      }
       // Update lookup so downstream code can find this person
       for (const email of bu.emails) {
         attendeeIdByExactEmail.set(email.toLowerCase(), result.attendeeId);

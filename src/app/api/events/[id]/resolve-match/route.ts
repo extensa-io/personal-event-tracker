@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ObjectId } from 'mongodb';
-import { getDb } from '@/lib/db';
 import { withAuthorization } from '@/lib/auth';
 import { Permissions } from '@/lib/permissions';
 import { findEventById, updateEvent } from '@/server/repositories/eventRepository';
-import { IAttendee } from '@/server/models/attendee';
+import { attachEmailsToAttendee } from '@/server/repositories/attendeeRepository';
 import { IRejectedMatch } from '@/server/models/event';
 import { syncEventBadges } from '@/lib/badgeSync';
 
@@ -44,11 +43,21 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       const emails = badgedUserEmails.map(e => e.toLowerCase().trim()).filter(Boolean);
 
       if (action === 'approve') {
-        const db = await getDb();
-        await db.collection<IAttendee>('attendees').updateOne(
-          { _id: new ObjectId(attendeeId) },
-          { $addToSet: { emails: { $each: emails } } }
-        );
+        // `attendees.emails` is unique, so an address already held by another
+        // attendee is reported rather than duplicated. That means the two
+        // records are the same person and need consolidating (merge-attendees).
+        const { added, conflicts } = await attachEmailsToAttendee(attendeeId, emails);
+        if (conflicts.length > 0 && added.length === 0) {
+          return NextResponse.json({
+            error: 'Those emails already belong to another attendee record.',
+            conflicts: conflicts.map(c => ({ email: c.email, attendeeId: c.ownedBy.toString() })),
+          }, { status: 409 });
+        }
+        if (conflicts.length > 0) {
+          console.warn(
+            `[resolve-match] partial merge: ${conflicts.map(c => c.email).join(', ')} already held elsewhere`
+          );
+        }
       } else {
         // Append rejected pairs (deduped) so the sync never re-suggests them.
         const existing = event.rejectedMatches ?? [];

@@ -47,15 +47,91 @@ export async function upsertAttendee(input: UpsertAttendeeInput): Promise<Object
     return existing._id!;
   }
 
-  // Create new attendee
-  const result = await db.collection<IAttendee>(COLLECTION).insertOne({
-    name: normalizedName,
-    emails: [email],
-    company: input.company,
-    jobTitle: input.jobTitle,
-  });
+  // Create new attendee. `attendees.emails` is a unique multikey index, so a
+  // concurrent insert of the same address loses the race with E11000 rather
+  // than silently creating a second record for one person — re-read and use the
+  // winner's document.
+  try {
+    const result = await db.collection<IAttendee>(COLLECTION).insertOne({
+      name: normalizedName,
+      emails: [email],
+      company: input.company,
+      jobTitle: input.jobTitle,
+    });
+    return result.insertedId;
+  } catch (err) {
+    if (!isDuplicateKeyError(err)) throw err;
+    const winner = await db.collection<IAttendee>(COLLECTION).findOne({ emails: email });
+    if (!winner) throw err;
+    return winner._id!;
+  }
+}
 
-  return result.insertedId;
+/** MongoDB duplicate-key violation. */
+export function isDuplicateKeyError(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && (err as { code?: number }).code === 11000;
+}
+
+export interface AttachEmailsResult {
+  /** Emails actually added to the target attendee. */
+  added: string[];
+  /** Emails skipped because another attendee document already owns them. */
+  conflicts: { email: string; ownedBy: ObjectId }[];
+}
+
+/**
+ * Adds emails to an attendee without violating the unique index on
+ * `attendees.emails`.
+ *
+ * An address already held by a DIFFERENT attendee is skipped rather than moved.
+ * A conflict means the badge earner is already represented by another attendee
+ * record, so the badge is not lost — the two records are simply not consolidated
+ * here, because merging attendees also requires repointing every event reference
+ * and recalculating plans. `npm run merge-attendees` does that consolidation.
+ *
+ * Callers get the conflicts back so they can surface or log them; this never
+ * throws on contention.
+ */
+export async function attachEmailsToAttendee(
+  attendeeId: ObjectId | string,
+  emails: string[],
+): Promise<AttachEmailsResult> {
+  const db = await getDb();
+  const _id = typeof attendeeId === 'string' ? new ObjectId(attendeeId) : attendeeId;
+
+  const normalized = [...new Set(emails.map(e => e.toLowerCase().trim()).filter(Boolean))];
+  if (normalized.length === 0) return { added: [], conflicts: [] };
+
+  // Anyone else already holding one of these addresses.
+  const owners = await db.collection<IAttendee>(COLLECTION)
+    .find({ emails: { $in: normalized }, _id: { $ne: _id } })
+    .project<{ _id: ObjectId; emails: string[] }>({ emails: 1 })
+    .toArray();
+
+  const takenBy = new Map<string, ObjectId>();
+  for (const owner of owners) {
+    for (const email of owner.emails ?? []) {
+      if (normalized.includes(email)) takenBy.set(email, owner._id);
+    }
+  }
+
+  const added = normalized.filter(e => !takenBy.has(e));
+  const conflicts = [...takenBy].map(([email, ownedBy]) => ({ email, ownedBy }));
+
+  if (added.length > 0) {
+    try {
+      await db.collection<IAttendee>(COLLECTION).updateOne(
+        { _id },
+        { $addToSet: { emails: { $each: added } } }
+      );
+    } catch (err) {
+      // Lost a race against a concurrent writer claiming the same address.
+      if (!isDuplicateKeyError(err)) throw err;
+      return { added: [], conflicts: [...conflicts, ...added.map(email => ({ email, ownedBy: _id }))] };
+    }
+  }
+
+  return { added, conflicts };
 }
 
 const ENGAGEMENT_ORDER = { premium: 0, meaningful: 1, low: 2, registered: 3 };

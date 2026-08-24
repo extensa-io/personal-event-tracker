@@ -189,7 +189,9 @@ async function main() {
         const key = norm(email);
         if (!key || seen.has(key)) continue;
         seen.add(key);
-        emails.push(email.trim());
+        // Stored lowercase: the unique index on `emails` is case-sensitive, so a
+        // case variant would slip past it and recreate the duplicate it prevents.
+        emails.push(key);
       }
       if (id === survivorId) continue;
       name = betterName(name, doc.name ?? '');
