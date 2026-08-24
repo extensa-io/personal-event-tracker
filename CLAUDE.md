@@ -44,6 +44,21 @@ Any data change propagates upward automatically:
 | `badgedAttendees` | Attendees (checked-in or Zoom) who earned ≥1 badge |
 | `badgesByAttendees` | Count of badges earned only by confirmed attendees |
 
+`totalBadges` is derived from the filtered badge-earner list, so MongoDB staff are excluded and the invariant `totalBadges === badgesByAttendees + outside earners' badges` holds. Session-level `badge.totalEarned` keeps the skills platform's raw unfiltered count, so the two can differ by the number of staff badges.
+
+## Attendee Total (`report.attendees.total`)
+
+One definition, resolved by `resolveAttendeeTotal` in `src/lib/attendeeTotals.ts`. Every write path (both import-attendees branches and `badgeSync`) goes through it — do not set `total` directly.
+
+| Case | `total` |
+|---|---|
+| No attendee roster | Badged attendees; if none, the existing stored value is preserved (never overwritten with 0) |
+| In-person | Attendee row count — non-checked-in rows are skipped at import, so a stored row is a verified check-in |
+| Virtual with `zoomStats` | Attendees tiered `premium` or `meaningful` (≥50% overlap, or promoted for earning a badge). Excludes `low` |
+| Virtual without `zoomStats` | Badged attendees |
+
+Rows with no `engagement` value are indistinguishable from `low` and do not count toward a virtual total; `npm run backfill-totals` normalises them to `low`.
+
 ## Engagement Tiers
 
 | Context | Premium | Meaningful | Low |
@@ -57,7 +72,7 @@ Badge earners in virtual events are always promoted to premium, regardless of Zo
 
 When badge earners can't be matched to attendees by exact email, a fuzzy pipeline runs:
 1. Normalized email match (strip dots, remove +alias, lowercase)
-2. Name Levenshtein similarity
+2. Name similarity — the better of whole-string Levenshtein and token-set matching. Token-set compares name components against the shorter name, so an added middle name or second surname costs nothing ("Yuselfy Vanegas" vs "Yuselfy Michel Vanegas Vargas" scores 95, not 52). It requires ≥2 tokens on both sides and ≥2 matching tokens, so a shared given name alone never matches.
    - ≥85% → auto-merge (earner's email added to attendee record)
    - 60–84% → stored as `event.possibleMatches` for manual review
    - <60% → stored as `event.unlinkedEarners` (counted in `totalBadges` but not `badgedAttendees`)
@@ -67,7 +82,7 @@ When badge earners can't be matched to attendees by exact email, a fuzzy pipelin
 - **Frontend**: React 19, Next.js 15 (App Router)
 - **Styling**: Tailwind CSS, Framer Motion
 - **Backend**: Next.js API Routes (TypeScript)
-- **Database**: MongoDB Atlas (`personal_event_tracker`)
+- **Database**: MongoDB Atlas (`personal-event-tracker`)
 - **Skills DB**: Separate MongoDB instance for badge/delivery data
 - **Auth**: Session-based (NextAuth) + API key (Bearer tokens, SHA-256 hashed)
 
@@ -171,6 +186,11 @@ npm run create-api-key   # Create a new API key
 npm run seed-presenters  # Seed `presenters` from enum + existing sessions, link sessions by _id
 npm run snapshot-stats   # Capture current DB stats (pre/post migration comparison)
 npm run migrate-data-model  # Run one-time data model migration
+npm run indexes          # Sync DB indexes to the declared set in src/scripts/indexes.ts
+npm run merge-attendees  # Merge attendee docs sharing an email (dry run; --apply to write)
+npm run audit-badges     # Read-only: compare each badge earner against an event's attendees
+npm run backfill-totals  # Recompute report.attendees.total (dry run; --apply to write)
+npm run resync-all-events   # Re-run badgeSync on every event with a badge link
 ```
 
 ## Testing
@@ -182,7 +202,7 @@ Tests are in `/tests` using Vitest with MongoDB Memory Server.
 ## Environment Variables (Required)
 
 ```
-MONGODB_URI=     # MongoDB Atlas connection string (personal_event_tracker DB)
+MONGODB_URI=     # MongoDB Atlas connection string (personal-event-tracker DB)
 ```
 
 ## Conventions
