@@ -396,6 +396,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         eventAttendees,
         badgedAttendees: event.report?.attendees?.badgedAttendees ?? 0,
         currentTotal: event.report?.attendees?.total,
+        totalIsManual: event.report?.attendees?.totalIsManual,
       });
 
       console.log(`[import-attendees] Saving event (${eventAttendees.length} attendees, total=${total})...`);
@@ -520,6 +521,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       eventAttendees,
       badgedAttendees: await countAttendeesWithBadges(eventAttendees, event.badgedUsers || []),
       currentTotal: event.report?.attendees?.total,
+      totalIsManual: event.report?.attendees?.totalIsManual,
     });
 
     await updateEvent(id, {

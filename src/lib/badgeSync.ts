@@ -160,6 +160,7 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
     eventAttendees: updatedEventAttendees,
     badgedAttendees,
     currentTotal: event.report?.attendees?.total,
+    totalIsManual: event.report?.attendees?.totalIsManual,
   });
 
   // ── 5. Persist ─────────────────────────────────────────────────────────────

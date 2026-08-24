@@ -13,21 +13,7 @@ describe('resolveAttendeeTotal', () => {
       }
     });
 
-    it('preserves an existing total when there is nothing to derive from', () => {
-      // Legacy events with a hand-entered figure and no roster or badges: 0
-      // would assert nobody attended and the number is unrecoverable.
-      expect(
-        resolveAttendeeTotal({
-          virtual: true,
-          hasZoomStats: false,
-          eventAttendees: [],
-          badgedAttendees: 0,
-          currentTotal: 86,
-        })
-      ).toBe(86);
-    });
-
-    it('prefers badged attendees over the stored total', () => {
+    it('ignores the stored total when the figure is not marked manual', () => {
       expect(
         resolveAttendeeTotal({
           virtual: true,
@@ -39,9 +25,63 @@ describe('resolveAttendeeTotal', () => {
       ).toBe(4);
     });
 
-    it('returns 0 when nothing is stored and nothing is derivable', () => {
+    it('returns 0 when nothing is derivable and nothing is asserted', () => {
       expect(
         resolveAttendeeTotal({ virtual: true, hasZoomStats: false, eventAttendees: [], badgedAttendees: 0 })
+      ).toBe(0);
+    });
+  });
+
+  describe('totalIsManual', () => {
+    it('returns the stored value untouched when no data exists to derive from', () => {
+      // Legacy events recorded before any roster, Zoom or badge data existed.
+      expect(
+        resolveAttendeeTotal({
+          virtual: true,
+          hasZoomStats: false,
+          eventAttendees: [],
+          badgedAttendees: 0,
+          currentTotal: 86,
+          totalIsManual: true,
+        })
+      ).toBe(86);
+    });
+
+    it('overrides every derivable source, including a full check-in roster', () => {
+      expect(
+        resolveAttendeeTotal({
+          virtual: false,
+          hasZoomStats: false,
+          eventAttendees: rows('premium', 'premium', 'premium'),
+          badgedAttendees: 3,
+          currentTotal: 40,
+          totalIsManual: true,
+        })
+      ).toBe(40);
+    });
+
+    it('overrides Zoom tiers on a virtual event', () => {
+      expect(
+        resolveAttendeeTotal({
+          virtual: true,
+          hasZoomStats: true,
+          eventAttendees: rows('premium', 'low', 'low'),
+          badgedAttendees: 1,
+          currentTotal: 25,
+          totalIsManual: true,
+        })
+      ).toBe(25);
+    });
+
+    it('falls back to 0 if marked manual with nothing stored', () => {
+      expect(
+        resolveAttendeeTotal({
+          virtual: false,
+          hasZoomStats: false,
+          eventAttendees: rows('premium'),
+          badgedAttendees: 1,
+          totalIsManual: true,
+        })
       ).toBe(0);
     });
 

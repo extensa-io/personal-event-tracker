@@ -9,12 +9,14 @@
  *
  * The definition, in priority order:
  *
- *   1. No attendee roster at all      -> badged attendees, else keep current
+ *   0. `totalIsManual`                -> the stored value, untouched
+ *      An explicit assertion that the figure was hand-entered. Nothing
+ *      recomputes it. This exists for legacy events whose attendance predates
+ *      any roster, Zoom or badge data — deriving 0 there would assert nobody
+ *      attended — and as an override wherever the derived figure is wrong.
+ *   1. No attendee roster at all      -> badged attendees
  *      Neither check-in nor Zoom source data exists, so badge earners are the
- *      only evidence of attendance. If there are no badge earners either, there
- *      is nothing to derive from and the existing stored value is preserved:
- *      returning 0 would assert that nobody attended, and on legacy events that
- *      hand-entered figure is the only surviving record.
+ *      only evidence of attendance.
  *   2. In-person                      -> attendee row count
  *      The guest-list import skips rows that are not checked in, so a stored row
  *      IS a verified check-in.
@@ -44,22 +46,20 @@ export interface AttendeeTotalInput {
   eventAttendees: { engagement?: string }[] | undefined;
   /** Distinct attendees who earned >=1 badge (report.attendees.badgedAttendees). */
   badgedAttendees: number;
-  /**
-   * The currently stored report.attendees.total. Only used as the last resort
-   * when there is no roster and no badge earner to derive from, so a legacy
-   * hand-entered figure is never overwritten with 0.
-   */
+  /** The currently stored report.attendees.total, returned as-is when manual. */
   currentTotal?: number;
+  /** report.attendees.totalIsManual — the figure is hand-entered, do not derive. */
+  totalIsManual?: boolean;
 }
 
 export function resolveAttendeeTotal(input: AttendeeTotalInput): number {
+  // 0. Hand-entered: an explicit assertion always wins over derivation.
+  if (input.totalIsManual) return input.currentTotal ?? 0;
+
   const rows = input.eventAttendees ?? [];
 
-  // 1. No roster: badge earners are the only attendance evidence, and with no
-  //    earners either there is nothing to derive — keep what is already stored.
-  if (rows.length === 0) {
-    return input.badgedAttendees > 0 ? input.badgedAttendees : (input.currentTotal ?? 0);
-  }
+  // 1. No roster: badge earners are the only attendance evidence.
+  if (rows.length === 0) return input.badgedAttendees;
 
   // 2. In-person: stored rows are verified check-ins.
   if (!input.virtual) return rows.length;

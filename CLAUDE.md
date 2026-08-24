@@ -52,10 +52,13 @@ One definition, resolved by `resolveAttendeeTotal` in `src/lib/attendeeTotals.ts
 
 | Case | `total` |
 |---|---|
-| No attendee roster | Badged attendees; if none, the existing stored value is preserved (never overwritten with 0) |
+| `totalIsManual` is set | The stored value, untouched — nothing recomputes it |
+| No attendee roster | Badged attendees |
 | In-person | Attendee row count — non-checked-in rows are skipped at import, so a stored row is a verified check-in |
 | Virtual with `zoomStats` | Attendees tiered `premium` or `meaningful` (≥50% overlap, or promoted for earning a badge). Excludes `low` |
 | Virtual without `zoomStats` | Badged attendees |
+
+Set `report.attendees.totalIsManual` to pin a hand-entered figure — for events whose attendance predates any roster, Zoom or badge data, or wherever the derived number is wrong. It takes priority over every source, so an event with a full roster can still carry an asserted total.
 
 Rows with no `engagement` value are indistinguishable from `low` and do not count toward a virtual total; `npm run backfill-totals` normalises them to `low`.
 

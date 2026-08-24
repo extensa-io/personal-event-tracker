@@ -71,6 +71,13 @@ export interface IEvent{
     betterEquipped: number;
     attendees: {
       total: number;
+      /**
+       * Marks `total` as hand-entered. When set, no write path recomputes it —
+       * see resolveAttendeeTotal. Used for legacy events whose attendance was
+       * recorded before any roster, Zoom or badge data existed, and as a manual
+       * override for any event where the derived figure is wrong.
+       */
+      totalIsManual?: boolean;
       /** Attendees (checked-in or Zoom) who earned ≥1 badge. Primary metric. */
       badgedAttendees: number;
       /** Total badges earned from the skills-platform link (includes post-event earners). */
