@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { deleteEvent } from '@/lib/actions/events';
 
@@ -55,7 +55,7 @@ export function DeleteEventModal({ eventId, eventName, isOpen, onClose }: Delete
             Are you sure you want to delete this event?
           </p>
           <p className="text-mongodb-evergreen font-medium mb-6 truncate">
-            "{eventName}"
+            &ldquo;{eventName}&rdquo;
           </p>
           <p className="text-sm text-red-600 mb-8">
             This action cannot be undone.

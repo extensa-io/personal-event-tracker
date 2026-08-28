@@ -138,7 +138,7 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
   const [durationHours, setDurationHours] = useState(event?.duration?.hours ?? 0);
   const [durationMinutes, setDurationMinutes] = useState(event?.duration?.minutes ?? 0);
   const [startTime, setStartTime] = useState(event?.startTime || '');
-  const [zoomStats, setZoomStats] = useState<IZoomStats | null>(event?.zoomStats || null);
+  const [, setZoomStats] = useState<IZoomStats | null>(event?.zoomStats || null);
   const [isVirtual, setIsVirtual] = useState(event?.location?.virtual || false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [badgedAttendees, setBadgedAttendees] = useState(event?.report?.attendees?.badgedAttendees || 0);

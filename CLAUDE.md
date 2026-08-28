@@ -220,3 +220,13 @@ MONGODB_URI=     # MongoDB Atlas connection string (personal-event-tracker DB)
 - The `presenters` collection is the source of truth for presenter names, not the `PresenterName` enum. The enum survives only as the seed list for `src/scripts/seedPresenters.ts`; `PresenterRole` is still the canonical role set. New presenters can be added on the fly from the event form ("Other (add new)…" in `PresenterPicker`), mirroring `PresentationPicker`. A presenter carries a default role that prefills the session role select; the session keeps its own role snapshot so it can be overridden.
 - `normalizePresenter` in `src/lib/report-scope-parse.ts` takes the valid presenter names as an argument (from `findPresenterNames`) so it stays pure and DB-backed.
 - Guest-list attendee CSV parsing goes through `src/lib/attendee-mapping.ts`. The AI only decides the column mapping (and the attendance signal); row parsing and DB writes stay deterministic. Non-checked-in rows are skipped; when a file has no check-in column, every row is imported as an attendee
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

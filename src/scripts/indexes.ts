@@ -94,7 +94,6 @@ async function main() {
     console.log(collection);
     const coll = db.collection(collection);
     const existing = await coll.indexes();
-    const existingNames = new Set(existing.map((i) => i.name));
     const desiredNames = new Set(defs.map((d) => d.options?.name ?? indexName(d.key)));
 
     for (const def of defs) {

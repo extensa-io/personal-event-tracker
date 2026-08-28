@@ -30,9 +30,15 @@ interface EventReport {
   betterEquipped?: number;
   attendees?: {
     total?: number;
+    // Pre-migration field names.
     badged?: number;
     badges?: number;
     badgesFromAttendees?: number;
+    // Post-migration equivalents; both spellings can appear depending on
+    // whether this snapshot runs before or after migrateDataModel.
+    badgedAttendees?: number;
+    totalBadges?: number;
+    badgesByAttendees?: number;
   };
 }
 interface EventDoc {
@@ -108,9 +114,9 @@ function snapshotEvent(e: EventDoc) {
       csat: e.report?.csat ?? null,
       betterEquipped: e.report?.betterEquipped ?? null,
       attendees_total: e.report?.attendees?.total ?? null,
-      attendees_badgedAttendees: (e.report?.attendees as any)?.badgedAttendees ?? null,
-      attendees_totalBadges: (e.report?.attendees as any)?.totalBadges ?? null,
-      attendees_badgesByAttendees: (e.report?.attendees as any)?.badgesByAttendees ?? null,
+      attendees_badgedAttendees: e.report?.attendees?.badgedAttendees ?? null,
+      attendees_totalBadges: e.report?.attendees?.totalBadges ?? null,
+      attendees_badgesByAttendees: e.report?.attendees?.badgesByAttendees ?? null,
     },
     // computed from stored data for cross-check
     computed: {
@@ -188,9 +194,9 @@ function globalSummary(events: EventDoc[]) {
   const avg = (arr: number[]) => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
 
   const totalBadgeEarners = events.reduce((sum, e) => sum + (e.badgedUsers?.length ?? 0), 0);
-  const totalBadges = events.reduce((sum, e) => sum + ((e.report?.attendees as any)?.totalBadges ?? 0), 0);
+  const totalBadges = events.reduce((sum, e) => sum + (e.report?.attendees?.totalBadges ?? 0), 0);
   const totalAttendees = events.reduce((sum, e) => sum + (e.report?.attendees?.total ?? 0), 0);
-  const totalBadged = events.reduce((sum, e) => sum + ((e.report?.attendees as any)?.badgedAttendees ?? 0), 0);
+  const totalBadged = events.reduce((sum, e) => sum + (e.report?.attendees?.badgedAttendees ?? 0), 0);
 
   const sessionCount = events.reduce((sum, e) => sum + (e.sessions?.length ?? 0), 0);
   const sessionsWithLinks = events.reduce(
@@ -202,8 +208,8 @@ function globalSummary(events: EventDoc[]) {
     const fy = e.period?.fiscalYear ?? 'unknown';
     if (!byFY[fy]) byFY[fy] = { events: 0, badges: 0, badged: 0, attendees: 0 };
     byFY[fy].events++;
-    byFY[fy].badges += (e.report?.attendees as any)?.totalBadges ?? 0;
-    byFY[fy].badged += (e.report?.attendees as any)?.badgedAttendees ?? 0;
+    byFY[fy].badges += e.report?.attendees?.totalBadges ?? 0;
+    byFY[fy].badged += e.report?.attendees?.badgedAttendees ?? 0;
     byFY[fy].attendees += e.report?.attendees?.total ?? 0;
   }
 

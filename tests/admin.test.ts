@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { UserRole } from '../src/server/models/user';
 import { createUser, getAllUsers, updateUserRole } from '../src/server/repositories/userRepository';
-import { db } from './setup';
 
 describe('Admin User Management', () => {
   it('should get all users', async () => {

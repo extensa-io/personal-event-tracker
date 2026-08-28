@@ -134,8 +134,6 @@ export async function attachEmailsToAttendee(
   return { added, conflicts };
 }
 
-const ENGAGEMENT_ORDER = { premium: 0, meaningful: 1, low: 2, registered: 3 };
-
 export async function getEventAttendees(
   eventAttendees: IEventAttendee[],
   badgedUsers?: { emails: string[]; badges: string[] }[]

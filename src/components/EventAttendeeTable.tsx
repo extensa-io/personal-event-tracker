@@ -82,19 +82,6 @@ export function EventAttendeeTable({ attendees }: { attendees: EventAttendeeRow[
     return sortDir === 'asc' ? cmp : -cmp;
   });
 
-  const counts = {
-    premium:    attendees.filter(a => a.engagement === 'premium').length,
-    meaningful: attendees.filter(a => a.engagement === 'meaningful').length,
-    low:        attendees.filter(a => a.engagement === 'low').length,
-    registered: attendees.filter(a => a.engagement === 'registered').length,
-  };
-  const summary = [
-    counts.premium    && `${counts.premium} premium`,
-    counts.meaningful && `${counts.meaningful} meaningful`,
-    counts.low        && `${counts.low} low`,
-    counts.registered && `${counts.registered} no-show`,
-  ].filter(Boolean).join(', ');
-
   function thClass(align: 'left' | 'right' = 'left') {
     return `px-4 py-2.5 text-xs font-semibold text-mongodb-slate uppercase tracking-wider cursor-pointer select-none hover:text-mongodb-forest text-${align}`;
   }

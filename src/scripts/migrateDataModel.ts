@@ -18,7 +18,7 @@
  */
 
 import { config } from 'dotenv';
-import { MongoClient, ObjectId } from 'mongodb';
+import { MongoClient, ObjectId, type Db, type Document } from 'mongodb';
 import { DB_NAME } from '@/lib/db';
 
 config({ path: '.env.local' });
@@ -143,13 +143,12 @@ async function main() {
 
 // ─── Plan recalculation (mirrors lib/plans.ts logic) ─────────────────────────
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function recalculatePlan(db: any, plan: any) {
+async function recalculatePlan(db: Db, plan: Document) {
   const events = await db.collection('events')
     .find({ _id: { $in: plan.eventIds } })
     .toArray();
 
-  const eventIsVirtual = new Map(events.map((e: any) => [e._id.toString(), e.location.virtual]));
+  const eventIsVirtual = new Map(events.map((e: Document) => [e._id.toString(), e.location.virtual]));
   const allAttendeeIdStrs = new Set<string>();
   for (const event of events) {
     for (const ea of (event.eventAttendees || [])) {
@@ -159,7 +158,7 @@ async function recalculatePlan(db: any, plan: any) {
 
   const allAttendeeIds = [...allAttendeeIdStrs].map(id => new ObjectId(id));
   const attendeeDocs: AttendeeDoc[] = allAttendeeIds.length > 0
-    ? await db.collection('attendees').find({ _id: { $in: allAttendeeIds } }).toArray()
+    ? await db.collection<AttendeeDoc>('attendees').find({ _id: { $in: allAttendeeIds } }).toArray()
     : [];
 
   const attendeeById = new Map(attendeeDocs.map((a: AttendeeDoc) => [a._id.toString(), a]));
@@ -216,9 +215,10 @@ async function recalculatePlan(db: any, plan: any) {
 
   // Compute plan-level satisfaction scores
   const avg = (vals: number[]) => vals.length > 0 ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
-  const npsVals = events.map((e: any) => e.report?.nps).filter((v: any): v is number => typeof v === 'number' && v > 0);
-  const csatVals = events.map((e: any) => e.report?.csat).filter((v: any): v is number => typeof v === 'number' && v > 0);
-  const beVals = events.map((e: any) => e.report?.betterEquipped).filter((v: any): v is number => typeof v === 'number' && v > 0);
+  const isPositiveNumber = (v: unknown): v is number => typeof v === 'number' && v > 0;
+  const npsVals = events.map((e: Document) => e.report?.nps).filter(isPositiveNumber);
+  const csatVals = events.map((e: Document) => e.report?.csat).filter(isPositiveNumber);
+  const beVals = events.map((e: Document) => e.report?.betterEquipped).filter(isPositiveNumber);
 
   const stats = {
     nps: avg(npsVals),
