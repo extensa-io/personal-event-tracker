@@ -30,7 +30,13 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     }
 
     const client = new Anthropic({ apiKey });
-    const { systemPrompt, userMessage } = buildSurveyPrompt(csvContent);
+    const { systemPrompt, userMessage } = buildSurveyPrompt(csvContent, {
+      eventName: event.name,
+      sessions: (event.sessions || []).map(session => ({
+        title: session.presentation?.name || 'Untitled session',
+        presenter: session.presenter?.name || 'Unknown presenter',
+      })),
+    });
 
     const message = await client.messages.create({
       model: ANTHROPIC_MODEL,

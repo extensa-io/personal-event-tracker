@@ -14,6 +14,8 @@ import type { IZoomStats } from '@/server/models/event';
 interface Review {
   attendee: { name: string; email: string; company: string };
   text: string;
+  sourceText?: string;
+  sessionTitle?: string;
 }
 
 interface Insight {
@@ -311,9 +313,9 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
     if (data.csat !== null) setCsat(data.csat);
     if (data.betterEquipped !== null) setBetterEquipped(data.betterEquipped);
     setReviews(data.reviews);
-    if (data.insights.length > 0) {
-      setInsights(data.insights);
-    }
+    // Replace both collections, including an empty result, so a re-import
+    // cannot leave stale feedback from a previous survey.
+    setInsights(data.insights);
   };
 
   const handleAttendeesImported = (result: { premium: number; meaningful: number; low: number; registered: number; zoomStats?: IZoomStats }) => {

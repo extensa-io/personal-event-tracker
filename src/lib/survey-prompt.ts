@@ -1,9 +1,26 @@
+export interface SurveyReview {
+  attendee: { name: string; email: string; company: string };
+  text: string;
+  /** The original response, when the AI made light edits for clarity. */
+  sourceText?: string;
+  /** The session the response appears to refer to. */
+  sessionTitle?: string;
+}
+
+export interface SurveyInsight {
+  name: string;
+  email: string;
+  text: string;
+  evidenceCount?: number;
+  category?: 'strength' | 'improvement';
+}
+
 export interface SurveyExtraction {
   nps: number | null;
   csat: number | null;
   betterEquipped: number | null;
-  reviews: { attendee: { name: string; email: string; company: string }; text: string }[];
-  insights: { name: string; email: string; text: string }[];
+  reviews: SurveyReview[];
+  insights: SurveyInsight[];
 }
 
 // Parses NPS, CSAT, and betterEquipped deterministically from a Qualtrics-style
@@ -128,35 +145,57 @@ export function parseSurveyMetrics(csvContent: string): Pick<SurveyExtraction, '
   return { nps, csat, betterEquipped };
 }
 
-export function buildSurveyPrompt(csvContent: string) {
-  const systemPrompt = `You are a data extraction assistant. You receive raw CSV exports from event survey dashboards. These CSVs have irregular structure: section headers, mixed formats, and may be in Spanish or English.
+export interface SurveySessionContext {
+  eventName: string;
+  sessions: { title: string; presenter: string }[];
+}
 
-Extract the following from the CSV:
+export function buildSurveyPrompt(csvContent: string, context?: SurveySessionContext) {
+  const sessionContext = context?.sessions.length
+    ? `\n\nTarget sessions (select feedback for these sessions only when the response clearly refers to one):\n${context.sessions.map(s => `- ${s.title} — presented by ${s.presenter}`).join('\n')}`
+    : '';
 
-1. **Reviews**: Free-text responses from attendees. The CSV typically has columns for name (e.g., "Nombre completo"), company (e.g., "Empresa"), email (e.g., "Correo corporativo"), and open-text feedback. Match each review to its author by row position. Skip empty, blank, or trivial responses (like "na", "-", single words). Only include the 3-5 most relevant, substantive reviews — specific, actionable feedback or meaningful praise. Do NOT include every response.
-2. **Insights**: Synthesize 1-2 specific, practical takeaways from the open-text responses. Each insight should highlight a concrete technical learning, product feature discovery, or actionable realization. If attributable to a specific attendee (name/email), include that info. These are NOT summaries — they are real quotes or lightly polished genuine attendee comments. If there are no meaningful open-text responses, return an empty array.
+  const systemPrompt = `You are a careful survey analyst. You receive raw CSV exports from event survey dashboards. The CSV may contain section headers, mixed formats, and Spanish or English text.${sessionContext}
 
-Return ONLY valid JSON matching this exact shape:
+Reviews and insights are deliberately different outputs.
+
+1. REVIEWS — public-facing attendee quotes about the target sessions:
+- Select at most 3 substantive responses specifically about a target session. Prefer concrete technical learning, examples, clarity, delivery, or practical value.
+- Exclude event-level, venue, catering, networking, logistics, and ambiguous comments.
+- Exclude generic praise such as "great", "excellent", "very informative", "good session", or "everything was great" unless it contains specific supporting detail.
+- Keep the attendee's meaning and voice. You may fix grammar, remove filler, and shorten repetition, but never invent or strengthen a claim.
+- Never combine separate attendees. Do not turn vague praise into a specific technical statement.
+- Include specific mixed or constructive feedback when it is honest and useful; reviews do not need to be uniformly positive.
+- Include sourceText when text was edited, and sessionTitle only when the session association is reasonably clear.
+
+2. INSIGHTS — internal, actionable takeaways:
+- Synthesize 1-3 patterns from the relevant responses, including what worked and what should improve.
+- Write in third person, not as an attendee quote and not in first person.
+- Each insight must be supported by one or more responses and should name a concrete topic, delivery choice, confusion, or next action.
+- Do not duplicate a review or merely restate a metric. Return an empty array when the responses do not support a meaningful takeaway.
+
+Return ONLY valid JSON matching this shape:
 {
   "nps": null,
   "csat": null,
   "betterEquipped": null,
   "reviews": [
-    { "attendee": { "name": "", "email": "", "company": "" }, "text": "" }
+    { "attendee": { "name": "", "email": "", "company": "" }, "text": "", "sourceText": "", "sessionTitle": "" }
   ],
   "insights": [
-    { "name": "", "email": "", "text": "" }
+    { "name": "", "email": "", "text": "", "evidenceCount": 1, "category": "strength" }
   ]
 }
 
 Rules:
-- Always set nps, csat, and betterEquipped to null — these are computed separately
-- For reviews, skip empty or blank responses
-- For insights, extract or lightly build 1-2 from the most specific/practical open-text responses
-- Do NOT include any text outside the JSON object`;
+- Always set nps, csat, and betterEquipped to null — these are computed separately.
+- Match each response to its author by row position.
+- Skip empty, blank, trivial, and non-session responses.
+- For insights, leave name and email empty: insights are syntheses, not attributed quotes.
+- Do not include any text outside the JSON object.`;
 
   return {
     systemPrompt,
-    userMessage: `Extract reviews and insights from this survey CSV export:\n\n${csvContent}`,
+    userMessage: `Analyze this survey for ${context?.eventName || 'the event'}. Extract only evidence-supported session reviews and internal insights.\n\n${csvContent}`,
   };
 }

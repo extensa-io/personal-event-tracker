@@ -287,14 +287,35 @@ export function ImportDropdown({
           {(surveyResult.reviews.length > 0 || surveyResult.insights.length > 0) && (
             <div className="mb-3 space-y-1">
               {surveyResult.reviews.length > 0 && (
-                <span className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider">
-                  {surveyResult.reviews.length} review{surveyResult.reviews.length !== 1 ? 's' : ''} found
-                </span>
+                <div>
+                  <span className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
+                    {surveyResult.reviews.length} session review{surveyResult.reviews.length !== 1 ? 's' : ''} selected
+                  </span>
+                  <div className="space-y-2 max-h-40 overflow-y-auto">
+                    {surveyResult.reviews.map((review, index) => (
+                      <div key={index} className="rounded-lg bg-gray-50 p-2 text-xs text-mongodb-evergreen">
+                        <p>“{review.text}”</p>
+                        <p className="mt-1 text-mongodb-slate">
+                          {review.attendee.name || 'Anonymous'}
+                          {review.attendee.company ? ` · ${review.attendee.company}` : ''}
+                          {review.sessionTitle ? ` · ${review.sessionTitle}` : ''}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
               {surveyResult.insights.length > 0 && (
-                <span className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider">
-                  {surveyResult.insights.length} insight{surveyResult.insights.length !== 1 ? 's' : ''} found
-                </span>
+                <div className="mt-3">
+                  <span className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
+                    {surveyResult.insights.length} internal insight{surveyResult.insights.length !== 1 ? 's' : ''}
+                  </span>
+                  <div className="space-y-1">
+                    {surveyResult.insights.map((insight, index) => (
+                      <p key={index} className="text-xs text-mongodb-evergreen">• {insight.text}</p>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
           )}

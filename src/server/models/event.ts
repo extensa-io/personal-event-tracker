@@ -93,6 +93,8 @@ export interface IEvent{
           company: string;
         };
         text: string;
+        sourceText?: string;
+        sessionTitle?: string;
       }
     ];
     insights: [
@@ -100,6 +102,8 @@ export interface IEvent{
         name: string;
         email: string;
         text: string;
+        evidenceCount?: number;
+        category?: 'strength' | 'improvement';
       }
     ]
   };

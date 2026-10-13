@@ -41,11 +41,15 @@ export type EventFormData = {
     reviews: {
       attendee: { name: string; email: string; company: string };
       text: string;
+      sourceText?: string;
+      sessionTitle?: string;
     }[];
     insights: {
       name: string;
       email: string;
       text: string;
+      evidenceCount?: number;
+      category?: 'strength' | 'improvement';
     }[];
   };
   files?: { name: string; link: string }[];
