@@ -141,7 +141,7 @@ export default async function EventDetailPage({ params }: PageProps) {
                       <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-gray-200 text-gray-500 text-[10px] font-bold cursor-help leading-none">?</span>
                       <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block w-72 p-3 bg-gray-900 text-white text-xs rounded-lg shadow-xl z-20 pointer-events-none">
                         {event.zoomStats ? (<>
-                          <p className="mb-1"><span className="font-semibold text-mongodb-green">Premium</span> — attended ≥66% of the session, or ≥50% and stayed until the end.</p>
+                          <p className="mb-1"><span className="font-semibold text-mongodb-green">Premium</span> — attended ≥66% of the session, or ≥50% and stayed until the end, or earned a badge.</p>
                           <p className="mb-1"><span className="font-semibold text-yellow-300">Meaningful</span> — attended ≥50% of the session.</p>
                           <p><span className="font-semibold text-gray-300">Low</span> — attended less than half the session.</p>
                         </>) : (<>
@@ -153,7 +153,7 @@ export default async function EventDetailPage({ params }: PageProps) {
                   </div>
                   {event.zoomStats && (
                     <span className="text-xs text-mongodb-slate">
-                      Window: {event.zoomStats.effectiveWindow.start} – {event.zoomStats.effectiveWindow.end}
+                      Window: {event.zoomStats.effectiveWindow.start} – {event.zoomStats.effectiveWindow.end} (Zoom export time)
                     </span>
                   )}
                 </div>
@@ -163,13 +163,16 @@ export default async function EventDetailPage({ params }: PageProps) {
                       <svg className="w-5 h-5 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
                         <path d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z" />
                       </svg>
-                      <span className="text-xs font-medium text-mongodb-slate uppercase">Total</span>
+                      <span className="text-xs font-medium text-mongodb-slate uppercase">{event.zoomStats ? 'Unique attendees' : 'Total'}</span>
                     </div>
                     <p className="text-2xl font-bold text-mongodb-evergreen">
-                      {event.zoomStats ? event.zoomStats.totalParticipants : attendees.length}
+                      {attendees.length}
                     </p>
                     {event.zoomStats && (
-                      <p className="text-xs text-mongodb-slate mt-1">{event.zoomStats.attendanceRate}% attendance rate</p>
+                      <div className="text-xs text-mongodb-slate mt-1">
+                        <p>{event.zoomStats.totalParticipants} raw Zoom connection rows</p>
+                        <p>{premiumCount + meaningfulCount} effective attendees</p>
+                      </div>
                     )}
                   </div>
                   {premiumCount > 0 && (

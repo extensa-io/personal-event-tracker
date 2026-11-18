@@ -4,9 +4,15 @@ import {EventStatus, EventType, Region} from "@/server/models/enums";
 
 export interface IZoomStats {
   effectiveWindow: { start: string; end: string };
+  /** Raw CSV connection rows, including staff and reconnects. */
   totalParticipants: number;
+  /** Unique non-staff identities used for the Zoom premium rate. */
+  analyzedParticipants?: number;
+  windowSource?: 'participant-arrival-wave';
+  warnings?: string[];
   meaningfulEngagement: number;
   premiumEngagement: number;
+  /** Zoom-only premium percentage, before badge promotions (legacy field name). */
   attendanceRate: number;
   importedAt: string;
 }
@@ -47,7 +53,7 @@ export interface IEvent{
   name: string;
   type: EventType;
   status: EventStatus;
-  startTime?: string; // HH:MM (24h). Used as Zoom effective-window start for virtual events.
+  startTime?: string; // Legacy field; ignored by Zoom analysis.
   duration?: {
     hours: number;
     minutes: number;

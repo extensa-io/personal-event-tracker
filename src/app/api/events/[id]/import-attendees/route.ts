@@ -18,6 +18,8 @@ import {
   ColumnMapping,
 } from '@/lib/attendee-mapping';
 import { ANTHROPIC_MODEL } from '@/lib/ai-model';
+import { computeZoomAnalysis, type ZoomParticipant } from '@/lib/zoom-analysis';
+import { syncEventBadges } from '@/lib/badgeSync';
 
 const MAPPING_MODEL = ANTHROPIC_MODEL;
 
@@ -89,8 +91,6 @@ function extractTimeString(raw: string): string {
   const match = raw.match(/(\d{1,2}:\d{2}(?::\d{2})?\s*[AaPp][Mm])/);
   return match ? match[1].trim() : raw.trim();
 }
-
-interface ZoomParticipant { name: string; email: string; joinTime: string; leaveTime: string; }
 
 function parseZoomCsv(lines: string[]): { topic: string; meetingStart: string; participants: ZoomParticipant[] } {
   const metaValues = parseRow(lines[1]);
@@ -168,118 +168,6 @@ function parseZoomParticipantsCsv(lines: string[]): { participants: ZoomParticip
   return { participants };
 }
 
-// ─── Deterministic Zoom engagement analysis ───────────────────────────────────
-
-function parseTimeToMinutes(timeStr: string): number {
-  const match = timeStr.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*([AaPp][Mm])/);
-  if (!match) return 0;
-  let h = parseInt(match[1]);
-  const m = parseInt(match[2]);
-  const ampm = match[3].toUpperCase();
-  if (ampm === 'PM' && h !== 12) h += 12;
-  if (ampm === 'AM' && h === 12) h = 0;
-  return h * 60 + m;
-}
-
-function minutesToTimeStr(total: number): string {
-  const h = Math.floor(total / 60) % 24;
-  const m = total % 60;
-  const ampm = h >= 12 ? 'PM' : 'AM';
-  const h12 = h % 12 || 12;
-  return `${h12}:${m.toString().padStart(2, '0')} ${ampm}`;
-}
-
-function inferWindowStart(participants: ZoomParticipant[]): number {
-  const joinRate = new Map<number, number>();
-  for (const p of participants) {
-    const join = parseTimeToMinutes(p.joinTime);
-    joinRate.set(join, (joinRate.get(join) || 0) + 1);
-  }
-  let peakMinute = 0, peakCount = 0;
-  for (const [t, count] of joinRate) {
-    if (count > peakCount) { peakCount = count; peakMinute = t; }
-  }
-  console.log(`[import-attendees] Inferred window start from peak join: ${minutesToTimeStr(peakMinute)} (count: ${peakCount})`);
-  return peakMinute;
-}
-
-function parseTime24ToMinutes(timeStr: string): number {
-  const match = timeStr.match(/^(\d{1,2}):(\d{2})$/);
-  if (!match) return -1;
-  return parseInt(match[1]) * 60 + parseInt(match[2]);
-}
-
-function computeZoomAnalysis(
-  participants: ZoomParticipant[],
-  durationMinutes: number,
-  explicitStartTime?: string, // HH:MM 24h — if provided, skip peak-join inference
-): {
-  effectiveWindow: { start: string; end: string };
-  totalParticipants: number;
-  meaningfulEngagement: number;
-  premiumEngagement: number;
-  attendanceRate: number;
-  attendees: { name: string; email: string; engagementPct: number; tier: EngagementTier }[];
-} {
-  let windowStart: number;
-
-  if (explicitStartTime) {
-    // Use the event's configured start time directly
-    const explicit = parseTime24ToMinutes(explicitStartTime);
-    if (explicit >= 0) {
-      windowStart = explicit;
-      console.log(`[import-attendees] Using explicit start time: ${explicitStartTime} (${windowStart} min)`);
-    } else {
-      console.warn(`[import-attendees] Could not parse startTime "${explicitStartTime}", falling back to peak-join inference`);
-      windowStart = inferWindowStart(participants);
-    }
-  } else {
-    windowStart = inferWindowStart(participants);
-  }
-
-  const windowEnd = windowStart + durationMinutes;
-  console.log(`[import-attendees] Effective window: ${minutesToTimeStr(windowStart)}–${minutesToTimeStr(windowEnd)}`);
-
-  const attendees: { name: string; email: string; engagementPct: number; tier: EngagementTier }[] = [];
-  let meaningfulEngagement = 0;
-  let premiumEngagement = 0;
-
-  for (const p of participants) {
-    const join = parseTimeToMinutes(p.joinTime);
-    const leave = parseTimeToMinutes(p.leaveTime);
-    const overlapStart = Math.max(join, windowStart);
-    const overlapEnd = Math.min(leave, windowEnd);
-    const overlapMinutes = Math.max(0, overlapEnd - overlapStart);
-    const engagementPct = Math.round((overlapMinutes / durationMinutes) * 1000) / 10;
-    const stayedToEnd = leave >= windowEnd;
-
-    let tier: EngagementTier;
-    if (engagementPct >= 66 || (engagementPct >= 50 && stayedToEnd)) {
-      tier = 'premium';
-      premiumEngagement++;
-      meaningfulEngagement++;
-    } else if (engagementPct >= 50) {
-      tier = 'meaningful';
-      meaningfulEngagement++;
-    } else {
-      tier = 'low';
-    }
-
-    attendees.push({ name: p.name, email: p.email, engagementPct, tier });
-  }
-
-  const attendanceRate = Math.round((premiumEngagement / participants.length) * 1000) / 10;
-
-  return {
-    effectiveWindow: { start: minutesToTimeStr(windowStart), end: minutesToTimeStr(windowEnd) },
-    totalParticipants: participants.length,
-    meaningfulEngagement,
-    premiumEngagement,
-    attendanceRate,
-    attendees,
-  };
-}
-
 // ─── Route handler ────────────────────────────────────────────────────────────
 
 // The guest-list analyse phase calls Claude; give the function room beyond the
@@ -336,7 +224,12 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       const durationMinutes = ((event.duration?.hours ?? 1) * 60) + (event.duration?.minutes ?? 0) || 60;
       console.log(`[import-attendees] Session duration: ${durationMinutes} min`);
 
-      const analysis = computeZoomAnalysis(participants, durationMinutes, event.startTime);
+      let analysis: ReturnType<typeof computeZoomAnalysis>;
+      try {
+        analysis = computeZoomAnalysis(participants, durationMinutes);
+      } catch (error) {
+        return NextResponse.json({ error: error instanceof Error ? error.message : 'Invalid Zoom data' }, { status: 400 });
+      }
       console.log(`[import-attendees] Analysis: total=${analysis.totalParticipants}, premium=${analysis.premiumEngagement}, meaningful=${analysis.meaningfulEngagement}, rate=${analysis.attendanceRate}%`);
 
       const filteredAttendees = analysis.attendees.filter(a => !isMongoDBEmail(a.email));
@@ -353,6 +246,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
             format: isQos ? 'Zoom QoS report' : 'Zoom participants report',
             effectiveWindow: analysis.effectiveWindow,
             totalParticipants: analysis.totalParticipants,
+            analyzedParticipants: analysis.analyzedParticipants,
+            warnings: analysis.warnings,
             attendanceRate: analysis.attendanceRate,
             premium: tierCount('premium'),
             meaningful: tierCount('meaningful'),
@@ -376,11 +271,14 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           eaMap.set(key, { attendeeId: attendeeIds[i], engagement: tier });
         }
       }
-      const eventAttendees = [...eaMap.values()];
+      let eventAttendees = [...eaMap.values()];
 
       const zoomStats = {
         effectiveWindow: analysis.effectiveWindow,
         totalParticipants: analysis.totalParticipants,
+        analyzedParticipants: analysis.analyzedParticipants,
+        windowSource: 'participant-arrival-wave' as const,
+        warnings: analysis.warnings,
         meaningfulEngagement: analysis.meaningfulEngagement,
         premiumEngagement: analysis.premiumEngagement,
         attendanceRate: analysis.attendanceRate,
@@ -409,8 +307,12 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         },
       } as never);
 
-      console.log(`[import-attendees] Recalculating plans...`);
-      await recalculatePlansForEvent(id);
+      // Restore badge promotions after replacing the Zoom roster; badge sync
+      // also resolves attendee totals and cascades the corrected data to plans.
+      const badgeResult = await syncEventBadges(id);
+      if (!badgeResult) await recalculatePlansForEvent(id);
+      const refreshed = await findEventById(id);
+      eventAttendees = refreshed?.eventAttendees ?? eventAttendees;
 
       const premium = eventAttendees.filter(a => a.engagement === 'premium').length;
       const meaningful = eventAttendees.filter(a => a.engagement === 'meaningful').length;

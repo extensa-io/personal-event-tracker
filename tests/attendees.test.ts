@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { ObjectId } from 'mongodb';
+import { readFileSync } from 'node:fs';
 import { getDb } from '@/lib/db';
 import { createTestApiKey, createMockRequest, authHeader } from './helpers';
 import { POST } from '@/app/api/events/[id]/import-attendees/route';
@@ -192,6 +193,36 @@ describe('Import Attendees (CSV)', () => {
     expect(applied.applied).toBe(true);
     expect(applied.zoomStats).toBeDefined();
     expect(await getEventAttendees()).toHaveLength(2);
+  });
+
+  it('recalculates the Despegar QoS export ignoring the legacy local start time', async () => {
+    const db = await getDb();
+    await db.collection('events').updateOne({ _id: new ObjectId(eventId) }, { $set: {
+      startTime: '08:35', duration: { hours: 2, minutes: 0 },
+      'location.virtual': true,
+    } });
+    const csvContent = readFileSync('assets/UserQos_996_0293_2062.csv', 'utf8');
+    const preview = await (await postBody({ csvContent })).json();
+    expect(preview.zoom.effectiveWindow).toEqual({ start: '5:32 AM', end: '7:32 AM' });
+    expect(preview.zoom.totalParticipants).toBe(457);
+    expect(preview.zoom.analyzedParticipants).toBe(341);
+    expect(preview.zoom.premium).toBe(285);
+    expect(preview.zoom.meaningful).toBe(20);
+    expect(preview.zoom.low).toBe(36);
+    expect(preview.zoom.attendanceRate).toBe(83.6);
+    expect(preview.zoom.warnings).toEqual([]);
+    expect(await getEventAttendees()).toBeUndefined();
+    const applied = await (await postBody({ csvContent, confirm: true })).json();
+    expect(applied.applied).toBe(true);
+    expect(await getEventAttendees()).toHaveLength(341);
+    const event = await db.collection('events').findOne({ _id: new ObjectId(eventId) });
+    expect(event!.report.attendees.total).toBe(applied.premium + applied.meaningful);
+  });
+
+  it('rejects malformed Zoom timestamps without writing', async () => {
+    const res = await postBody({ csvContent: 'Name,Email,Join Time,Leave Time\nAlice,alice@test.com,bad,11:00 AM', confirm: true });
+    expect(res.status).toBe(400);
+    expect(await getEventAttendees()).toBeUndefined();
   });
 
   it('returns 404 for a non-existent event', async () => {

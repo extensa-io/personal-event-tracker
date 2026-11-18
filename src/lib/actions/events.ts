@@ -12,7 +12,6 @@ export type EventFormData = {
   name: string;
   type: string;
   status: string;
-  startTime?: string; // HH:MM 24h
   duration?: {
     hours: number;
     minutes: number;

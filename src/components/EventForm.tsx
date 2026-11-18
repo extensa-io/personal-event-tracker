@@ -62,7 +62,6 @@ interface EventFormProps {
     name: string;
     type: string;
     status: string;
-    startTime?: string;
     duration?: { hours: number; minutes: number };
     location: { virtual?: boolean; city: string; country: string; region: string };
     language: string;
@@ -139,7 +138,6 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
   const [eventType, setEventType] = useState(event?.type || '');
   const [durationHours, setDurationHours] = useState(event?.duration?.hours ?? 0);
   const [durationMinutes, setDurationMinutes] = useState(event?.duration?.minutes ?? 0);
-  const [startTime, setStartTime] = useState(event?.startTime || '');
   const [, setZoomStats] = useState<IZoomStats | null>(event?.zoomStats || null);
   const [isVirtual, setIsVirtual] = useState(event?.location?.virtual || false);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -414,7 +412,6 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
       name: formData.get('name') as string,
       type: eventType,
       status: formData.get('status') as string,
-      startTime: startTime || undefined,
       duration: { hours: durationHours, minutes: durationMinutes },
       location: {
         virtual: isVirtual,
@@ -545,18 +542,6 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
                 ))}
               </select>
             </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">
-              Start Time <span className="normal-case font-normal text-mongodb-slate">(virtual events — for Zoom window)</span>
-            </label>
-            <input
-              type="time"
-              value={startTime}
-              onChange={(e) => setStartTime(e.target.value)}
-              className="block w-full px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
-            />
           </div>
 
           <div>

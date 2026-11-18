@@ -34,6 +34,8 @@ interface ZoomPreview {
     effectiveWindow: { start: string; end: string };
     totalParticipants: number;
     attendanceRate: number;
+    analyzedParticipants: number;
+    warnings: string[];
     premium: number;
     meaningful: number;
     low: number;
@@ -419,13 +421,20 @@ export function ImportDropdown({
         <div className="absolute right-0 top-full mt-2 z-10 w-96 bg-white border border-gray-200 rounded-xl shadow-lg p-4">
           <h4 className="text-sm font-semibold text-mongodb-evergreen mb-1">Confirm Zoom Engagement</h4>
           <p className="text-xs text-mongodb-slate mb-3">
-            {attendeePreview.zoom.format} · window {attendeePreview.zoom.effectiveWindow.start}–{attendeePreview.zoom.effectiveWindow.end}
+            {attendeePreview.zoom.format} · inferred window {attendeePreview.zoom.effectiveWindow.start}–{attendeePreview.zoom.effectiveWindow.end} (Zoom export time)
           </p>
+          {attendeePreview.zoom.warnings.map(warning => (
+            <p key={warning} className="text-xs text-amber-800 bg-amber-50 rounded p-2 mb-2">{warning}</p>
+          ))}
 
           <div className="mb-3 p-2.5 bg-gray-50 rounded-lg text-sm space-y-1">
             <div className="flex justify-between">
-              <span className="text-mongodb-slate">Participants</span>
+              <span className="text-mongodb-slate">Raw connection rows</span>
               <span className="font-semibold text-mongodb-evergreen">{attendeePreview.zoom.totalParticipants}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-mongodb-slate">Unique non-staff attendees</span>
+              <span className="font-semibold text-mongodb-evergreen">{attendeePreview.zoom.analyzedParticipants}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-mongodb-slate">Premium</span>
@@ -444,8 +453,8 @@ export function ImportDropdown({
               </div>
             )}
             <div className="flex justify-between pt-1 border-t border-gray-200 mt-1">
-              <span className="text-mongodb-slate">Attendance rate</span>
-              <span className="font-medium text-mongodb-evergreen">{attendeePreview.zoom.attendanceRate}%</span>
+              <span className="text-mongodb-slate">Effective attendees</span>
+              <span className="font-medium text-mongodb-evergreen">{attendeePreview.zoom.premium + attendeePreview.zoom.meaningful}</span>
             </div>
           </div>
 
