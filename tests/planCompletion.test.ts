@@ -71,7 +71,8 @@ describe('plan completion', () => {
     });
     expect(html).toContain('<div class="stat-value">42</div>');
     expect(html).toContain('All events + all badges');
-    expect(html).toContain('Attended all 2 events and earned all 2 unique badges · 7 points');
+    expect(html).toContain('Attended all 2 events and earned all 2 unique badges');
+    expect(html).not.toContain('7 points');
   });
 
   it('explains when completion cannot be calculated without badges', () => {

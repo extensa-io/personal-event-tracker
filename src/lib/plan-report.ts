@@ -282,7 +282,7 @@ export function buildReportHtml(
     <div class="stat-value">${completion.count}</div>
     <div class="stat-label">All events + all badges</div>
     <div class="stat-detail">${completion.eventCount > 0 && completion.badgeCount > 0
-      ? `Attended all ${completion.eventCount} event${completion.eventCount === 1 ? '' : 's'} and earned all ${completion.badgeCount} unique badge${completion.badgeCount === 1 ? '' : 's'} · ${completion.score} points`
+      ? `Attended all ${completion.eventCount} event${completion.eventCount === 1 ? '' : 's'} and earned all ${completion.badgeCount} unique badge${completion.badgeCount === 1 ? '' : 's'}`
       : 'Completion requires at least one event and one configured badge.'}</div>
   </div>` : ''}
 </div>
