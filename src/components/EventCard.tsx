@@ -20,6 +20,7 @@ interface EventCardProps {
     sessions?: unknown[];
     noAttendeeList?: boolean;
     needsMatchReview?: boolean;
+    needsBadgeDuplicateReview?: boolean;
   };
   userRole?: UserRole;
 }
@@ -46,6 +47,11 @@ export function EventCard({ event, userRole }: EventCardProps) {
               {event.needsMatchReview && (
                 <span className="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full shrink-0 bg-amber-100 text-amber-800" title="Possible badge-earner matches need review">
                   Match review
+                </span>
+              )}
+              {event.needsBadgeDuplicateReview && (
+                <span className="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full shrink-0 bg-orange-100 text-orange-800" title="Multiple badge-earner identities match the same attendee">
+                  Badge review
                 </span>
               )}
             </div>

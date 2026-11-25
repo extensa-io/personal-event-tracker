@@ -6,6 +6,7 @@ import {
   attachEmailsToAttendee,
   countBadgesFromAttendees,
   getBadgeDuplicateReviewGroups,
+  findEventsWithBadgeDuplicateReview,
   isDuplicateKeyError,
 } from '@/server/repositories/attendeeRepository';
 import type { IAttendee } from '@/server/models/attendee';
@@ -151,6 +152,35 @@ describe('countBadgesFromAttendees', () => {
     ]);
 
     expect(count).toBe(2);
+  });
+
+  it('finds event IDs with unresolved duplicate badge-earner attribution', async () => {
+    const attendeeId = await upsertAttendee({ name: 'Shared', email: 'one@example.com', company: '', jobTitle: '' });
+    await attachEmailsToAttendee(attendeeId, ['two@example.com']);
+    const eventId = new ObjectId();
+    const flagged = await findEventsWithBadgeDuplicateReview([{
+      _id: eventId,
+      eventAttendees: [{ attendeeId, engagement: 'premium' }],
+      badgedUsers: [
+        { name: 'One', emails: ['one@example.com'], badges: ['Indexing'] },
+        { name: 'Two', emails: ['two@example.com'], badges: ['Indexing'] },
+      ],
+    }]);
+    expect(flagged.has(eventId.toString())).toBe(true);
+
+    const resolved = await findEventsWithBadgeDuplicateReview([{
+      _id: eventId,
+      eventAttendees: [{ attendeeId, engagement: 'premium' }],
+      badgedUsers: [
+        { name: 'One', emails: ['one@example.com'], badges: ['Indexing'] },
+        { name: 'Two', emails: ['two@example.com'], badges: ['Indexing'] },
+      ],
+      badgeEarnerAssignments: [
+        { emails: ['one@example.com'], attendeeId: attendeeId.toString() },
+        { emails: ['two@example.com'], attendeeId: attendeeId.toString() },
+      ],
+    }]);
+    expect(resolved.has(eventId.toString())).toBe(false);
   });
 
   it('finds multiple unreviewed earner identities matched to one roster attendee', async () => {

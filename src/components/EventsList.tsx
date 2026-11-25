@@ -6,6 +6,7 @@ import { EventCard } from './EventCard';
 interface EventsListProps {
   events: WithId<IEvent>[];
   userRole?: UserRole;
+  eventsNeedingBadgeDuplicateReview?: Set<string>;
 }
 
 // Mirror the "Total" tile on the event detail page: Zoom participant count for
@@ -17,7 +18,7 @@ function totalAttendees(event: WithId<IEvent>): number | undefined {
   return event.report?.attendees?.total;
 }
 
-export function EventsList({ events, userRole }: EventsListProps) {
+export function EventsList({ events, userRole, eventsNeedingBadgeDuplicateReview = new Set() }: EventsListProps) {
   if (events.length === 0) {
     return (
       <div className="text-center py-16">
@@ -47,6 +48,7 @@ export function EventsList({ events, userRole }: EventsListProps) {
             noAttendeeList: event.attendeeListImported === false ||
               (!event.attendeeListImported && !event.zoomStats && !event.eventAttendees?.length),
             needsMatchReview: (event.possibleMatches?.length ?? 0) > 0,
+            needsBadgeDuplicateReview: eventsNeedingBadgeDuplicateReview.has(event._id.toString()),
           }}
           userRole={userRole}
         />

@@ -294,6 +294,44 @@ export async function getEventAttendeeOptions(
   return docs.map(attendee => ({ attendeeId: attendee._id!.toString(), name: attendee.name, email: attendee.emails[0] ?? '' }));
 }
 
+export async function findEventsWithBadgeDuplicateReview(
+  events: { _id?: ObjectId; eventAttendees?: IEventAttendee[]; badgedUsers?: { name: string; emails: string[]; badges: string[] }[]; badgeEarnerAssignments?: { emails: string[]; attendeeId: string | null }[] }[]
+): Promise<Set<string>> {
+  const rosterIds = [...new Set(events.flatMap(event => (event.eventAttendees ?? []).map(row => row.attendeeId.toString())))];
+  if (!rosterIds.length) return new Set();
+  const db = await getDb();
+  const docs = await db.collection<IAttendee>(COLLECTION)
+    .find({ _id: { $in: rosterIds.map(id => new ObjectId(id)) } })
+    .toArray();
+  const attendeesById = new Map(docs.map(attendee => [attendee._id!.toString(), attendee]));
+  const eventsNeedingReview = new Set<string>();
+
+  for (const event of events) {
+    if (!event._id || !event.badgedUsers?.length || !event.eventAttendees?.length) continue;
+    const attendeeIdByEmail = new Map<string, string>();
+    for (const row of event.eventAttendees) {
+      const attendee = attendeesById.get(row.attendeeId.toString());
+      for (const email of attendee?.emails ?? []) attendeeIdByEmail.set(email.toLowerCase(), row.attendeeId.toString());
+    }
+    const assigned = new Set((event.badgeEarnerAssignments ?? [])
+      .map(item => item.emails.map(email => email.toLowerCase().trim()).sort().join('|')));
+    const matchesPerAttendee = new Map<string, number>();
+    for (const user of event.badgedUsers) {
+      const identity = user.emails.map(email => email.toLowerCase().trim()).sort().join('|');
+      if (assigned.has(identity)) continue;
+      const matchedIds = new Set(user.emails
+        .map(email => attendeeIdByEmail.get(email.toLowerCase()))
+        .filter((id): id is string => !!id));
+      for (const attendeeId of matchedIds) {
+        const count = (matchesPerAttendee.get(attendeeId) ?? 0) + 1;
+        matchesPerAttendee.set(attendeeId, count);
+        if (count > 1) eventsNeedingReview.add(event._id.toString());
+      }
+    }
+  }
+  return eventsNeedingReview;
+}
+
 export async function getBadgeDuplicateReviewGroups(
   eventAttendees: IEventAttendee[],
   badgedUsers: { name: string; emails: string[]; badges: string[] }[],
