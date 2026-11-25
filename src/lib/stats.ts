@@ -1,4 +1,6 @@
 import { getDb } from '@/lib/db';
+import { applyPresenterFilter } from '@/lib/report-scope';
+import type { IEvent } from '@/server/models/event';
 
 export interface PresenterStats {
   name: string;
@@ -45,12 +47,15 @@ export async function getEventStats(
     filter['period.quarter'] = quarter;
   }
 
-  const events = await db
-    .collection('events')
+  const periodEvents = await db
+    .collection<IEvent>('events')
     .find(filter)
     .toArray();
 
   const presenterFilter = presenter && presenter !== 'All' ? presenter : undefined;
+  // Use one scope for the cards and tables. Attendance and surveys stay
+  // event-level; the shared presenter filter rescopes badge earners to sessions.
+  const events = await applyPresenterFilter(periodEvents, presenterFilter);
 
   if (events.length === 0) {
     return {
@@ -115,7 +120,12 @@ export async function getEventStats(
       if (report.attendees) {
         totalAttendees += report.attendees.total || 0;
         totalBadgedAttendees += report.attendees.badgedAttendees || 0;
-        totalBadges += report.attendees.totalBadges || 0;
+        // Session totals are raw platform counts. Use the filtered earner list
+        // for presenter-scoped totals so staff badges stay excluded, just as
+        // they are in the event's stored report total.
+        totalBadges += presenterFilter
+          ? (event.badgedUsers || []).reduce((sum, user) => sum + user.badges.length, 0)
+          : report.attendees.totalBadges || 0;
       }
     }
 
@@ -126,6 +136,7 @@ export async function getEventStats(
       const eventBadgedAttendees = event.report?.attendees?.badgedAttendees || 0;
 
       for (const session of event.sessions) {
+        if (presenterFilter && session.presenter?.name !== presenterFilter) continue;
         if (session.presenter && session.presenter.name) {
           const presenterName = session.presenter.name;
 

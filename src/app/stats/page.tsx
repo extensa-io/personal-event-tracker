@@ -18,7 +18,13 @@ async function StatsContent({ fy, quarter, presenter }: { fy: string; quarter: s
         <h2 className="text-lg font-semibold text-mongodb-evergreen mb-2">Summary</h2>
         <p className="text-sm text-mongodb-slate">
           Statistics for <span className="font-medium text-mongodb-evergreen">{stats.eventCount}</span> event{stats.eventCount !== 1 ? 's' : ''} in {fy} {quarter !== 'All' ? quarter : ''}
+          {stats.selectedPresenter && <> with sessions by <span className="font-medium text-mongodb-evergreen">{stats.selectedPresenter}</span></>}
         </p>
+        {stats.selectedPresenter && (
+          <p className="text-xs text-mongodb-slate mt-2">
+            Attendance and survey scores cover matching events. Badge metrics cover only this presenter&apos;s sessions.
+          </p>
+        )}
       </div>
 
       {/* Average Metrics */}
@@ -88,7 +94,7 @@ async function StatsContent({ fy, quarter, presenter }: { fy: string; quarter: s
                 <p className="text-3xl font-bold text-mongodb-evergreen">{stats.attendees.total.toLocaleString()}</p>
               </div>
             </div>
-            <p className="text-xs text-mongodb-slate">All event attendees</p>
+            <p className="text-xs text-mongodb-slate">Attendees across matching events</p>
           </div>
 
           <div className="bg-white rounded-xl p-6 border border-gray-100">
@@ -118,7 +124,7 @@ async function StatsContent({ fy, quarter, presenter }: { fy: string; quarter: s
                 <p className="text-3xl font-bold text-mongodb-evergreen">{stats.attendees.totalBadges.toLocaleString()}</p>
               </div>
             </div>
-            <p className="text-xs text-mongodb-slate">Badges earned across all sessions</p>
+            <p className="text-xs text-mongodb-slate">Badges earned across matching sessions</p>
           </div>
         </div>
       </div>
@@ -280,7 +286,7 @@ export default async function StatsPage({ searchParams }: PageProps) {
     <>
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-mongodb-evergreen mb-2">Event Statistics</h1>
-        <p className="text-mongodb-slate">Aggregated metrics across all events</p>
+        <p className="text-mongodb-slate">Aggregated metrics for the selected filters</p>
       </div>
 
       <div className="mb-6">
@@ -296,6 +302,7 @@ export default async function StatsPage({ searchParams }: PageProps) {
       </div>
 
       <Suspense
+        key={`${selectedFY}:${selectedQuarter}:${selectedPresenter}`}
         fallback={
           <div className="text-center py-12 text-mongodb-slate">Loading statistics...</div>
         }
