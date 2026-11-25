@@ -45,10 +45,12 @@ export function EventsList({ events, userRole, eventsNeedingBadgeDuplicateReview
             period: event.period,
             report: { ...event.report, attendees: { ...event.report?.attendees, total: totalAttendees(event) } },
             sessions: event.sessions,
-            noAttendeeList: event.attendeeListImported === false ||
-              (!event.attendeeListImported && !event.zoomStats && !event.eventAttendees?.length),
+            noAttendeeList: event.attendeeListSource === 'no-roster' || (!event.attendeeListSource && !event.eventAttendees?.length),
             needsMatchReview: (event.possibleMatches?.length ?? 0) > 0,
             needsBadgeDuplicateReview: eventsNeedingBadgeDuplicateReview.has(event._id.toString()),
+            attendeeListSource: event.attendeeListSource ??
+              (event.attendeeListImported === true || event.zoomStats ? 'imported' :
+                event.attendeeListImported === false ? 'badge-derived' : event.eventAttendees?.length ? 'unknown' : 'no-roster'),
           }}
           userRole={userRole}
         />

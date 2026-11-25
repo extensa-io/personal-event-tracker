@@ -101,6 +101,8 @@ export async function createEvent(data: EventFormData) {
 
   const event = {
     ...data,
+    attendeeListSource: 'no-roster' as const,
+    attendeeListImported: false,
     report: {
       ...(data.report || {
         nps: 0,
@@ -179,6 +181,9 @@ export async function updateEvent(id: string, data: EventFormData) {
 
   const updatedData = {
     ...data,
+    attendeeListSource: currentEvent?.attendeeListSource ?? (currentEvent?.attendeeListImported === true || currentEvent?.zoomStats ? 'imported' : currentEvent?.attendeeListImported === false ? 'badge-derived' : undefined),
+    attendeeListImported: currentEvent?.attendeeListImported,
+    badgeEarnerAssignments: currentEvent?.badgeEarnerAssignments ?? [],
     sessions: normalizeSessionPresentations(data.sessions) || [],
     report: {
       ...(data.report || {

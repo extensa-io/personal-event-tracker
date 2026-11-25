@@ -3,9 +3,11 @@ import { ObjectId } from 'mongodb';
 import { withAuthorization } from '@/lib/auth';
 import { Permissions } from '@/lib/permissions';
 import { findEventById, updateEvent } from '@/server/repositories/eventRepository';
-import { attachEmailsToAttendee } from '@/server/repositories/attendeeRepository';
+import { attachEmailsToAttendee, recalculateBadgeAttribution } from '@/server/repositories/attendeeRepository';
 import { IRejectedMatch } from '@/server/models/event';
 import { syncEventBadges } from '@/lib/badgeSync';
+import { recalculatePlansForEvent } from '@/lib/plans';
+import { resolveAttendeeTotal } from '@/lib/attendeeTotals';
 
 type RouteParams = { params: Promise<{ id: string }> };
 type Resolution = {
@@ -53,9 +55,42 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         }
         const byIdentity = new Map((event.badgeEarnerAssignments ?? []).map(item => [identityKey(item.emails), item]));
         for (const assignment of assignments) byIdentity.set(identityKey(assignment.emails), assignment);
-        await updateEvent(id, { badgeEarnerAssignments: [...byIdentity.values()] } as never);
-        const result = await syncEventBadges(id);
-        return NextResponse.json({ ok: true, action: 'assign', result });
+        const badgeEarnerAssignments = [...byIdentity.values()];
+        await updateEvent(id, { badgeEarnerAssignments } as never);
+
+        // Assignment changes only event-local attribution; skills-platform badge
+        // data is unchanged. Recompute affected metrics directly instead of
+        // re-fetching badge deliveries, which can take around a minute.
+        const attribution = await recalculateBadgeAttribution(
+          event.eventAttendees ?? [],
+          event.badgedUsers ?? [],
+          badgeEarnerAssignments,
+          !!event.zoomStats
+        );
+        const { eventAttendees, badgedAttendees, badgesByAttendees } = attribution;
+        const total = resolveAttendeeTotal({
+          virtual: !!event.location?.virtual,
+          hasZoomStats: !!event.zoomStats,
+          eventAttendees,
+          badgedAttendees,
+          currentTotal: event.report?.attendees?.total,
+          totalIsManual: event.report?.attendees?.totalIsManual,
+        });
+        await updateEvent(id, {
+          badgeEarnerAssignments,
+          ...(event.eventAttendees?.length ? { eventAttendees } : {}),
+          report: {
+            ...event.report,
+            attendees: {
+              ...event.report?.attendees,
+              badgedAttendees,
+              badgesByAttendees,
+              total,
+            },
+          },
+        } as never);
+        await recalculatePlansForEvent(id);
+        return NextResponse.json({ ok: true, action: 'assign', result: { badgedAttendees, badgesByAttendees } });
       }
 
       // Keep accepting the original single-resolution payload for existing API clients.

@@ -23,7 +23,8 @@
     "indexes": "npx tsx src/scripts/indexes.ts",
     "merge-attendees": "npx tsx src/scripts/mergeDuplicateAttendees.ts",
     "audit-badges": "npx tsx src/scripts/auditEventBadges.ts",
-    "backfill-totals": "npx tsx src/scripts/backfillAttendeeTotals.ts"
+    "backfill-totals": "npx tsx src/scripts/backfillAttendeeTotals.ts",
+    "backfill-attendee-list-source": "npx tsx src/scripts/backfillAttendeeListSource.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.78.0",

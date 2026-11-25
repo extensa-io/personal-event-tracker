@@ -125,6 +125,8 @@ describe('Resolve possible badge-earner match', () => {
 
     const event = await db.collection('events').findOne({ _id: new ObjectId(eventId) });
     expect(event!.badgeEarnerAssignments).toEqual([{ emails: [EARNER_EMAIL], attendeeId: attendeeId.toString() }]);
+    expect(event!.report.attendees.badgedAttendees).toBe(1);
+    expect(event!.report.attendees.badgesByAttendees).toBe(1);
   });
 
   it('rejects an invalid action', async () => {

@@ -151,14 +151,25 @@ export async function recalculatePlanAttendees(planId: string | ObjectId): Promi
       if (!attendeeEventIds.has(aid)) attendeeEventIds.set(aid, new Set());
       attendeeEventIds.get(aid)!.add(eventId);
     }
+    const assignmentByIdentity = new Map((event.badgeEarnerAssignments ?? []).map(assignment => [
+      assignment.emails.map(email => email.toLowerCase().trim()).sort().join('|'),
+      assignment.attendeeId,
+    ]));
     for (const bu of (event.badgedUsers || [])) {
-      // A BadgedUser may have multiple emails; find the attendee by any of them
+      // Human event-scoped attribution overrides global email matching. Null
+      // explicitly means this earner isn't on this event's roster.
+      const identity = bu.emails.map(email => email.toLowerCase().trim()).sort().join('|');
       let aid: string | undefined;
-      for (const email of bu.emails) {
-        aid = attendeeIdByEmail.get(email.toLowerCase());
-        if (aid) break;
+      if (assignmentByIdentity.has(identity)) {
+        aid = assignmentByIdentity.get(identity) ?? undefined;
+      } else {
+        // A BadgedUser may have multiple emails; find the attendee by any of them
+        for (const email of bu.emails) {
+          aid = attendeeIdByEmail.get(email.toLowerCase());
+          if (aid) break;
+        }
       }
-      if (!aid) continue;
+      if (!aid || !event.eventAttendees?.some(row => row.attendeeId.toString() === aid)) continue;
       if (!attendeeBadges.has(aid)) attendeeBadges.set(aid, new Set());
       for (const badge of bu.badges) {
         attendeeBadges.get(aid)!.add(badge);

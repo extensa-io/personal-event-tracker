@@ -19,6 +19,7 @@ interface EventCardProps {
     };
     sessions?: unknown[];
     noAttendeeList?: boolean;
+    attendeeListSource?: 'imported' | 'badge-derived' | 'no-roster' | 'unknown';
     needsMatchReview?: boolean;
     needsBadgeDuplicateReview?: boolean;
   };
@@ -39,9 +40,24 @@ export function EventCard({ event, userRole }: EventCardProps) {
                   {event.name}
                 </h3>
               </Link>
-              {event.noAttendeeList && (
-                <span className="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full shrink-0 bg-gray-100 text-gray-700" title="No attendee list; attendance is based on badges">
+              {event.attendeeListSource === 'imported' && (
+                <span className="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full shrink-0 bg-blue-100 text-blue-800" title="Attendee roster imported from a guest list or Zoom export">
+                  Imported roster
+                </span>
+              )}
+              {event.attendeeListSource === 'no-roster' && (
+                <span className="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full shrink-0 bg-gray-100 text-gray-700" title="No attendee list exists for this event">
+                  No roster
+                </span>
+              )}
+              {event.attendeeListSource === 'badge-derived' && (
+                <span className="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full shrink-0 bg-gray-100 text-gray-700" title="No attendee roster was imported; attendee data is derived from badge earners">
                   Badges only
+                </span>
+              )}
+              {event.attendeeListSource === 'unknown' && (
+                <span className="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full shrink-0 bg-gray-100 text-gray-700" title="Legacy event: attendee roster provenance cannot be verified">
+                  Source unknown
                 </span>
               )}
               {event.needsMatchReview && (

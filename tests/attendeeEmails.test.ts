@@ -161,6 +161,8 @@ describe('countBadgesFromAttendees', () => {
     const flagged = await findEventsWithBadgeDuplicateReview([{
       _id: eventId,
       eventAttendees: [{ attendeeId, engagement: 'premium' }],
+      attendeeListSource: 'imported',
+      unlinkedEarners: [{ name: 'Outside', emails: ['outside@example.com'], badges: ['Indexing'] }],
       badgedUsers: [
         { name: 'One', emails: ['one@example.com'], badges: ['Indexing'] },
         { name: 'Two', emails: ['two@example.com'], badges: ['Indexing'] },
@@ -175,6 +177,7 @@ describe('countBadgesFromAttendees', () => {
         { name: 'One', emails: ['one@example.com'], badges: ['Indexing'] },
         { name: 'Two', emails: ['two@example.com'], badges: ['Indexing'] },
       ],
+      attendeeListSource: 'imported',
       badgeEarnerAssignments: [
         { emails: ['one@example.com'], attendeeId: attendeeId.toString() },
         { emails: ['two@example.com'], attendeeId: attendeeId.toString() },

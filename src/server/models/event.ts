@@ -58,7 +58,7 @@ export interface IBadgeEarnerAssignment {
 export interface IBadgeDuplicateReviewGroup {
   attendeeId: string;
   attendeeName: string;
-  earners: { name: string; emails: string[]; badges: string[]; assignedAttendeeId?: string; hasAssignment?: boolean }[];
+  earners: { name: string; emails: string[]; badges: string[]; assignedAttendeeId?: string | null; hasAssignment?: boolean }[];
 }
 
 export interface IEvent{
@@ -132,7 +132,9 @@ export interface IEvent{
   }];
   sessions: [ISession];
   eventAttendees?: IEventAttendee[];
-  /** Explicitly records that a roster was imported; distinguishes it from badge-sync synthetic attendees. */
+  /** Provenance of eventAttendees. Missing on legacy events whose source cannot be proven. */
+  attendeeListSource?: 'imported' | 'badge-derived' | 'no-roster' | 'unknown';
+  /** Legacy compatibility flag; new writes should use attendeeListSource. */
   attendeeListImported?: boolean;
   badgedUsers?: { name: string; emails: string[]; badges: string[] }[];
   zoomStats?: IZoomStats;

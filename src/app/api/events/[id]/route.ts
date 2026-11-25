@@ -43,8 +43,14 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       const badgesByAttendees = await countBadgesFromAttendees(event.eventAttendees ?? [], event.badgedUsers ?? [], assignments);
       event = await updateEvent(id, {
         eventAttendees: updatedAttendees,
-        'report.attendees.badgedAttendees': badgedAttendees,
-        'report.attendees.badgesByAttendees': badgesByAttendees,
+        report: {
+          ...event.report,
+          attendees: {
+            ...event.report?.attendees,
+            badgedAttendees,
+            badgesByAttendees,
+          },
+        },
       } as Parameters<typeof updateEvent>[1]) ?? event;
     }
 

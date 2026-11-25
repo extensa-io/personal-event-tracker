@@ -8,15 +8,13 @@
  */
 
 import { ObjectId } from 'mongodb';
+import { IAttendee } from '@/server/models/attendee';
 import { getDb } from '@/lib/db';
 import { IEvent, IEventAttendee, IPossibleMatch, IUnlinkedEarner } from '@/server/models/event';
-import { IAttendee } from '@/server/models/attendee';
 import { findEventById, updateEvent } from '@/server/repositories/eventRepository';
 import { getBadgeStatsByUrls } from '@/server/repositories/skillsRepository';
 import {
-  recalculateEngagementFromBadges,
-  countBadgesFromAttendees,
-  countAttendeesWithBadges,
+  recalculateBadgeAttribution,
   upsertAttendee,
   isMongoDBEmail,
   attachEmailsToAttendee,
@@ -106,7 +104,8 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
   // so these synthetic entries are non-sticky.
   // `total` no longer needs a flag here — resolveAttendeeTotal derives it from
   // the resulting roster either way.
-  const materializingBadgeOnlyAttendees = !event.attendeeListImported && !event.eventAttendees?.length && badgedUsers.length > 0;
+  const hasImportedRoster = event.attendeeListSource === 'imported' || event.attendeeListImported === true;
+  const materializingBadgeOnlyAttendees = !hasImportedRoster && !event.eventAttendees?.length && badgedUsers.length > 0;
   if (materializingBadgeOnlyAttendees) {
     const synthetic: IEventAttendee[] = [];
     for (const bu of badgedUsers) {
@@ -133,37 +132,17 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
   const { possibleMatches, unlinkedEarners } = await runFuzzyMatch(event, badgedUsers);
 
   // ── 4. Recalculate engagement tiers (now reflecting any auto-merged emails) ─
-  let updatedEventAttendees = event.eventAttendees;
-
-  if (event.eventAttendees?.length) {
-    if (!event.zoomStats) {
-      // In-person: badge ownership determines premium
-      updatedEventAttendees = await recalculateEngagementFromBadges(
-        event.eventAttendees,
-        badgedUsers,
-        event.badgeEarnerAssignments ?? []
-      );
-    } else {
-      // Virtual: promote badge earners to premium, keep others at their Zoom tier
-      updatedEventAttendees = await promoteBadgeEarnersToPremium(
-        event.eventAttendees,
-        badgedUsers,
-        event.badgeEarnerAssignments ?? []
-      );
-    }
-  }
-
-  // Count attendees by email-intersection with badge earners, not by engagement
-  // tier — virtual events can have Zoom-premium attendees who never earned a badge.
-  const badgedAttendees = updatedEventAttendees?.length
-    ? await countAttendeesWithBadges(updatedEventAttendees, badgedUsers, event.badgeEarnerAssignments ?? [])
-    : 0;
-
-  const badgesByAttendees = await countBadgesFromAttendees(
+  // Resolve badge attribution once so metrics and engagement use exactly the
+  // same event-scoped human assignments. For virtual events, keep Zoom tiers for
+  // non-earners while promoting badge earners to premium.
+  const attribution = await recalculateBadgeAttribution(
     event.eventAttendees ?? [],
     badgedUsers,
-    event.badgeEarnerAssignments ?? []
+    event.badgeEarnerAssignments ?? [],
+    !!event.zoomStats
   );
+  const updatedEventAttendees = attribution.eventAttendees;
+  const { badgedAttendees, badgesByAttendees } = attribution;
 
   // Recomputed on every sync from the one shared rule, so `total` cannot drift
   // apart from the attendee list again. Uses the post-recalc tiers, which is
@@ -182,7 +161,10 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
     sessions: updatedSessions,
     badgedUsers,
     ...(updatedEventAttendees !== event.eventAttendees ? { eventAttendees: updatedEventAttendees } : {}),
-    ...(materializingBadgeOnlyAttendees ? { attendeeListImported: false } : {}),
+    ...(materializingBadgeOnlyAttendees ? {
+      attendeeListImported: false,
+      attendeeListSource: 'badge-derived' as const,
+    } : {}),
     possibleMatches,
     unlinkedEarners,
     report: {
@@ -216,38 +198,12 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
  * For virtual events: promote any attendee who earned a badge to premium.
  * Attendees without a badge keep their existing Zoom-derived tier.
  */
-async function promoteBadgeEarnersToPremium(
+export async function promoteBadgeEarnersToPremium(
   eventAttendees: IEvent['eventAttendees'] & {},
-  badgedUsers: { emails: string[] }[],
+  badgedUsers: { emails: string[]; badges: string[] }[],
   assignments: { emails: string[]; attendeeId: string | null }[] = []
 ): Promise<IEvent['eventAttendees'] & {}> {
-  const db = await getDb();
-  const ids = eventAttendees.map(a => new ObjectId(a.attendeeId));
-  const docs = await db.collection<IAttendee>('attendees').find({ _id: { $in: ids } }).toArray();
-  const attendeeIdByEmail = new Map<string, string>();
-  for (const attendee of docs) {
-    for (const email of attendee.emails) attendeeIdByEmail.set(email.toLowerCase(), attendee._id!.toString());
-  }
-  const eventIds = new Set(eventAttendees.map(row => row.attendeeId.toString()));
-  const assignmentByIdentity = new Map(assignments.map(a => [a.emails.map(e => e.toLowerCase().trim()).sort().join('|'), a.attendeeId]));
-  const earnedIds = new Set<string>();
-  for (const user of badgedUsers) {
-    const key = user.emails.map(email => email.toLowerCase().trim()).sort().join('|');
-    const assignedId = assignmentByIdentity.get(key);
-    if (assignmentByIdentity.has(key)) {
-      if (assignedId && eventIds.has(assignedId)) earnedIds.add(assignedId);
-      continue;
-    }
-    for (const email of user.emails) {
-      const attendeeId = attendeeIdByEmail.get(email.toLowerCase());
-      if (attendeeId) earnedIds.add(attendeeId);
-    }
-  }
-
-  return eventAttendees.map(ea => earnedIds.has(ea.attendeeId.toString())
-    ? { ...ea, engagement: 'premium' as const }
-    : ea
-  );
+  return (await recalculateBadgeAttribution(eventAttendees, badgedUsers, assignments, true)).eventAttendees;
 }
 
 // ─── Fuzzy match pipeline ─────────────────────────────────────────────────────
