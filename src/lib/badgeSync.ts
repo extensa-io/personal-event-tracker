@@ -10,18 +10,18 @@
 import { ObjectId } from 'mongodb';
 import { IAttendee } from '@/server/models/attendee';
 import { getDb } from '@/lib/db';
-import { IEvent, IEventAttendee, IPossibleMatch, IUnlinkedEarner } from '@/server/models/event';
+import { IEvent, IPossibleMatch, IUnlinkedEarner } from '@/server/models/event';
 import { findEventById, updateEvent } from '@/server/repositories/eventRepository';
 import { getBadgeStatsByUrls } from '@/server/repositories/skillsRepository';
 import {
   recalculateBadgeAttribution,
-  upsertAttendee,
   isMongoDBEmail,
   attachEmailsToAttendee,
 } from '@/server/repositories/attendeeRepository';
 import { recalculatePlansForEvent } from '@/lib/plans';
 import { normalizeEmail, findMatch } from '@/lib/fuzzyMatch';
 import { resolveAttendeeTotal } from '@/lib/attendeeTotals';
+import { rebuildBadgeDerivedRoster } from '@/lib/badgeDerivedRoster';
 
 export interface BadgeSyncResult {
   totalBadges: number;
@@ -104,24 +104,14 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
   // so these synthetic entries are non-sticky.
   // `total` no longer needs a flag here — resolveAttendeeTotal derives it from
   // the resulting roster either way.
-  const hasImportedRoster = event.attendeeListSource === 'imported' || event.attendeeListImported === true;
-  const materializingBadgeOnlyAttendees = !hasImportedRoster && !event.eventAttendees?.length && badgedUsers.length > 0;
+  const hasImportedRoster = event.attendeeListSource === 'imported' || event.attendeeListImported === true || !!event.zoomStats;
+  // Preserve unknown legacy rosters until their source is explicitly confirmed.
+  const materializingBadgeOnlyAttendees = !hasImportedRoster && (
+    event.attendeeListSource === 'badge-derived' || event.attendeeListSource === 'no-roster' ||
+    event.attendeeListImported === false || !event.eventAttendees?.length
+  );
   if (materializingBadgeOnlyAttendees) {
-    const synthetic: IEventAttendee[] = [];
-    for (const bu of badgedUsers) {
-      const email = bu.emails.find(e => !isMongoDBEmail(e));
-      if (!email) continue;
-      const attendeeId = await upsertAttendee({
-        name: bu.name,
-        email,
-        company: '',
-        jobTitle: '',
-      });
-      synthetic.push({ attendeeId, engagement: 'premium' });
-    }
-    if (synthetic.length > 0) {
-      event.eventAttendees = synthetic;
-    }
+    event.eventAttendees = await rebuildBadgeDerivedRoster(badgedUsers, event.badgeEarnerAssignments ?? []);
   }
 
   // ── 3. Fuzzy matching for unmatched badge earners ──────────────────────────
@@ -129,7 +119,9 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
   // earner's email to the attendee doc here, so the recalc below — which
   // re-reads the attendee docs — promotes them to premium on the SAME sync
   // rather than leaving them stale until the next one.
-  const { possibleMatches, unlinkedEarners } = await runFuzzyMatch(event, badgedUsers);
+  const { possibleMatches, unlinkedEarners } = materializingBadgeOnlyAttendees
+    ? { possibleMatches: [], unlinkedEarners: [] }
+    : await runFuzzyMatch(event, badgedUsers);
 
   // ── 4. Recalculate engagement tiers (now reflecting any auto-merged emails) ─
   // Resolve badge attribution once so metrics and engagement use exactly the

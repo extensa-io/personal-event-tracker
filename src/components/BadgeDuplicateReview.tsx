@@ -10,7 +10,7 @@ interface Earner {
 }
 
 interface ReviewGroup {
-  attendeeId: string;
+  attendeeId: string | null;
   attendeeName: string;
   earners: (Earner & { assignedAttendeeId?: string | null; hasAssignment?: boolean })[];
 }
@@ -115,11 +115,16 @@ export function BadgeDuplicateReview({ eventId, groups, attendees, canEdit }: Pr
                     {canEdit && (
                       <div className="mt-2 space-y-2">
                         <div className="flex flex-wrap gap-2">
-                          <button type="button" onClick={() => choose(earner, group.attendeeId)} disabled={applying}
+                          {group.attendeeId && <button type="button" onClick={() => choose(earner, group.attendeeId)} disabled={applying}
                             aria-pressed={currentTarget === group.attendeeId}
                             className={`rounded border px-2.5 py-1 font-medium disabled:opacity-50 ${currentTarget === group.attendeeId ? 'border-green-700 bg-green-100 text-green-900' : 'border-gray-300 hover:bg-gray-50'}`}>
                             Same person
-                          </button>
+                          </button>}
+                          {!group.attendeeId && <button type="button" disabled={applying}
+                            onClick={() => choose(earner, 'new')}
+                            className="rounded border border-gray-300 px-2.5 py-1 hover:bg-gray-50 disabled:opacity-50">
+                            Add attendee
+                          </button>}
                           <button type="button" onClick={() => setChoosingOther(current => ({ ...current, [key]: !current[key] }))} disabled={applying}
                             className="rounded border border-gray-300 px-2.5 py-1 hover:bg-gray-50 disabled:opacity-50">
                             Different attendee…
@@ -157,7 +162,7 @@ export function BadgeDuplicateReview({ eventId, groups, attendees, canEdit }: Pr
                           </div>
                         )}
                         {currentTarget && currentTarget !== group.attendeeId && (
-                          <p className="text-xs text-green-800">Assigned to {attendeeById.get(currentTarget)?.name ?? 'another attendee'}</p>
+                          <p className="text-xs text-green-800">{currentTarget === 'new' ? 'Will add as an attendee' : `Assigned to ${attendeeById.get(currentTarget)?.name ?? 'another attendee'}`}</p>
                         )}
                       </div>
                     )}

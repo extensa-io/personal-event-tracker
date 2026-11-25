@@ -3,7 +3,7 @@ import { ObjectId } from 'mongodb';
 import { withAuthorization } from '@/lib/auth';
 import { Permissions } from '@/lib/permissions';
 import { findEventById, updateEvent } from '@/server/repositories/eventRepository';
-import { attachEmailsToAttendee, recalculateBadgeAttribution } from '@/server/repositories/attendeeRepository';
+import { attachEmailsToAttendee, recalculateBadgeAttribution, upsertAttendee } from '@/server/repositories/attendeeRepository';
 import { IRejectedMatch } from '@/server/models/event';
 import { syncEventBadges } from '@/lib/badgeSync';
 import { recalculatePlansForEvent } from '@/lib/plans';
@@ -38,6 +38,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         const users = event.badgedUsers ?? [];
         const identityKey = (emails: string[]) => emails.map(email => email.toLowerCase().trim()).sort().join('|');
         const assignments = [];
+        const addedRows = [];
         for (const item of body.assignments) {
           if (!Array.isArray(item.emails) || item.emails.length === 0 || item.emails.some(email => typeof email !== 'string')) {
             return NextResponse.json({ error: 'Each assignment requires earner emails' }, { status: 400 });
@@ -47,7 +48,13 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           if (!user) {
             return NextResponse.json({ error: 'Badge earner identity not found; refresh and try again.' }, { status: 409 });
           }
-          const attendeeId = item.attendeeId ?? null;
+          let attendeeId = item.attendeeId ?? null;
+          if (attendeeId === 'new') {
+            const id = await upsertAttendee({ name: user.name, email: user.emails[0], company: '', jobTitle: '' });
+            attendeeId = id.toString();
+            rosterIds.add(attendeeId);
+            addedRows.push({ attendeeId: id, engagement: 'premium' as const });
+          }
           if (attendeeId !== null && (!ObjectId.isValid(attendeeId) || !rosterIds.has(attendeeId))) {
             return NextResponse.json({ error: 'Assignment must point to an attendee on this event roster or null.' }, { status: 400 });
           }
@@ -62,7 +69,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         // data is unchanged. Recompute affected metrics directly instead of
         // re-fetching badge deliveries, which can take around a minute.
         const attribution = await recalculateBadgeAttribution(
-          event.eventAttendees ?? [],
+          [...(event.eventAttendees ?? []), ...addedRows],
           event.badgedUsers ?? [],
           badgeEarnerAssignments,
           !!event.zoomStats
@@ -78,7 +85,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         });
         await updateEvent(id, {
           badgeEarnerAssignments,
-          ...(event.eventAttendees?.length ? { eventAttendees } : {}),
+          eventAttendees,
+          unlinkedEarners: (event.unlinkedEarners ?? []).filter(earner => !byIdentity.has(identityKey(earner.emails))),
+          possibleMatches: (event.possibleMatches ?? []).filter(match => !byIdentity.has(identityKey(match.badgedUserEmails))),
           report: {
             ...event.report,
             attendees: {

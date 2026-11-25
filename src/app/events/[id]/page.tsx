@@ -330,15 +330,16 @@ export default async function EventDetailPage({ params }: PageProps) {
                       />
                     )}
                     {(event.unlinkedEarners?.length ?? 0) > 0 && (
-                      <div className="p-4 bg-gray-50 border border-gray-200 rounded-lg">
-                        <p className="text-sm font-semibold text-mongodb-slate mb-2">
-                          {event.unlinkedEarners!.length} badge earner{event.unlinkedEarners!.length > 1 ? 's' : ''} not matched to attendees
-                        </p>
-                        <p className="text-xs text-mongodb-slate">
-                          These people earned badges via the session link but were not found in the attendee list.
-                          They are counted in <strong>Total Badges</strong> but not in <strong>Badged Attendees</strong>.
-                        </p>
-                      </div>
+                      <BadgeDuplicateReview
+                        eventId={id}
+                        groups={event.unlinkedEarners!.map(earner => ({
+                          attendeeId: null,
+                          attendeeName: 'Unlinked badge earner',
+                          earners: [earner],
+                        }))}
+                        attendees={attendeeOptions}
+                        canEdit={canEditContent(session?.user?.role)}
+                      />
                     )}
                   </div>
                 )}
