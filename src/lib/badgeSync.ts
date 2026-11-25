@@ -138,20 +138,32 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
   if (event.eventAttendees?.length) {
     if (!event.zoomStats) {
       // In-person: badge ownership determines premium
-      updatedEventAttendees = await recalculateEngagementFromBadges(event.eventAttendees, badgedUsers);
+      updatedEventAttendees = await recalculateEngagementFromBadges(
+        event.eventAttendees,
+        badgedUsers,
+        event.badgeEarnerAssignments ?? []
+      );
     } else {
       // Virtual: promote badge earners to premium, keep others at their Zoom tier
-      updatedEventAttendees = await promoteBadgeEarnersToPremium(event.eventAttendees, badgedUsers);
+      updatedEventAttendees = await promoteBadgeEarnersToPremium(
+        event.eventAttendees,
+        badgedUsers,
+        event.badgeEarnerAssignments ?? []
+      );
     }
   }
 
   // Count attendees by email-intersection with badge earners, not by engagement
   // tier — virtual events can have Zoom-premium attendees who never earned a badge.
   const badgedAttendees = updatedEventAttendees?.length
-    ? await countAttendeesWithBadges(updatedEventAttendees, badgedUsers)
+    ? await countAttendeesWithBadges(updatedEventAttendees, badgedUsers, event.badgeEarnerAssignments ?? [])
     : 0;
 
-  const badgesByAttendees = await countBadgesFromAttendees(event.eventAttendees ?? [], badgedUsers);
+  const badgesByAttendees = await countBadgesFromAttendees(
+    event.eventAttendees ?? [],
+    badgedUsers,
+    event.badgeEarnerAssignments ?? []
+  );
 
   // Recomputed on every sync from the one shared rule, so `total` cannot drift
   // apart from the attendee list again. Uses the post-recalc tiers, which is
@@ -207,17 +219,35 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
 async function promoteBadgeEarnersToPremium(
   eventAttendees: IEvent['eventAttendees'] & {},
   badgedUsers: { emails: string[] }[],
+  assignments: { emails: string[]; attendeeId: string | null }[] = []
 ): Promise<IEvent['eventAttendees'] & {}> {
   const db = await getDb();
-  const badgedEmails = new Set(badgedUsers.flatMap(u => u.emails.map(e => e.toLowerCase())));
   const ids = eventAttendees.map(a => new ObjectId(a.attendeeId));
   const docs = await db.collection<IAttendee>('attendees').find({ _id: { $in: ids } }).toArray();
-  const emailsById = new Map(docs.map(a => [a._id!.toString(), a.emails.map(e => e.toLowerCase())]));
+  const attendeeIdByEmail = new Map<string, string>();
+  for (const attendee of docs) {
+    for (const email of attendee.emails) attendeeIdByEmail.set(email.toLowerCase(), attendee._id!.toString());
+  }
+  const eventIds = new Set(eventAttendees.map(row => row.attendeeId.toString()));
+  const assignmentByIdentity = new Map(assignments.map(a => [a.emails.map(e => e.toLowerCase().trim()).sort().join('|'), a.attendeeId]));
+  const earnedIds = new Set<string>();
+  for (const user of badgedUsers) {
+    const key = user.emails.map(email => email.toLowerCase().trim()).sort().join('|');
+    const assignedId = assignmentByIdentity.get(key);
+    if (assignmentByIdentity.has(key)) {
+      if (assignedId && eventIds.has(assignedId)) earnedIds.add(assignedId);
+      continue;
+    }
+    for (const email of user.emails) {
+      const attendeeId = attendeeIdByEmail.get(email.toLowerCase());
+      if (attendeeId) earnedIds.add(attendeeId);
+    }
+  }
 
-  return eventAttendees.map(ea => {
-    const earned = (emailsById.get(ea.attendeeId.toString()) || []).some(e => badgedEmails.has(e));
-    return earned ? { ...ea, engagement: 'premium' as const } : ea;
-  });
+  return eventAttendees.map(ea => earnedIds.has(ea.attendeeId.toString())
+    ? { ...ea, engagement: 'premium' as const }
+    : ea
+  );
 }
 
 // ─── Fuzzy match pipeline ─────────────────────────────────────────────────────

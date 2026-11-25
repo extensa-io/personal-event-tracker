@@ -12,7 +12,7 @@ import { getCurrentPeriod } from '@/lib/fiscal-year';
  *  - report scores (NPS, CSAT, better equipped) and every attendee count
  *  - reviews and insights, which are quotes from named people
  *  - imported attendee state: eventAttendees, attendeeListImported, badgedUsers, zoomStats
- *  - badge match state: possibleMatches, unlinkedEarners, rejectedMatches
+ *  - badge match state: possibleMatches, unlinkedEarners, rejectedMatches, badgeEarnerAssignments
  *  - session links and badge links, which point at one skills-platform
  *    delivery; a refresh on the copy would otherwise pull the old event's
  *    earners
@@ -42,6 +42,7 @@ interface DuplicatableEvent {
   possibleMatches?: unknown;
   unlinkedEarners?: unknown;
   rejectedMatches?: unknown;
+  badgeEarnerAssignments?: unknown;
   [key: string]: unknown;
 }
 
@@ -68,6 +69,7 @@ export function stripPerEventData<T extends DuplicatableEvent>(event: T): T {
     possibleMatches: _possibleMatches,
     unlinkedEarners: _unlinkedEarners,
     rejectedMatches: _rejectedMatches,
+    badgeEarnerAssignments: _badgeEarnerAssignments,
     ...rest
   } = event;
 

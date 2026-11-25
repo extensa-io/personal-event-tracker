@@ -13,6 +13,7 @@ type Resolution = {
   badgedUserEmails?: string[];
   action?: 'approve' | 'reject';
 };
+type EarnerAssignment = { emails?: string[]; attendeeId?: string | null };
 
 // Apply a group of possible-match decisions together. Approvals require a full
 // badge sync to recalculate attendee metrics; batching ensures it runs once.
@@ -25,7 +26,38 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         return NextResponse.json({ error: 'Event not found' }, { status: 404 });
       }
 
-      const body = await request.json() as { resolutions?: Resolution[] } & Resolution;
+      const body = await request.json() as { resolutions?: Resolution[]; assignments?: EarnerAssignment[] } & Resolution;
+
+      if (body.assignments) {
+        if (!Array.isArray(body.assignments) || body.assignments.length === 0) {
+          return NextResponse.json({ error: 'At least one assignment is required' }, { status: 400 });
+        }
+        const rosterIds = new Set((event.eventAttendees ?? []).map(row => row.attendeeId.toString()));
+        const users = event.badgedUsers ?? [];
+        const identityKey = (emails: string[]) => emails.map(email => email.toLowerCase().trim()).sort().join('|');
+        const assignments = [];
+        for (const item of body.assignments) {
+          if (!Array.isArray(item.emails) || item.emails.length === 0 || item.emails.some(email => typeof email !== 'string')) {
+            return NextResponse.json({ error: 'Each assignment requires earner emails' }, { status: 400 });
+          }
+          const emails = [...new Set(item.emails.map(email => email.toLowerCase().trim()).filter(Boolean))];
+          const user = users.find(candidate => identityKey(candidate.emails) === identityKey(emails));
+          if (!user) {
+            return NextResponse.json({ error: 'Badge earner identity not found; refresh and try again.' }, { status: 409 });
+          }
+          const attendeeId = item.attendeeId ?? null;
+          if (attendeeId !== null && (!ObjectId.isValid(attendeeId) || !rosterIds.has(attendeeId))) {
+            return NextResponse.json({ error: 'Assignment must point to an attendee on this event roster or null.' }, { status: 400 });
+          }
+          assignments.push({ emails: user.emails, attendeeId });
+        }
+        const byIdentity = new Map((event.badgeEarnerAssignments ?? []).map(item => [identityKey(item.emails), item]));
+        for (const assignment of assignments) byIdentity.set(identityKey(assignment.emails), assignment);
+        await updateEvent(id, { badgeEarnerAssignments: [...byIdentity.values()] } as never);
+        const result = await syncEventBadges(id);
+        return NextResponse.json({ ok: true, action: 'assign', result });
+      }
+
       // Keep accepting the original single-resolution payload for existing API clients.
       const resolutions = body.resolutions ?? [body];
       if (!Array.isArray(resolutions) || resolutions.length === 0) {

@@ -3,10 +3,11 @@ import { notFound } from 'next/navigation';
 import { auth } from '@/auth';
 import { getEventById } from '@/lib/events';
 import { canEditContent } from '@/lib/client/permissions';
-import { getEventAttendees } from '@/server/repositories/attendeeRepository';
+import { getBadgeDuplicateReviewGroups, getEventAttendeeOptions, getEventAttendees } from '@/server/repositories/attendeeRepository';
 import { EventAttendeeTable } from '@/components/EventAttendeeTable';
 import { BadgeCard } from '@/components/BadgeCard';
 import { PossibleMatchReview } from '@/components/PossibleMatchReview';
+import { BadgeDuplicateReview } from '@/components/BadgeDuplicateReview';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -16,7 +17,13 @@ export default async function EventDetailPage({ params }: PageProps) {
   const { id } = await params;
   const [event, session] = await Promise.all([getEventById(id), auth()]);
   const attendees = event?.eventAttendees?.length
-    ? await getEventAttendees(event.eventAttendees, event.badgedUsers)
+    ? await getEventAttendees(event.eventAttendees, event.badgedUsers, event.badgeEarnerAssignments ?? [])
+    : [];
+  const duplicateReviewGroups = event?.eventAttendees?.length
+    ? await getBadgeDuplicateReviewGroups(event.eventAttendees, event.badgedUsers ?? [], event.badgeEarnerAssignments ?? [])
+    : [];
+  const attendeeOptions = event?.eventAttendees?.length
+    ? await getEventAttendeeOptions(event.eventAttendees)
     : [];
   const attendedEmails = new Set(attendees.map(a => a.email.toLowerCase()));
   const premiumCount = attendees.filter(a => a.engagement === 'premium').length;
@@ -304,9 +311,17 @@ export default async function EventDetailPage({ params }: PageProps) {
                   </div>
                 )}
 
-                {/* Unlinked earners & possible matches */}
-                {((event.unlinkedEarners?.length ?? 0) > 0 || (event.possibleMatches?.length ?? 0) > 0) && (
+                {/* Badge earner attribution and match review */}
+                {(duplicateReviewGroups.length > 0 || (event.unlinkedEarners?.length ?? 0) > 0 || (event.possibleMatches?.length ?? 0) > 0) && (
                   <div className="mt-4 space-y-3">
+                    {duplicateReviewGroups.length > 0 && (
+                      <BadgeDuplicateReview
+                        eventId={id}
+                        groups={duplicateReviewGroups}
+                        attendees={attendeeOptions}
+                        canEdit={canEditContent(session?.user?.role)}
+                      />
+                    )}
                     {(event.possibleMatches?.length ?? 0) > 0 && (
                       <PossibleMatchReview
                         eventId={id}

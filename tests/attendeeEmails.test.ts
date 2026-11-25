@@ -4,6 +4,8 @@ import { getDb } from '@/lib/db';
 import {
   upsertAttendee,
   attachEmailsToAttendee,
+  countBadgesFromAttendees,
+  getBadgeDuplicateReviewGroups,
   isDuplicateKeyError,
 } from '@/server/repositories/attendeeRepository';
 import type { IAttendee } from '@/server/models/attendee';
@@ -107,6 +109,80 @@ describe('upsertAttendee', () => {
     const coll = await attendees();
     expect(await coll.countDocuments()).toBe(1);
     expect((await coll.findOne({}))!.emails).toEqual(['mixed.case@example.com']);
+  });
+});
+
+describe('countBadgesFromAttendees', () => {
+  it('counts each badge once per attendee across duplicate earner email aliases', async () => {
+    const attendeeId = await upsertAttendee({
+      name: 'Jose Adan Martinez Gonzalez',
+      email: 'adan@example.com',
+      company: '',
+      jobTitle: '',
+    });
+    await attachEmailsToAttendee(attendeeId, ['alias@example.com']);
+
+    const count = await countBadgesFromAttendees(
+      [{ attendeeId, engagement: 'premium' }],
+      [
+        { emails: ['adan@example.com'], badges: ['Indexing Fundamentals'] },
+        { emails: ['alias@example.com'], badges: ['Indexing Fundamentals'] },
+      ]
+    );
+
+    expect(count).toBe(1);
+  });
+
+  it('counts duplicate earner identities separately when a reviewer assigns them to different attendees', async () => {
+    const firstId = await upsertAttendee({ name: 'First', email: 'first@example.com', company: '', jobTitle: '' });
+    const secondId = await upsertAttendee({ name: 'Second', email: 'second@example.com', company: '', jobTitle: '' });
+    const badgeUsers = [
+      { emails: ['first@example.com'], badges: ['Indexing Fundamentals'] },
+      { emails: ['second@example.com'], badges: ['Indexing Fundamentals'] },
+    ];
+    const rows = [
+      { attendeeId: firstId, engagement: 'premium' as const },
+      { attendeeId: secondId, engagement: 'premium' as const },
+    ];
+
+    const count = await countBadgesFromAttendees(rows, badgeUsers, [
+      { emails: ['first@example.com'], attendeeId: firstId.toString() },
+      { emails: ['second@example.com'], attendeeId: secondId.toString() },
+    ]);
+
+    expect(count).toBe(2);
+  });
+
+  it('finds multiple unreviewed earner identities matched to one roster attendee', async () => {
+    const attendeeId = await upsertAttendee({ name: 'Shared', email: 'one@example.com', company: '', jobTitle: '' });
+    await attachEmailsToAttendee(attendeeId, ['two@example.com']);
+    const groups = await getBadgeDuplicateReviewGroups(
+      [{ attendeeId, engagement: 'premium' }],
+      [
+        { name: 'Earner One', emails: ['one@example.com'], badges: ['Indexing'] },
+        { name: 'Earner Two', emails: ['two@example.com'], badges: ['Indexing'] },
+      ]
+    );
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0].attendeeId).toBe(attendeeId.toString());
+    expect(groups[0].earners).toHaveLength(2);
+  });
+
+  it('counts different badge types for the same attendee separately', async () => {
+    const attendeeId = await upsertAttendee({
+      name: 'Ana', email: 'ana@example.com', company: '', jobTitle: '',
+    });
+
+    const count = await countBadgesFromAttendees(
+      [{ attendeeId, engagement: 'premium' }],
+      [
+        { emails: ['ana@example.com'], badges: ['Indexing Fundamentals'] },
+        { emails: ['ana@example.com'], badges: ['Data Modeling'] },
+      ]
+    );
+
+    expect(count).toBe(2);
   });
 });
 

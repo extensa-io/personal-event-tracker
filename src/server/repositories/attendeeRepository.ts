@@ -1,7 +1,7 @@
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/db';
 import { IAttendee } from '@/server/models/attendee';
-import { IEventAttendee } from '@/server/models/event';
+import { IBadgeDuplicateReviewGroup, IEventAttendee } from '@/server/models/event';
 
 const COLLECTION = 'attendees';
 
@@ -136,26 +136,42 @@ export async function attachEmailsToAttendee(
 
 export async function getEventAttendees(
   eventAttendees: IEventAttendee[],
-  badgedUsers?: { emails: string[]; badges: string[] }[]
+  badgedUsers?: { emails: string[]; badges: string[] }[],
+  assignments: { emails: string[]; attendeeId: string | null }[] = []
 ): Promise<{ name: string; email: string; engagement: IEventAttendee['engagement']; badges: string[] }[]> {
   if (!eventAttendees?.length) return [];
   const db = await getDb();
   const ids = eventAttendees.map(a => new ObjectId(a.attendeeId));
   const engagementMap = new Map(eventAttendees.map(a => [a.attendeeId.toString(), a.engagement]));
-  // Build a flat email → badges map from the multi-email BadgedUser entries
-  const badgesByEmail = new Map<string, string[]>();
-  for (const u of (badgedUsers || [])) {
-    for (const email of u.emails) {
-      badgesByEmail.set(email.toLowerCase(), u.badges);
+  const attendees = await db.collection<IAttendee>(COLLECTION).find({ _id: { $in: ids } }).toArray();
+  const attendeeIdByEmail = new Map<string, string>();
+  const attendeeById = new Map(attendees.map(attendee => [attendee._id!.toString(), attendee]));
+  for (const attendee of attendees) {
+    for (const email of attendee.emails) attendeeIdByEmail.set(email.toLowerCase(), attendee._id!.toString());
+  }
+  const assignmentByIdentity = new Map(assignments.map(a => [a.emails.map(e => e.toLowerCase().trim()).sort().join('|'), a.attendeeId]));
+  const badgeNamesByAttendeeId = new Map<string, Set<string>>();
+  for (const user of badgedUsers ?? []) {
+    const key = user.emails.map(email => email.toLowerCase().trim()).sort().join('|');
+    let targetIds: string[];
+    if (assignmentByIdentity.has(key)) {
+      const target = assignmentByIdentity.get(key);
+      targetIds = target && attendeeById.has(target) ? [target] : [];
+    } else {
+      targetIds = [...new Set(user.emails.map(email => attendeeIdByEmail.get(email.toLowerCase())).filter((id): id is string => !!id))];
+    }
+    for (const target of targetIds) {
+      const badges = badgeNamesByAttendeeId.get(target) ?? new Set<string>();
+      for (const badge of user.badges) badges.add(badge);
+      badgeNamesByAttendeeId.set(target, badges);
     }
   }
-  const attendees = await db.collection<IAttendee>(COLLECTION).find({ _id: { $in: ids } }).toArray();
   return attendees
     .map(a => ({
       name: a.name,
       email: a.emails[0] || '',
       engagement: engagementMap.get(a._id!.toString()) ?? 'low',
-      badges: a.emails.reduce<string[]>((found, e) => found.length ? found : (badgesByEmail.get(e.toLowerCase()) || []), []),
+      badges: [...(badgeNamesByAttendeeId.get(a._id!.toString()) ?? [])],
     }))
     .sort((a, b) => {
       const byBadges = b.badges.length - a.badges.length;
@@ -167,17 +183,35 @@ export async function getEventAttendees(
 // Premium if they earned ≥1 badge, meaningful otherwise.
 export async function recalculateEngagementFromBadges(
   eventAttendees: IEventAttendee[],
-  badgedUsers: { emails: string[] }[]
+  badgedUsers: { emails: string[] }[],
+  assignments: { emails: string[]; attendeeId: string | null }[] = []
 ): Promise<IEventAttendee[]> {
   if (!eventAttendees?.length) return [];
   const db = await getDb();
-  const badgedEmails = new Set(badgedUsers.flatMap(u => u.emails.map(e => e.toLowerCase())));
   const ids = eventAttendees.map(a => new ObjectId(a.attendeeId));
   const attendeeDocs = await db.collection<IAttendee>(COLLECTION).find({ _id: { $in: ids } }).toArray();
-  const emailsById = new Map(attendeeDocs.map(a => [a._id!.toString(), a.emails.map(e => e.toLowerCase())]));
+  const attendeeIdByEmail = new Map<string, string>();
+  for (const attendee of attendeeDocs) {
+    for (const email of attendee.emails) attendeeIdByEmail.set(email.toLowerCase(), attendee._id!.toString());
+  }
+  const eventIds = new Set(eventAttendees.map(row => row.attendeeId.toString()));
+  const assignmentByIdentity = new Map(assignments.map(a => [a.emails.map(e => e.toLowerCase().trim()).sort().join('|'), a.attendeeId]));
+  const badgedAttendeeIds = new Set<string>();
+  for (const user of badgedUsers) {
+    const key = user.emails.map(email => email.toLowerCase().trim()).sort().join('|');
+    const assignedId = assignmentByIdentity.get(key);
+    if (assignmentByIdentity.has(key)) {
+      if (assignedId && eventIds.has(assignedId)) badgedAttendeeIds.add(assignedId);
+      continue;
+    }
+    for (const email of user.emails) {
+      const attendeeId = attendeeIdByEmail.get(email.toLowerCase());
+      if (attendeeId) badgedAttendeeIds.add(attendeeId);
+    }
+  }
   return eventAttendees.map(ea => ({
     ...ea,
-    engagement: (emailsById.get(ea.attendeeId.toString()) || []).some(e => badgedEmails.has(e)) ? 'premium' : 'meaningful',
+    engagement: badgedAttendeeIds.has(ea.attendeeId.toString()) ? 'premium' : 'meaningful',
   }));
 }
 
@@ -204,29 +238,124 @@ export async function upsertAttendees(
 
 export async function countBadgesFromAttendees(
   eventAttendees: IEventAttendee[],
-  badgedUsers: { emails: string[]; badges: string[] }[]
+  badgedUsers: { emails: string[]; badges: string[] }[],
+  assignments: { emails: string[]; attendeeId: string | null }[] = []
 ): Promise<number> {
   if (!eventAttendees?.length || !badgedUsers?.length) return 0;
   const db = await getDb();
   const ids = eventAttendees.map(a => new ObjectId(a.attendeeId));
   const docs = await db.collection<IAttendee>(COLLECTION).find({ _id: { $in: ids } }).toArray();
-  const attendeeEmails = new Set(docs.flatMap(a => a.emails.map(e => e.toLowerCase())));
-  return badgedUsers
-    .filter(u => u.emails.some(e => attendeeEmails.has(e.toLowerCase())))
-    .reduce((sum, u) => sum + u.badges.length, 0);
+  const eventAttendeeIds = new Set(eventAttendees.map(row => row.attendeeId.toString()));
+  const attendeeIdByEmail = new Map<string, string>();
+  for (const attendee of docs) {
+    const attendeeId = attendee._id!.toString();
+    if (!eventAttendeeIds.has(attendeeId)) continue;
+    for (const email of attendee.emails) attendeeIdByEmail.set(email.toLowerCase(), attendeeId);
+  }
+  const assignmentByIdentity = new Map(
+    assignments.map(assignment => [
+      assignment.emails.map(email => email.toLowerCase().trim()).sort().join('|'),
+      assignment.attendeeId,
+    ])
+  );
+  const badgeNamesByAttendeeId = new Map<string, Set<string>>();
+  for (const user of badgedUsers) {
+    const identityKey = user.emails.map(email => email.toLowerCase().trim()).sort().join('|');
+    const hasAssignment = assignmentByIdentity.has(identityKey);
+    const assignedAttendeeId = assignmentByIdentity.get(identityKey);
+    const matchingAttendeeIds = hasAssignment
+      ? (assignedAttendeeId && eventAttendeeIds.has(assignedAttendeeId) ? [assignedAttendeeId] : [])
+      : [...new Set(user.emails
+        .map(email => attendeeIdByEmail.get(email.toLowerCase()))
+        .filter((attendeeId): attendeeId is string => !!attendeeId))];
+
+    for (const attendeeId of matchingAttendeeIds) {
+      const badges = badgeNamesByAttendeeId.get(attendeeId) ?? new Set<string>();
+      for (const badge of user.badges) badges.add(badge);
+      badgeNamesByAttendeeId.set(attendeeId, badges);
+    }
+  }
+
+  // Count distinct badge types per attendee. Email collisions are deduped until
+  // a reviewer explicitly assigns each earner identity to a roster attendee.
+  return [...badgeNamesByAttendeeId.values()].reduce((sum, badges) => sum + badges.size, 0);
 }
 
 // Unique attendees who earned ≥1 badge. Uses email intersection — independent
 // of engagement tier so virtual-Zoom-premium attendees who never earned a badge
 // don't get counted.
+export async function getEventAttendeeOptions(
+  eventAttendees: IEventAttendee[]
+): Promise<{ attendeeId: string; name: string; email: string }[]> {
+  if (!eventAttendees?.length) return [];
+  const db = await getDb();
+  const ids = eventAttendees.map(row => new ObjectId(row.attendeeId));
+  const docs = await db.collection<IAttendee>(COLLECTION).find({ _id: { $in: ids } }).toArray();
+  return docs.map(attendee => ({ attendeeId: attendee._id!.toString(), name: attendee.name, email: attendee.emails[0] ?? '' }));
+}
+
+export async function getBadgeDuplicateReviewGroups(
+  eventAttendees: IEventAttendee[],
+  badgedUsers: { name: string; emails: string[]; badges: string[] }[],
+  assignments: { emails: string[]; attendeeId: string | null }[] = []
+): Promise<IBadgeDuplicateReviewGroup[]> {
+  if (!eventAttendees?.length || !badgedUsers?.length) return [];
+  const db = await getDb();
+  const ids = eventAttendees.map(row => new ObjectId(row.attendeeId));
+  const docs = await db.collection<IAttendee>(COLLECTION).find({ _id: { $in: ids } }).toArray();
+  const attendeeByEmail = new Map<string, IAttendee>();
+  for (const attendee of docs) {
+    for (const email of attendee.emails) attendeeByEmail.set(email.toLowerCase(), attendee);
+  }
+  const assignmentByIdentity = new Map(assignments.map(a => [a.emails.map(e => e.toLowerCase().trim()).sort().join('|'), a.attendeeId]));
+  const earnersByAttendee = new Map<string, { attendee: IAttendee; earners: { name: string; emails: string[]; badges: string[] }[] }>();
+  for (const user of badgedUsers) {
+    const identityKey = user.emails.map(email => email.toLowerCase().trim()).sort().join('|');
+    if (assignmentByIdentity.has(identityKey)) continue;
+    const matched = [...new Set(user.emails.map(email => attendeeByEmail.get(email.toLowerCase())).filter((a): a is IAttendee => !!a))];
+    for (const attendee of matched) {
+      const attendeeId = attendee._id!.toString();
+      const group = earnersByAttendee.get(attendeeId) ?? { attendee, earners: [] };
+      group.earners.push(user);
+      earnersByAttendee.set(attendeeId, group);
+    }
+  }
+  return [...earnersByAttendee.values()]
+    .filter(group => group.earners.length > 1)
+    .map(({ attendee, earners }) => ({
+      attendeeId: attendee._id!.toString(),
+      attendeeName: attendee.name,
+      earners,
+    }));
+}
+
 export async function countAttendeesWithBadges(
   eventAttendees: IEventAttendee[],
-  badgedUsers: { emails: string[] }[]
+  badgedUsers: { emails: string[] }[],
+  assignments: { emails: string[]; attendeeId: string | null }[] = []
 ): Promise<number> {
   if (!eventAttendees?.length || !badgedUsers?.length) return 0;
   const db = await getDb();
   const ids = eventAttendees.map(a => new ObjectId(a.attendeeId));
   const docs = await db.collection<IAttendee>(COLLECTION).find({ _id: { $in: ids } }).toArray();
-  const badgedEmails = new Set(badgedUsers.flatMap(u => u.emails.map(e => e.toLowerCase())));
-  return docs.filter(a => a.emails.some(e => badgedEmails.has(e.toLowerCase()))).length;
+  const eventIds = new Set(eventAttendees.map(row => row.attendeeId.toString()));
+  const attendeeIdByEmail = new Map<string, string>();
+  for (const attendee of docs) {
+    for (const email of attendee.emails) attendeeIdByEmail.set(email.toLowerCase(), attendee._id!.toString());
+  }
+  const assignmentByIdentity = new Map(assignments.map(a => [a.emails.map(e => e.toLowerCase().trim()).sort().join('|'), a.attendeeId]));
+  const matchedAttendees = new Set<string>();
+  for (const user of badgedUsers) {
+    const key = user.emails.map(email => email.toLowerCase().trim()).sort().join('|');
+    const assignedId = assignmentByIdentity.get(key);
+    if (assignmentByIdentity.has(key)) {
+      if (assignedId && eventIds.has(assignedId)) matchedAttendees.add(assignedId);
+      continue;
+    }
+    for (const email of user.emails) {
+      const attendeeId = attendeeIdByEmail.get(email.toLowerCase());
+      if (attendeeId) matchedAttendees.add(attendeeId);
+    }
+  }
+  return matchedAttendees.size;
 }

@@ -37,9 +37,10 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     // When badgedUsers changes, recalculate engagement levels
     if ('badgedUsers' in body && event.eventAttendees?.length) {
       const badgedUsers = event.badgedUsers ?? [];
-      const updatedAttendees = await recalculateEngagementFromBadges(event.eventAttendees, badgedUsers);
+      const assignments = event.badgeEarnerAssignments ?? [];
+      const updatedAttendees = await recalculateEngagementFromBadges(event.eventAttendees, badgedUsers, assignments);
       const badgedAttendees = updatedAttendees.filter(a => a.engagement === 'premium').length;
-      const badgesByAttendees = await countBadgesFromAttendees(event.eventAttendees ?? [], event.badgedUsers ?? []);
+      const badgesByAttendees = await countBadgesFromAttendees(event.eventAttendees ?? [], event.badgedUsers ?? [], assignments);
       event = await updateEvent(id, {
         eventAttendees: updatedAttendees,
         'report.attendees.badgedAttendees': badgedAttendees,

@@ -48,6 +48,19 @@ export interface IRejectedMatch {
   earnerEmail: string;
 }
 
+// Event-scoped human attribution for a badge earner identity. `null` means the
+// person is confirmed not to be on this event's attendee roster.
+export interface IBadgeEarnerAssignment {
+  emails: string[];
+  attendeeId: string | null;
+}
+
+export interface IBadgeDuplicateReviewGroup {
+  attendeeId: string;
+  attendeeName: string;
+  earners: { name: string; emails: string[]; badges: string[]; assignedAttendeeId?: string; hasAssignment?: boolean }[];
+}
+
 export interface IEvent{
   _id?: ObjectId;
   name: string;
@@ -125,8 +138,12 @@ export interface IEvent{
   zoomStats?: IZoomStats;
   /** Badge earners whose name fuzzy-matched an attendee (60–84%). Awaiting manual review. */
   possibleMatches?: IPossibleMatch[];
+  /** Different earner identities sharing attendee emails; human review required. */
+  badgeDuplicateReviewGroups?: IBadgeDuplicateReviewGroup[];
   /** Badge earners with no attendee match. Earned via shared link, not confirmed attendees. */
   unlinkedEarners?: IUnlinkedEarner[];
   /** (earner email → attendee) pairs the user rejected; never re-suggested as possible matches. */
   rejectedMatches?: IRejectedMatch[];
+  /** Human-reviewed per-event attribution for earners whose emails collide on one attendee. */
+  badgeEarnerAssignments?: IBadgeEarnerAssignment[];
 }

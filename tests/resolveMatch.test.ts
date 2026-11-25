@@ -114,6 +114,19 @@ describe('Resolve possible badge-earner match', () => {
     expect(attendee!.emails).not.toContain(EARNER_EMAIL);
   });
 
+  it('stores human-reviewed earner assignments scoped to this event', async () => {
+    const db = await getDb();
+    await db.collection('events').updateOne(
+      { _id: new ObjectId(eventId) },
+      { $set: { badgedUsers: [{ name: 'Chris O', emails: [EARNER_EMAIL], badges: ['Indexing'] }] } }
+    );
+    const res = await resolve({ assignments: [{ emails: [EARNER_EMAIL], attendeeId: attendeeId.toString() }] });
+    expect(res.status).toBe(200);
+
+    const event = await db.collection('events').findOne({ _id: new ObjectId(eventId) });
+    expect(event!.badgeEarnerAssignments).toEqual([{ emails: [EARNER_EMAIL], attendeeId: attendeeId.toString() }]);
+  });
+
   it('rejects an invalid action', async () => {
     const res = await resolve({ attendeeId: attendeeId.toString(), badgedUserEmails: [EARNER_EMAIL], action: 'maybe' });
     expect(res.status).toBe(400);
