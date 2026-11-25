@@ -300,6 +300,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       console.log(`[import-attendees] Saving event (${eventAttendees.length} attendees, total=${total})...`);
       await updateEvent(id, {
         eventAttendees,
+        attendeeListImported: true,
         zoomStats,
         report: {
           ...event.report,
@@ -428,6 +429,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
     await updateEvent(id, {
       eventAttendees,
+      attendeeListImported: true,
       report: {
         ...event.report,
         attendees: { ...event.report?.attendees, total },

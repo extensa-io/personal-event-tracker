@@ -11,7 +11,6 @@ interface EventCardProps {
     _id: string;
     name: string;
     type: string;
-    status: string;
     location: { virtual?: boolean; city: string; country: string; region: string };
     period: { date: string; fiscalYear: string; quarter: string };
     report?: {
@@ -19,25 +18,14 @@ interface EventCardProps {
       attendees?: { total?: number; badgedAttendees?: number; totalBadges?: number };
     };
     sessions?: unknown[];
+    noAttendeeList?: boolean;
+    needsMatchReview?: boolean;
   };
   userRole?: UserRole;
 }
 
 export function EventCard({ event, userRole }: EventCardProps) {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
-
-  const getStatusStyles = (status: string) => {
-    switch (status) {
-      case 'Scheduled':
-        return 'bg-blue-100 text-blue-700';
-      case 'In Progress':
-        return 'bg-amber-100 text-amber-700';
-      case 'Completed':
-        return 'bg-green-100 text-green-700';
-      default:
-        return 'bg-gray-100 text-gray-700';
-    }
-  };
 
   return (
     <>
@@ -50,9 +38,16 @@ export function EventCard({ event, userRole }: EventCardProps) {
                   {event.name}
                 </h3>
               </Link>
-              <span className={`inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full shrink-0 ${getStatusStyles(event.status)}`}>
-                {event.status}
-              </span>
+              {event.noAttendeeList && (
+                <span className="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full shrink-0 bg-gray-100 text-gray-700" title="No attendee list; attendance is based on badges">
+                  Badges only
+                </span>
+              )}
+              {event.needsMatchReview && (
+                <span className="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full shrink-0 bg-amber-100 text-amber-800" title="Possible badge-earner matches need review">
+                  Match review
+                </span>
+              )}
             </div>
             {/* Period info: shown below title on mobile, hidden on sm (shown in the right column) */}
             <div className="flex items-center gap-2 sm:hidden mb-1">

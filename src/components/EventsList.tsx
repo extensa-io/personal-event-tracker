@@ -40,11 +40,13 @@ export function EventsList({ events, userRole }: EventsListProps) {
             _id: event._id.toString(),
             name: event.name,
             type: event.type,
-            status: event.status,
             location: event.location,
             period: event.period,
             report: { ...event.report, attendees: { ...event.report?.attendees, total: totalAttendees(event) } },
             sessions: event.sessions,
+            noAttendeeList: event.attendeeListImported === false ||
+              (!event.attendeeListImported && !event.zoomStats && !event.eventAttendees?.length),
+            needsMatchReview: (event.possibleMatches?.length ?? 0) > 0,
           }}
           userRole={userRole}
         />

@@ -65,6 +65,36 @@ describe('Resolve possible badge-earner match', () => {
     expect(attendee!.emails).toContain(EARNER_EMAIL);
   });
 
+  it('applies multiple decisions together', async () => {
+    const db = await getDb();
+    const secondAttendee = await db.collection('attendees').insertOne({
+      name: 'Chris Ooi 2', emails: ['second@example.com'], company: '', jobTitle: '',
+    });
+    await db.collection('events').updateOne(
+      { _id: new ObjectId(eventId) },
+      { $push: { possibleMatches: {
+        badgedUserName: 'Chris O',
+        badgedUserEmails: ['second-earner@example.com'],
+        badges: ['Another Badge'],
+        attendeeId: secondAttendee.insertedId.toString(),
+        attendeeName: 'Chris Ooi 2',
+        attendeeEmail: 'second@example.com',
+        confidence: 70,
+      } } } as never
+    );
+
+    const res = await resolve({ resolutions: [
+      { attendeeId: attendeeId.toString(), badgedUserEmails: [EARNER_EMAIL], action: 'reject' },
+      { attendeeId: secondAttendee.insertedId.toString(), badgedUserEmails: ['second-earner@example.com'], action: 'reject' },
+    ] });
+    expect(res.status).toBe(200);
+
+    const event = await db.collection('events').findOne({ _id: new ObjectId(eventId) });
+    expect(event!.rejectedMatches).toHaveLength(2);
+    expect(event!.possibleMatches).toEqual([]);
+    expect(event!.unlinkedEarners).toHaveLength(2);
+  });
+
   it('reject records the (earner → attendee) pair as rejected', async () => {
     const res = await resolve({ attendeeId: attendeeId.toString(), badgedUserEmails: [EARNER_EMAIL], action: 'reject' });
     expect(res.status).toBe(200);
@@ -72,6 +102,12 @@ describe('Resolve possible badge-earner match', () => {
     const db = await getDb();
     const event = await db.collection('events').findOne({ _id: new ObjectId(eventId) });
     expect(event!.rejectedMatches).toEqual([{ attendeeId: attendeeId.toString(), earnerEmail: EARNER_EMAIL }]);
+    expect(event!.possibleMatches).toEqual([]);
+    expect(event!.unlinkedEarners).toEqual([{
+      name: 'Chris O',
+      emails: [EARNER_EMAIL],
+      badges: ['Building RAG Apps Using MongoDB'],
+    }]);
 
     // The attendee must NOT have gained the earner email on reject.
     const attendee = await db.collection('attendees').findOne({ _id: attendeeId });

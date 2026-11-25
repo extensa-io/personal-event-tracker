@@ -30,6 +30,7 @@ const SOURCE = {
     },
   ],
   eventAttendees: [{ attendeeId: 'a1', engagement: 'premium' }],
+  attendeeListImported: true,
   badgedUsers: [{ name: 'Ana', emails: ['ana@example.com'], badges: ['Data Modeling'] }],
   zoomStats: { totalParticipants: 140 },
   possibleMatches: [{ attendeeName: 'Ana', confidence: 72 }],
@@ -55,6 +56,7 @@ describe('stripPerEventData', () => {
     const copy = stripPerEventData(SOURCE);
 
     expect(copy).not.toHaveProperty('eventAttendees');
+    expect(copy).not.toHaveProperty('attendeeListImported');
     expect(copy).not.toHaveProperty('badgedUsers');
     expect(copy).not.toHaveProperty('zoomStats');
     expect(copy).not.toHaveProperty('possibleMatches');

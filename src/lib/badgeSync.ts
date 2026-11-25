@@ -106,7 +106,8 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
   // so these synthetic entries are non-sticky.
   // `total` no longer needs a flag here — resolveAttendeeTotal derives it from
   // the resulting roster either way.
-  if (!event.eventAttendees?.length && badgedUsers.length > 0) {
+  const materializingBadgeOnlyAttendees = !event.attendeeListImported && !event.eventAttendees?.length && badgedUsers.length > 0;
+  if (materializingBadgeOnlyAttendees) {
     const synthetic: IEventAttendee[] = [];
     for (const bu of badgedUsers) {
       const email = bu.emails.find(e => !isMongoDBEmail(e));
@@ -169,6 +170,7 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
     sessions: updatedSessions,
     badgedUsers,
     ...(updatedEventAttendees !== event.eventAttendees ? { eventAttendees: updatedEventAttendees } : {}),
+    ...(materializingBadgeOnlyAttendees ? { attendeeListImported: false } : {}),
     possibleMatches,
     unlinkedEarners,
     report: {

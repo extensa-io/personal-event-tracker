@@ -119,6 +119,8 @@ export interface IEvent{
   }];
   sessions: [ISession];
   eventAttendees?: IEventAttendee[];
+  /** Explicitly records that a roster was imported; distinguishes it from badge-sync synthetic attendees. */
+  attendeeListImported?: boolean;
   badgedUsers?: { name: string; emails: string[]; badges: string[] }[];
   zoomStats?: IZoomStats;
   /** Badge earners whose name fuzzy-matched an attendee (60–84%). Awaiting manual review. */
