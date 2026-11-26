@@ -1,6 +1,7 @@
 import { getDb } from '@/lib/db';
 import { applyPresenterFilter } from '@/lib/report-scope';
 import type { IEvent } from '@/server/models/event';
+import type { IEnablementPlan } from '@/server/models/enablementPlan';
 
 export interface PresentedCounts {
   timesPresented: number;
@@ -42,6 +43,7 @@ export interface EventStats {
     totalBadges: number;
   };
   eventCount: number;
+  enablementPlanCount: number;
   presented: PresentedCounts;
   presentedByRegion: (PresentedCounts & { region: string })[];
   presenterStats: PresenterStats[];
@@ -85,12 +87,17 @@ export async function getEventStats(
         totalBadges: 0,
       },
       eventCount: 0,
+      enablementPlanCount: 0,
       presented: emptyPresentedCounts(),
       presentedByRegion: [],
       presenterStats: [],
       ...(presenterFilter ? { sessionDetails: [], selectedPresenter: presenterFilter } : {}),
     };
   }
+
+  // Count each plan once if any of its events survives all selected filters.
+  const enablementPlanCount = await db.collection<IEnablementPlan>('enablementPlans')
+    .countDocuments({ eventIds: { $in: events.map(event => event._id) } });
 
   // Calculate averages and sums
   let totalNps = 0;
@@ -237,6 +244,7 @@ export async function getEventStats(
       totalBadges,
     },
     eventCount: events.length,
+    enablementPlanCount,
     presented,
     presentedByRegion: Array.from(regionMap, ([region, counts]) => ({ region, ...counts }))
       .sort((a, b) => a.region.localeCompare(b.region)),

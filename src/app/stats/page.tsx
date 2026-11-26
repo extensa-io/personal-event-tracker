@@ -28,7 +28,7 @@ async function StatsContent({ fy, quarter, presenter }: { fy: string; quarter: s
       <div className="bg-white rounded-xl p-6 border border-gray-100">
         <h2 className="text-lg font-semibold text-mongodb-evergreen mb-2">Summary</h2>
         <p className="text-sm text-mongodb-slate">
-          Statistics for <span className="font-medium text-mongodb-evergreen">{stats.eventCount}</span> event{stats.eventCount !== 1 ? 's' : ''} in {fy} {quarter !== 'All' ? quarter : ''}
+          Statistics for <span className="font-medium text-mongodb-evergreen">{stats.eventCount}</span> event{stats.eventCount !== 1 ? 's' : ''} (<span className="font-medium text-mongodb-evergreen">{stats.enablementPlanCount}</span> enablement plan{stats.enablementPlanCount !== 1 ? 's' : ''}) in {fy}{quarter !== 'All' ? ` ${quarter}` : ''}
           {stats.selectedPresenter && <> with sessions by <span className="font-medium text-mongodb-evergreen">{stats.selectedPresenter}</span></>}
         </p>
         {stats.selectedPresenter && (

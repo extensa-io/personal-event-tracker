@@ -27,7 +27,7 @@ describe('stats presenter filters', () => {
       { _id: alice, name: 'Alice', emails: ['alice@example.com', 'alice.alt@example.com'] },
       { _id: bob, name: 'Bob', emails: ['bob@example.com'] },
     ]);
-    await db.collection('events').insertMany([
+    const { insertedIds } = await db.collection('events').insertMany([
       {
         name: 'Mixed presenters',
         location: { virtual: false, region: 'AMER' },
@@ -65,6 +65,13 @@ describe('stats presenter filters', () => {
         sessions: [session(selected, 'A', 90)],
       },
     ]);
+    await db.collection('enablementPlans').insertMany([
+      { name: 'Spans quarters', eventIds: [insertedIds[0], insertedIds[1]] },
+      { name: 'Q2 only', eventIds: [insertedIds[1]] },
+      { name: 'Other presenter', eventIds: [insertedIds[2]] },
+      { name: 'Other fiscal year', eventIds: [insertedIds[3]] },
+      { name: 'Empty plan', eventIds: [] },
+    ]);
   });
 
   it('scopes every card to matching events and badge earners to selected sessions', async () => {
@@ -72,6 +79,7 @@ describe('stats presenter filters', () => {
     expect(stats).toMatchObject({
       selectedPresenter: selected,
       eventCount: 2,
+      enablementPlanCount: 2,
       nps: 70,
       csat: 80,
       betterEquipped: 80,
@@ -94,7 +102,7 @@ describe('stats presenter filters', () => {
   it('intersects fiscal year, quarter and presenter filters', async () => {
     const stats = await getEventStats('FY27', 'Q1', selected);
     expect(stats).toMatchObject({
-      eventCount: 1, nps: 80, csat: 90, betterEquipped: 85,
+      eventCount: 1, enablementPlanCount: 1, nps: 80, csat: 90, betterEquipped: 85,
       attendees: { total: 100, badgedAttendees: 1, totalBadges: 2 },
       sessionDetails: [{ presentationName: 'Vector Search', timesPresented: 2, inPerson: 2, virtual: 0 }],
       presented: { timesPresented: 2, inPerson: 2, virtual: 0 },
@@ -105,7 +113,7 @@ describe('stats presenter filters', () => {
   it('returns zero cards and empty tables when the presenter has no matching sessions', async () => {
     const stats = await getEventStats('FY27', 'Q1', 'No matching presenter');
     expect(stats).toEqual({
-      eventCount: 0, nps: 0, csat: 0, betterEquipped: 0,
+      eventCount: 0, enablementPlanCount: 0, nps: 0, csat: 0, betterEquipped: 0,
       attendees: { total: 0, badgedAttendees: 0, totalBadges: 0 },
       selectedPresenter: 'No matching presenter', sessionDetails: [], presenterStats: [],
       presented: { timesPresented: 0, inPerson: 0, virtual: 0 }, presentedByRegion: [],
@@ -116,7 +124,7 @@ describe('stats presenter filters', () => {
     const all = await getEventStats('FY27', 'All', 'All');
     expect(all).toEqual(await getEventStats('FY27'));
     expect(all).toMatchObject({
-      eventCount: 3, nps: 50, csat: 60, betterEquipped: 63,
+      eventCount: 3, enablementPlanCount: 3, nps: 50, csat: 60, betterEquipped: 63,
       attendees: { total: 620, badgedAttendees: 8, totalBadges: 10 },
       presented: { timesPresented: 5, inPerson: 3, virtual: 2 },
       presentedByRegion: [
@@ -138,7 +146,7 @@ describe('stats presenter filters', () => {
     });
     const stats = await getEventStats('FY27', 'Q3', selected);
     expect(stats).toMatchObject({
-      eventCount: 1, nps: 0, csat: 0, betterEquipped: 0,
+      eventCount: 1, enablementPlanCount: 0, nps: 0, csat: 0, betterEquipped: 0,
       attendees: { total: 15, badgedAttendees: 0, totalBadges: 0 },
       sessionDetails: [{ presentationName: 'No badge', timesPresented: 1, inPerson: 1, virtual: 0 }],
       presentedByRegion: [{ region: 'Unknown', timesPresented: 1, inPerson: 1, virtual: 0 }],
