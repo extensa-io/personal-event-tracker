@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { ObjectId } from 'mongodb';
 import { readFileSync } from 'node:fs';
 import { getDb } from '@/lib/db';
+import { upsertAttendees } from '@/server/repositories/attendeeRepository';
 import { createTestApiKey, createMockRequest, authHeader } from './helpers';
 import { POST } from '@/app/api/events/[id]/import-attendees/route';
 import { EventType, EventStatus, Region } from '@/server/models/enums';
@@ -60,6 +61,25 @@ describe('Import Attendees (CSV)', () => {
     const event = await db.collection('events').findOne({ _id: new ObjectId(eventId) });
     return event!.eventAttendees as Array<{ attendeeId: ObjectId; engagement: string }>;
   }
+
+  it('preserves input order and richer duplicate profiles in concurrent upserts', async () => {
+    const input = (name: string, email: string, company = '') => ({ name, email, company, jobTitle: '' });
+    const ids = await upsertAttendees([
+      input('Alice', 'alice@test.com'), input('Bob', 'bob@test.com'),
+      input('Skip', ''), input('Staff', 'staff@mongodb.com'),
+      input('Alice Example', ' ALICE@test.com ', 'Example Inc'),
+      input('Al', 'alice@test.com', 'Ex'),
+    ]);
+    expect(ids).toHaveLength(4);
+    expect(ids[0].equals(ids[2])).toBe(true);
+    expect(ids[0].equals(ids[3])).toBe(true);
+    const db = await getDb();
+    expect(await db.collection('attendees').findOne({ _id: ids[0] })).toMatchObject({
+      name: 'Alice Example', company: 'Example Inc',
+    });
+    expect(await db.collection('attendees').findOne({ _id: ids[1] })).toMatchObject({ name: 'Bob' });
+    expect(await db.collection('attendees').countDocuments()).toBe(2);
+  });
 
   it('only imports checked-in attendees', async () => {
     const csv = makeCSV([
@@ -217,6 +237,53 @@ describe('Import Attendees (CSV)', () => {
     expect(await getEventAttendees()).toHaveLength(341);
     const event = await db.collection('events').findOne({ _id: new ObjectId(eventId) });
     expect(event!.report.attendees.total).toBe(applied.premium + applied.meaningful);
+  });
+
+  it('imports the large LATAM QoS export and preserves tiers on reimport', async () => {
+    const db = await getDb();
+    await db.collection('events').updateOne({ _id: new ObjectId(eventId) }, { $set: {
+      duration: { hours: 2, minutes: 0 }, 'location.virtual': true,
+    } });
+    const csvContent = readFileSync('assets/UserQos_996_9012_6301.csv', 'utf8');
+    const previewRes = await postBody({ csvContent });
+    expect(previewRes.status).toBe(200);
+    const preview = await previewRes.json();
+    expect(preview.kind).toBe('zoom');
+    expect(preview.zoom.totalParticipants).toBe(1819);
+    expect(preview.zoom.analyzedParticipants).toBe(1316);
+    expect(await getEventAttendees()).toBeUndefined();
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const applyRes = await postBody({ csvContent, confirm: true });
+      expect(applyRes.status).toBe(200);
+      const applied = await applyRes.json();
+      expect(applied.applied).toBe(true);
+      expect(applied.premium).toBe(preview.zoom.premium);
+      expect(applied.meaningful).toBe(preview.zoom.meaningful);
+      expect(applied.low).toBe(preview.zoom.low);
+      expect(await getEventAttendees()).toHaveLength(preview.zoom.analyzedParticipants);
+      const event = await db.collection('events').findOne({ _id: new ObjectId(eventId) });
+      expect(event!.report.attendees.total).toBe(applied.premium + applied.meaningful);
+    }
+    expect(await db.collection('attendees').countDocuments()).toBe(preview.zoom.analyzedParticipants);
+  });
+
+  it('keeps Zoom tiers aligned when a participant has no email', async () => {
+    const csvContent = [
+      'Name,Email,Join Time,Leave Time',
+      'Anonymous,,10:00 AM,11:00 AM',
+      'Bob,bob@test.com,10:00 AM,10:20 AM',
+      'Alice,alice@test.com,10:00 AM,11:00 AM',
+    ].join('\n');
+    const response = await postBody({ csvContent, confirm: true });
+    expect(response.status).toBe(200);
+    const applied = await response.json();
+    expect(applied.premium).toBe(1);
+    expect(applied.low).toBe(1);
+    const db = await getDb();
+    const bob = await db.collection('attendees').findOne({ emails: 'bob@test.com' });
+    const rows = await getEventAttendees();
+    expect(rows.find(row => row.attendeeId.equals(bob!._id))?.engagement).toBe('low');
   });
 
   it('rejects malformed Zoom timestamps without writing', async () => {

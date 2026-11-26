@@ -170,9 +170,9 @@ function parseZoomParticipantsCsv(lines: string[]): { participants: ZoomParticip
 
 // ─── Route handler ────────────────────────────────────────────────────────────
 
-// The guest-list analyse phase calls Claude; give the function room beyond the
-// 10s Vercel default so a slow model response returns JSON instead of a 504.
-export const maxDuration = 60;
+// Large Zoom imports include attendee writes, badge sync and plan cascades.
+// Allow time for those network operations as well as guest-list AI mapping.
+export const maxDuration = 300;
 
 export async function POST(request: NextRequest, { params }: RouteParams) {
   return withAuthorization(request, Permissions.UPDATE, async () => {
@@ -232,7 +232,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       }
       console.log(`[import-attendees] Analysis: total=${analysis.totalParticipants}, premium=${analysis.premiumEngagement}, meaningful=${analysis.meaningfulEngagement}, rate=${analysis.attendanceRate}%`);
 
-      const filteredAttendees = analysis.attendees.filter(a => !isMongoDBEmail(a.email));
+      // The repository skips identities without email. Filter them here too
+      // so returned IDs stay aligned with the Zoom engagement tiers.
+      const filteredAttendees = analysis.attendees.filter(a => a.email.trim() && !isMongoDBEmail(a.email));
       console.log(`[import-attendees] After MongoDB filter: ${filteredAttendees.length} / ${analysis.attendees.length}`);
 
       // ── Phase 1: return a preview of the computed engagement (no DB write) ──

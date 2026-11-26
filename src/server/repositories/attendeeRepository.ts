@@ -226,13 +226,28 @@ export function toTitleCase(name: string): string {
 export async function upsertAttendees(
   inputs: UpsertAttendeeInput[]
 ): Promise<ObjectId[]> {
-  const ids: ObjectId[] = [];
-  for (const input of inputs) {
-    if (!input.email?.trim()) continue;
-    if (isMongoDBEmail(input.email)) continue;
-    const id = await upsertAttendee(input);
-    ids.push(id);
-  }
+  const eligible = inputs.filter(input => input.email?.trim() && !isMongoDBEmail(input.email));
+  const ids: ObjectId[] = new Array(eligible.length);
+  // Process different addresses concurrently, but keep repeated rows for the
+  // same address sequential so richer profile updates are not overwritten.
+  // Bound concurrency rather than opening thousands of DB operations at once.
+  const groups = new Map<string, { input: UpsertAttendeeInput; index: number }[]>();
+  eligible.forEach((input, index) => {
+    const email = input.email.toLowerCase().trim();
+    const group = groups.get(email) ?? [];
+    group.push({ input, index });
+    groups.set(email, group);
+  });
+  const queue = [...groups.values()];
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(20, queue.length) }, async () => {
+    while (next < queue.length) {
+      const group = queue[next++];
+      for (const { input, index } of group) {
+        ids[index] = await upsertAttendee(input);
+      }
+    }
+  }));
   return ids;
 }
 

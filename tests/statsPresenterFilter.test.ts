@@ -86,9 +86,10 @@ describe('stats presenter filters', () => {
       attendees: { total: 120, badgedAttendees: 2, totalBadges: 3 },
       sessionDetails: [{ presentationName: 'Vector Search', timesPresented: 3, inPerson: 2, virtual: 1 }],
       presented: { timesPresented: 3, inPerson: 2, virtual: 1 },
-      presentedByRegion: [
-        { region: 'AMER', timesPresented: 2, inPerson: 2, virtual: 0 },
-        { region: 'LATAM', timesPresented: 1, inPerson: 0, virtual: 1 },
+      eventTotals: { total: 2, inPerson: 1, virtual: 1 },
+      eventsByRegion: [
+        { region: 'AMER', total: 1, inPerson: 1, virtual: 0 },
+        { region: 'LATAM', total: 1, inPerson: 0, virtual: 1 },
       ],
     });
     // Repeated sessions do not double-count event attendance or earners.
@@ -106,7 +107,8 @@ describe('stats presenter filters', () => {
       attendees: { total: 100, badgedAttendees: 1, totalBadges: 2 },
       sessionDetails: [{ presentationName: 'Vector Search', timesPresented: 2, inPerson: 2, virtual: 0 }],
       presented: { timesPresented: 2, inPerson: 2, virtual: 0 },
-      presentedByRegion: [{ region: 'AMER', timesPresented: 2, inPerson: 2, virtual: 0 }],
+      eventTotals: { total: 1, inPerson: 1, virtual: 0 },
+      eventsByRegion: [{ region: 'AMER', total: 1, inPerson: 1, virtual: 0 }],
     });
   });
 
@@ -116,7 +118,8 @@ describe('stats presenter filters', () => {
       eventCount: 0, enablementPlanCount: 0, nps: 0, csat: 0, betterEquipped: 0,
       attendees: { total: 0, badgedAttendees: 0, totalBadges: 0 },
       selectedPresenter: 'No matching presenter', sessionDetails: [], presenterStats: [],
-      presented: { timesPresented: 0, inPerson: 0, virtual: 0 }, presentedByRegion: [],
+      presented: { timesPresented: 0, inPerson: 0, virtual: 0 },
+      eventTotals: { total: 0, inPerson: 0, virtual: 0 }, eventsByRegion: [],
     });
   });
 
@@ -127,10 +130,11 @@ describe('stats presenter filters', () => {
       eventCount: 3, enablementPlanCount: 3, nps: 50, csat: 60, betterEquipped: 63,
       attendees: { total: 620, badgedAttendees: 8, totalBadges: 10 },
       presented: { timesPresented: 5, inPerson: 3, virtual: 2 },
-      presentedByRegion: [
-        { region: 'AMER', timesPresented: 3, inPerson: 3, virtual: 0 },
-        { region: 'EMEA', timesPresented: 1, inPerson: 0, virtual: 1 },
-        { region: 'LATAM', timesPresented: 1, inPerson: 0, virtual: 1 },
+      eventTotals: { total: 3, inPerson: 1, virtual: 2 },
+      eventsByRegion: [
+        { region: 'AMER', total: 1, inPerson: 1, virtual: 0 },
+        { region: 'EMEA', total: 1, inPerson: 0, virtual: 1 },
+        { region: 'LATAM', total: 1, inPerson: 0, virtual: 1 },
       ],
     });
     expect(all.selectedPresenter).toBeUndefined();
@@ -149,7 +153,7 @@ describe('stats presenter filters', () => {
       eventCount: 1, enablementPlanCount: 0, nps: 0, csat: 0, betterEquipped: 0,
       attendees: { total: 15, badgedAttendees: 0, totalBadges: 0 },
       sessionDetails: [{ presentationName: 'No badge', timesPresented: 1, inPerson: 1, virtual: 0 }],
-      presentedByRegion: [{ region: 'Unknown', timesPresented: 1, inPerson: 1, virtual: 0 }],
+      eventsByRegion: [{ region: 'Unknown', total: 1, inPerson: 1, virtual: 0 }],
     });
   });
 });

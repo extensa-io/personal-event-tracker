@@ -18,6 +18,12 @@ function addPresented(counts: PresentedCounts, isVirtual: boolean, amount = 1) {
   counts[isVirtual ? 'virtual' : 'inPerson'] += amount;
 }
 
+export interface EventCounts {
+  total: number;
+  inPerson: number;
+  virtual: number;
+}
+
 export interface PresenterStats {
   name: string;
   role: string;
@@ -45,7 +51,8 @@ export interface EventStats {
   eventCount: number;
   enablementPlanCount: number;
   presented: PresentedCounts;
-  presentedByRegion: (PresentedCounts & { region: string })[];
+  eventTotals: EventCounts;
+  eventsByRegion: (EventCounts & { region: string })[];
   presenterStats: PresenterStats[];
   sessionDetails?: SessionDetail[];
   selectedPresenter?: string;
@@ -89,7 +96,8 @@ export async function getEventStats(
       eventCount: 0,
       enablementPlanCount: 0,
       presented: emptyPresentedCounts(),
-      presentedByRegion: [],
+      eventTotals: { total: 0, inPerson: 0, virtual: 0 },
+      eventsByRegion: [],
       presenterStats: [],
       ...(presenterFilter ? { sessionDetails: [], selectedPresenter: presenterFilter } : {}),
     };
@@ -123,15 +131,19 @@ export async function getEventStats(
 
   const sessionCountByPresentation = new Map<string, PresentedCounts>();
   const presented = emptyPresentedCounts();
-  const regionMap = new Map<string, PresentedCounts>();
+  const eventTotals: EventCounts = { total: 0, inPerson: 0, virtual: 0 };
+  const regionMap = new Map<string, EventCounts>();
 
   for (const event of events) {
     const report = event.report;
     const isVirtual = event.location?.virtual === true;
     const region = event.location?.region || 'Unknown';
-    const regionCounts = regionMap.get(region) || emptyPresentedCounts();
+    const regionCounts = regionMap.get(region) || { total: 0, inPerson: 0, virtual: 0 };
     addPresented(presented, isVirtual, event.sessionCount);
-    addPresented(regionCounts, isVirtual, event.sessionCount);
+    eventTotals.total++;
+    eventTotals[isVirtual ? 'virtual' : 'inPerson']++;
+    regionCounts.total++;
+    regionCounts[isVirtual ? 'virtual' : 'inPerson']++;
     regionMap.set(region, regionCounts);
 
     if (report) {
@@ -246,7 +258,8 @@ export async function getEventStats(
     eventCount: events.length,
     enablementPlanCount,
     presented,
-    presentedByRegion: Array.from(regionMap, ([region, counts]) => ({ region, ...counts }))
+    eventTotals,
+    eventsByRegion: Array.from(regionMap, ([region, counts]) => ({ region, ...counts }))
       .sort((a, b) => a.region.localeCompare(b.region)),
     presenterStats,
     ...(presenterFilter
