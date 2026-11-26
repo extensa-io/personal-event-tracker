@@ -1,11 +1,22 @@
 import { Suspense } from 'react';
 import { getCurrentFiscalYear, getFiscalYearOptions } from '@/lib/fiscal-year';
 import { FiltersDropdown } from '@/components/FiltersDropdown';
-import { getEventStats } from '@/lib/stats';
+import { getEventStats, type PresentedCounts } from '@/lib/stats';
 import { findAllPresenters } from '@/server/repositories/presenterRepository';
 
 interface PageProps {
   searchParams: Promise<{ fy?: string; q?: string; presenter?: string }>;
+}
+
+function PresentedCount({ counts }: { counts: PresentedCounts }) {
+  return (
+    <>
+      <div>{counts.timesPresented.toLocaleString()}</div>
+      <div className="text-xs font-normal text-mongodb-slate mt-1 whitespace-nowrap">
+        In Person {counts.inPerson.toLocaleString()} · Virtual {counts.virtual.toLocaleString()}
+      </div>
+    </>
+  );
 }
 
 async function StatsContent({ fy, quarter, presenter }: { fy: string; quarter: string; presenter: string }) {
@@ -129,6 +140,44 @@ async function StatsContent({ fy, quarter, presenter }: { fy: string; quarter: s
         </div>
       </div>
 
+      {/* Presentation totals and regional breakdown */}
+      <div>
+        <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-4">Presented by Region</h2>
+        <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  {['Region', 'Presented', 'In Person', 'Virtual'].map((label, index) => (
+                    <th key={label} scope="col" className={`px-6 py-3 text-xs font-medium text-mongodb-slate uppercase tracking-wider ${index === 0 ? 'text-left' : 'text-right'}`}>
+                      {label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {stats.presentedByRegion.map(counts => (
+                  <tr key={counts.region} className="hover:bg-gray-50 transition-colors">
+                    <th scope="row" className="px-6 py-4 text-left text-sm font-medium text-mongodb-evergreen">{counts.region}</th>
+                    {[counts.timesPresented, counts.inPerson, counts.virtual].map((count, index) => (
+                      <td key={index} className="px-6 py-4 text-right text-sm text-mongodb-evergreen">{count.toLocaleString()}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot className="bg-gray-50">
+                <tr>
+                  <th scope="row" className="px-6 py-3 text-left text-xs font-semibold text-mongodb-slate uppercase tracking-wider">Total</th>
+                  {[stats.presented.timesPresented, stats.presented.inPerson, stats.presented.virtual].map((count, index) => (
+                    <td key={index} className="px-6 py-3 text-right text-sm font-semibold text-mongodb-evergreen">{count.toLocaleString()}</td>
+                  ))}
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      </div>
+
       {/* Session details for a selected presenter */}
       {stats.selectedPresenter && stats.sessionDetails && (
         <div>
@@ -149,7 +198,7 @@ async function StatsContent({ fy, quarter, presenter }: { fy: string; quarter: s
                         Session
                       </th>
                       <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-mongodb-slate uppercase tracking-wider">
-                        Number of Times Presented
+                        Presented
                       </th>
                     </tr>
                   </thead>
@@ -160,7 +209,7 @@ async function StatsContent({ fy, quarter, presenter }: { fy: string; quarter: s
                           {s.presentationName}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-mongodb-evergreen font-medium">
-                          {s.timesPresented.toLocaleString()}
+                          <PresentedCount counts={s} />
                         </td>
                       </tr>
                     ))}
@@ -171,7 +220,7 @@ async function StatsContent({ fy, quarter, presenter }: { fy: string; quarter: s
                         Total
                       </td>
                       <td className="px-6 py-3 text-right text-sm font-semibold text-mongodb-evergreen">
-                        {stats.sessionDetails.reduce((sum, s) => sum + s.timesPresented, 0).toLocaleString()}
+                        <PresentedCount counts={stats.presented} />
                       </td>
                     </tr>
                   </tfoot>
@@ -198,7 +247,7 @@ async function StatsContent({ fy, quarter, presenter }: { fy: string; quarter: s
                       Role
                     </th>
                     <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-mongodb-slate uppercase tracking-wider">
-                      Sessions
+                      Presented
                     </th>
                     <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-mongodb-slate uppercase tracking-wider">
                       Total Attendees
@@ -235,7 +284,7 @@ async function StatsContent({ fy, quarter, presenter }: { fy: string; quarter: s
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-mongodb-evergreen font-medium">
-                        {presenter.sessionCount}
+                        <PresentedCount counts={presenter.presented} />
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-mongodb-evergreen font-medium">
                         {presenter.totalAttendees.toLocaleString()}

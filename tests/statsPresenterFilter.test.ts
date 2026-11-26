@@ -30,6 +30,7 @@ describe('stats presenter filters', () => {
     await db.collection('events').insertMany([
       {
         name: 'Mixed presenters',
+        location: { virtual: false, region: 'AMER' },
         period: { fiscalYear: 'FY27', quarter: 'Q1' },
         report: report(100, 2, 4, 80, 90, 85),
         sessions: [session(selected, 'A', 99), session(selected, 'A', 99), session(other, 'B', 66)],
@@ -43,6 +44,7 @@ describe('stats presenter filters', () => {
       },
       {
         name: 'Selected presenter in Q2',
+        location: { virtual: true, region: 'LATAM' },
         period: { fiscalYear: 'FY27', quarter: 'Q2' },
         report: report(20, 1, 1, 60, 70, 75),
         sessions: [session(selected, 'A', 1)],
@@ -51,6 +53,7 @@ describe('stats presenter filters', () => {
       },
       {
         name: 'Other presenter only',
+        location: { virtual: true, region: 'EMEA' },
         period: { fiscalYear: 'FY27', quarter: 'Q1' },
         report: report(500, 5, 5, 10, 20, 30),
         sessions: [session(other, 'B', 5)],
@@ -73,11 +76,19 @@ describe('stats presenter filters', () => {
       csat: 80,
       betterEquipped: 80,
       attendees: { total: 120, badgedAttendees: 2, totalBadges: 3 },
-      sessionDetails: [{ presentationName: 'Vector Search', timesPresented: 3 }],
+      sessionDetails: [{ presentationName: 'Vector Search', timesPresented: 3, inPerson: 2, virtual: 1 }],
+      presented: { timesPresented: 3, inPerson: 2, virtual: 1 },
+      presentedByRegion: [
+        { region: 'AMER', timesPresented: 2, inPerson: 2, virtual: 0 },
+        { region: 'LATAM', timesPresented: 1, inPerson: 0, virtual: 1 },
+      ],
     });
     // Repeated sessions do not double-count event attendance or earners.
     expect(stats.presenterStats).toHaveLength(1);
-    expect(stats.presenterStats[0]).toMatchObject({ name: selected, sessionCount: 3, totalAttendees: 120, badgedAttendees: 2 });
+    expect(stats.presenterStats[0]).toMatchObject({
+      name: selected, sessionCount: 3, totalAttendees: 120, badgedAttendees: 2,
+      presented: { timesPresented: 3, inPerson: 2, virtual: 1 },
+    });
   });
 
   it('intersects fiscal year, quarter and presenter filters', async () => {
@@ -85,7 +96,9 @@ describe('stats presenter filters', () => {
     expect(stats).toMatchObject({
       eventCount: 1, nps: 80, csat: 90, betterEquipped: 85,
       attendees: { total: 100, badgedAttendees: 1, totalBadges: 2 },
-      sessionDetails: [{ presentationName: 'Vector Search', timesPresented: 2 }],
+      sessionDetails: [{ presentationName: 'Vector Search', timesPresented: 2, inPerson: 2, virtual: 0 }],
+      presented: { timesPresented: 2, inPerson: 2, virtual: 0 },
+      presentedByRegion: [{ region: 'AMER', timesPresented: 2, inPerson: 2, virtual: 0 }],
     });
   });
 
@@ -95,6 +108,7 @@ describe('stats presenter filters', () => {
       eventCount: 0, nps: 0, csat: 0, betterEquipped: 0,
       attendees: { total: 0, badgedAttendees: 0, totalBadges: 0 },
       selectedPresenter: 'No matching presenter', sessionDetails: [], presenterStats: [],
+      presented: { timesPresented: 0, inPerson: 0, virtual: 0 }, presentedByRegion: [],
     });
   });
 
@@ -104,6 +118,12 @@ describe('stats presenter filters', () => {
     expect(all).toMatchObject({
       eventCount: 3, nps: 50, csat: 60, betterEquipped: 63,
       attendees: { total: 620, badgedAttendees: 8, totalBadges: 10 },
+      presented: { timesPresented: 5, inPerson: 3, virtual: 2 },
+      presentedByRegion: [
+        { region: 'AMER', timesPresented: 3, inPerson: 3, virtual: 0 },
+        { region: 'EMEA', timesPresented: 1, inPerson: 0, virtual: 1 },
+        { region: 'LATAM', timesPresented: 1, inPerson: 0, virtual: 1 },
+      ],
     });
     expect(all.selectedPresenter).toBeUndefined();
     expect(all.sessionDetails).toBeUndefined();
@@ -120,7 +140,8 @@ describe('stats presenter filters', () => {
     expect(stats).toMatchObject({
       eventCount: 1, nps: 0, csat: 0, betterEquipped: 0,
       attendees: { total: 15, badgedAttendees: 0, totalBadges: 0 },
-      sessionDetails: [{ presentationName: 'No badge', timesPresented: 1 }],
+      sessionDetails: [{ presentationName: 'No badge', timesPresented: 1, inPerson: 1, virtual: 0 }],
+      presentedByRegion: [{ region: 'Unknown', timesPresented: 1, inPerson: 1, virtual: 0 }],
     });
   });
 });

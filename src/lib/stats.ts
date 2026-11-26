@@ -2,19 +2,34 @@ import { getDb } from '@/lib/db';
 import { applyPresenterFilter } from '@/lib/report-scope';
 import type { IEvent } from '@/server/models/event';
 
+export interface PresentedCounts {
+  timesPresented: number;
+  inPerson: number;
+  virtual: number;
+}
+
+function emptyPresentedCounts(): PresentedCounts {
+  return { timesPresented: 0, inPerson: 0, virtual: 0 };
+}
+
+function addPresented(counts: PresentedCounts, isVirtual: boolean, amount = 1) {
+  counts.timesPresented += amount;
+  counts[isVirtual ? 'virtual' : 'inPerson'] += amount;
+}
+
 export interface PresenterStats {
   name: string;
   role: string;
   sessionCount: number;
+  presented: PresentedCounts;
   totalBadges: number;
   avgBadgesPerSession: number;
   totalAttendees: number;
   badgedAttendees: number;
 }
 
-export interface SessionDetail {
+export interface SessionDetail extends PresentedCounts {
   presentationName: string;
-  timesPresented: number;
 }
 
 export interface EventStats {
@@ -27,6 +42,8 @@ export interface EventStats {
     totalBadges: number;
   };
   eventCount: number;
+  presented: PresentedCounts;
+  presentedByRegion: (PresentedCounts & { region: string })[];
   presenterStats: PresenterStats[];
   sessionDetails?: SessionDetail[];
   selectedPresenter?: string;
@@ -68,6 +85,8 @@ export async function getEventStats(
         totalBadges: 0,
       },
       eventCount: 0,
+      presented: emptyPresentedCounts(),
+      presentedByRegion: [],
       presenterStats: [],
       ...(presenterFilter ? { sessionDetails: [], selectedPresenter: presenterFilter } : {}),
     };
@@ -88,16 +107,25 @@ export async function getEventStats(
   const presenterMap = new Map<string, {
     role: string;
     sessionCount: number;
+    presented: PresentedCounts;
     totalBadges: number;
     totalAttendees: number;
     badgedAttendees: number;
     countedEventIds: Set<string>;
   }>();
 
-  const sessionCountByPresentation = new Map<string, number>();
+  const sessionCountByPresentation = new Map<string, PresentedCounts>();
+  const presented = emptyPresentedCounts();
+  const regionMap = new Map<string, PresentedCounts>();
 
   for (const event of events) {
     const report = event.report;
+    const isVirtual = event.location?.virtual === true;
+    const region = event.location?.region || 'Unknown';
+    const regionCounts = regionMap.get(region) || emptyPresentedCounts();
+    addPresented(presented, isVirtual, event.sessionCount);
+    addPresented(regionCounts, isVirtual, event.sessionCount);
+    regionMap.set(region, regionCounts);
 
     if (report) {
       // For averages, only count events that have the metric
@@ -151,15 +179,15 @@ export async function getEventStats(
 
           if (presenterFilter && presenterName === presenterFilter) {
             const presentationName = session.presentation?.name || '(Untitled)';
-            sessionCountByPresentation.set(
-              presentationName,
-              (sessionCountByPresentation.get(presentationName) || 0) + 1
-            );
+            const counts = sessionCountByPresentation.get(presentationName) || emptyPresentedCounts();
+            addPresented(counts, isVirtual);
+            sessionCountByPresentation.set(presentationName, counts);
           }
 
           const existing = presenterMap.get(presenterName) || {
             role: session.presenter.role || '',
             sessionCount: 0,
+            presented: emptyPresentedCounts(),
             totalBadges: 0,
             totalAttendees: 0,
             badgedAttendees: 0,
@@ -167,6 +195,7 @@ export async function getEventStats(
           };
 
           existing.sessionCount++;
+          addPresented(existing.presented, isVirtual);
           existing.totalBadges += sessionBadges;
 
           // Sum attendees once per unique event for this presenter
@@ -188,6 +217,7 @@ export async function getEventStats(
       name,
       role: stats.role,
       sessionCount: stats.sessionCount,
+      presented: stats.presented,
       totalBadges: stats.totalBadges,
       avgBadgesPerSession: stats.sessionCount > 0
         ? Math.round(stats.totalBadges / stats.sessionCount)
@@ -207,12 +237,15 @@ export async function getEventStats(
       totalBadges,
     },
     eventCount: events.length,
+    presented,
+    presentedByRegion: Array.from(regionMap, ([region, counts]) => ({ region, ...counts }))
+      .sort((a, b) => a.region.localeCompare(b.region)),
     presenterStats,
     ...(presenterFilter
       ? {
           selectedPresenter: presenterFilter,
           sessionDetails: Array.from(sessionCountByPresentation.entries())
-            .map(([presentationName, timesPresented]) => ({ presentationName, timesPresented }))
+            .map(([presentationName, counts]) => ({ presentationName, ...counts }))
             .sort((a, b) =>
               b.timesPresented - a.timesPresented ||
               a.presentationName.localeCompare(b.presentationName)
