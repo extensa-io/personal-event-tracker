@@ -52,8 +52,12 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           if (attendeeId === 'new') {
             const id = await upsertAttendee({ name: user.name, email: user.emails[0], company: '', jobTitle: '' });
             attendeeId = id.toString();
-            rosterIds.add(attendeeId);
-            addedRows.push({ attendeeId: id, engagement: 'premium' as const });
+            // Upsert may return someone already on the roster (including a
+            // previous "new attendee" decision). Never append them twice.
+            if (!rosterIds.has(attendeeId)) {
+              rosterIds.add(attendeeId);
+              addedRows.push({ attendeeId: id, engagement: 'premium' as const });
+            }
           }
           if (attendeeId !== null && (!ObjectId.isValid(attendeeId) || !rosterIds.has(attendeeId))) {
             return NextResponse.json({ error: 'Assignment must point to an attendee on this event roster or null.' }, { status: 400 });

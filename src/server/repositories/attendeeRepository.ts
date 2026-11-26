@@ -260,6 +260,19 @@ export async function recalculateBadgeAttribution(
   if (!eventAttendees?.length) {
     return { eventAttendees: [], badgedAttendees: 0, badgesByAttendees: 0 };
   }
+  // An attendee can be referenced more than once by legacy writes or review
+  // actions. Use one row per person for both metrics and the persisted roster,
+  // retaining the strongest engagement tier when duplicate rows disagree.
+  const engagementOrder = { premium: 0, meaningful: 1, low: 2, registered: 3 };
+  const uniqueRows = new Map<string, IEventAttendee>();
+  for (const row of eventAttendees) {
+    const key = row.attendeeId.toString();
+    const existing = uniqueRows.get(key);
+    if (!existing || engagementOrder[row.engagement] < engagementOrder[existing.engagement]) {
+      uniqueRows.set(key, row);
+    }
+  }
+  eventAttendees = [...uniqueRows.values()];
   if (!badgedUsers?.length) {
     return {
       eventAttendees: preserveNonBadgeEngagement
@@ -319,7 +332,8 @@ export function countBadgesForEventAttendees(
   badgesByAttendeeId: Map<string, Set<string>>
 ): number {
   if (!eventAttendees?.length || badgesByAttendeeId.size === 0) return 0;
-  return eventAttendees.reduce((sum, row) => sum + (badgesByAttendeeId.get(row.attendeeId.toString())?.size ?? 0), 0);
+  const attendeeIds = new Set(eventAttendees.map(row => row.attendeeId.toString()));
+  return [...attendeeIds].reduce((sum, id) => sum + (badgesByAttendeeId.get(id)?.size ?? 0), 0);
 }
 
 export async function countBadgesFromAttendees(

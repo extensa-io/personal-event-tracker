@@ -56,6 +56,41 @@ describe('Resolve possible badge-earner match', () => {
     return POST(request, { params: Promise.resolve({ id: eventId }) });
   }
 
+  it('does not duplicate an existing attendee when assigning an earner as new', async () => {
+    const db = await getDb();
+    const emails = ['christopher_ooienshen@manulife.ca'];
+    await db.collection('events').updateOne({ _id: new ObjectId(eventId) }, { $set: {
+      badgedUsers: [{ name: 'Chris Ooi', emails, badges: ['Single badge'] }],
+    } });
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await resolve({ assignments: [{ emails, attendeeId: 'new' }] });
+      expect(res.status).toBe(200);
+      const event = await db.collection('events').findOne({ _id: new ObjectId(eventId) });
+      expect(event!.eventAttendees).toHaveLength(1);
+      expect(event!.report.attendees.badgedAttendees).toBe(1);
+      expect(event!.report.attendees.badgesByAttendees).toBe(1);
+    }
+  });
+
+  it('repairs duplicate roster rows when recalculating single-badge attribution', async () => {
+    const db = await getDb();
+    const emails = ['christopher_ooienshen@manulife.ca'];
+    await db.collection('events').updateOne({ _id: new ObjectId(eventId) }, { $set: {
+      eventAttendees: [
+        { attendeeId, engagement: 'low' }, { attendeeId, engagement: 'premium' },
+      ],
+      zoomStats: {},
+      badgedUsers: [{ name: 'Chris Ooi', emails, badges: ['Single badge'] }],
+    } });
+    const res = await resolve({ assignments: [{ emails, attendeeId: attendeeId.toString() }] });
+    expect(res.status).toBe(200);
+    const event = await db.collection('events').findOne({ _id: new ObjectId(eventId) });
+    expect(event!.eventAttendees).toHaveLength(1);
+    expect(event!.eventAttendees[0].engagement).toBe('premium');
+    expect(event!.report.attendees.badgedAttendees).toBe(1);
+    expect(event!.report.attendees.badgesByAttendees).toBe(1);
+  });
+
   it('approve merges the earner email into the attendee record', async () => {
     const res = await resolve({ attendeeId: attendeeId.toString(), badgedUserEmails: [EARNER_EMAIL], action: 'approve' });
     expect(res.status).toBe(200);
