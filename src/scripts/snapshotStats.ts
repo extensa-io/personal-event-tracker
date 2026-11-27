@@ -23,7 +23,7 @@ if (!uri) {
 // ─── Types (minimal, just what we need) ──────────────────────────────────────
 
 interface BadgeEntry { name: string; link?: string; totalEarned: number }
-interface Session { _id: ObjectId; link?: string; badges?: BadgeEntry[] }
+interface Session { _id: ObjectId; badges?: BadgeEntry[] }
 interface EventReport {
   nps?: number;
   csat?: number;
@@ -76,7 +76,7 @@ interface PlanDoc {
 function snapshotSession(s: Session) {
   return {
     id: s._id?.toString() ?? null,
-    hasBadgeLink: !!s.link,
+    hasBadgeLink: (s.badges ?? []).some(b => !!b.link),
     badgeCount: s.badges?.length ?? 0,
     badges: (s.badges ?? []).map(b => ({
       name: b.name,
@@ -121,7 +121,7 @@ function snapshotEvent(e: EventDoc) {
     // computed from stored data for cross-check
     computed: {
       sessionCount: sessions.length,
-      sessionsWithBadgeLinks: sessions.filter(s => !!s.link).length,
+      sessionsWithBadgeLinks: sessions.filter(s => (s.badges ?? []).some(b => !!b.link)).length,
       totalBadgesFromSessions,         // sum of session.badges[].totalEarned
       badgedUsersCount: e.badgedUsers?.length ?? 0,  // raw from skills DB
       eventAttendeesCount: e.eventAttendees?.length ?? 0,
@@ -144,7 +144,7 @@ function snapshotPlan(p: PlanDoc, events: EventDoc[]) {
   const badgedAttendees = p.planAttendees?.filter(a => a.badges.length > 0).length ?? 0;
   const hybridAttendees = p.planAttendees?.filter(a => a.hybrid).length ?? 0;
   const multiEventAttendees = p.planAttendees?.filter(a => a.eventIds.length > 1).length ?? 0;
-  const totalBadges = planEvents.reduce((sum, e) => sum + (e.report?.attendees?.badges ?? 0), 0);
+  const totalBadges = planEvents.reduce((sum, e) => sum + (e.report?.attendees?.totalBadges ?? 0), 0);
 
   const npsValues = planEvents.map(e => e.report?.nps).filter(v => v != null && v > 0) as number[];
   const csatValues = planEvents.map(e => e.report?.csat).filter(v => v != null && v > 0) as number[];
@@ -200,7 +200,7 @@ function globalSummary(events: EventDoc[]) {
 
   const sessionCount = events.reduce((sum, e) => sum + (e.sessions?.length ?? 0), 0);
   const sessionsWithLinks = events.reduce(
-    (sum, e) => sum + (e.sessions?.filter(s => !!s.link).length ?? 0), 0
+    (sum, e) => sum + (e.sessions?.filter(s => (s.badges ?? []).some(b => !!b.link)).length ?? 0), 0
   );
 
   const byFY: Record<string, { events: number; badges: number; badged: number; attendees: number }> = {};

@@ -60,7 +60,7 @@ One definition, resolved by `resolveAttendeeTotal` in `src/lib/attendeeTotals.ts
 
 Set `report.attendees.totalIsManual` to pin a hand-entered figure — for events whose attendance predates any roster, Zoom or badge data, or wherever the derived number is wrong. It takes priority over every source, so an event with a full roster can still carry an asserted total.
 
-Rows with no `engagement` value are indistinguishable from `low` and do not count toward a virtual total; `npm run backfill-totals` normalises them to `low`.
+Rows with no `engagement` value are indistinguishable from `low` and do not count toward a virtual total. Legacy rows have been normalised; reimport the original Zoom CSV when tiers need correcting.
 
 ## Engagement Tiers
 
@@ -132,7 +132,7 @@ src/
 │       └── skillsRepository.ts               # Query skills platform for badge stats
 └── scripts/
     ├── snapshotStats.ts                       # Pre/post migration stats capture
-    └── migrateDataModel.ts                    # One-time field rename + data backfill
+    └── indexes.ts                             # Declarative DB index management
 ```
 
 ## API Endpoints
@@ -176,6 +176,12 @@ All endpoints require `Authorization: Bearer <api_key>` header (or active sessio
 | `reports` | Standalone quarterly reports |
 | `users` | Auth users |
 
+## Attendees Module — Phased Build Handoff
+
+The proposed global Attendees module is planned locally in `docs/plans/attendees/` (deliberately gitignored). When asked to build the next phase, use the `phase-build` skill and first read `HANDOFF.md`, `README.md`, `STATUS.md`, `plan.md`, and the selected phase spec there. Phase 0 is not yet approved; propose its scoped plan and wait for approval. One phase per cycle. Full applicable automated verification and explicit human acceptance are required before advancement unless the user explicitly overrides a named gate. Save completion reports and update the status ledger.
+
+An interim email-conflict UI is shelved as a reference patch in that folder; do not deploy it standalone. Current test baseline has missing private Zoom CSV fixtures—see HANDOFF.md. Do not skip failing fixture tests or claim a fully verified phase.
+
 ## Development Commands
 
 ```bash
@@ -188,11 +194,7 @@ npm run test:watch       # Run tests in watch mode
 npm run create-api-key   # Create a new API key
 npm run seed-presenters  # Seed `presenters` from enum + existing sessions, link sessions by _id
 npm run snapshot-stats   # Capture current DB stats (pre/post migration comparison)
-npm run migrate-data-model  # Run one-time data model migration
 npm run indexes          # Sync DB indexes to the declared set in src/scripts/indexes.ts
-npm run merge-attendees  # Merge attendee docs sharing an email (dry run; --apply to write)
-npm run audit-badges     # Read-only: compare each badge earner against an event's attendees
-npm run backfill-totals  # Recompute report.attendees.total (dry run; --apply to write)
 npm run resync-all-events   # Re-run badgeSync on every event with a badge link
 ```
 

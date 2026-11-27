@@ -11,20 +11,9 @@
     "test:watch": "vitest",
     "create-api-key": "npx tsx src/scripts/createApiKey.ts",
     "seed-presenters": "npx tsx src/scripts/seedPresenters.ts",
-    "add-presenter": "npx tsx src/scripts/addPresenter.ts",
-    "fix-presenter-data": "npx tsx src/scripts/fixPresenterData.ts",
     "snapshot-stats": "npx tsx src/scripts/snapshotStats.ts",
-    "migrate-to-new-cluster": "npx tsx --env-file=.env.local src/scripts/migrateToNewCluster.ts",
-    "migrate-data-model": "npx tsx src/scripts/migrateDataModel.ts",
-    "unify-presentations": "npx tsx src/scripts/unifyPresentations.ts",
-    "backfill-badge-attendees": "npx tsx src/scripts/backfillBadgeAttendees.ts",
     "resync-all-events": "npx tsx src/scripts/resyncAllEvents.ts",
-    "resync-report-content": "npx tsx src/scripts/resyncReportContent.ts",
-    "indexes": "npx tsx src/scripts/indexes.ts",
-    "merge-attendees": "npx tsx src/scripts/mergeDuplicateAttendees.ts",
-    "audit-badges": "npx tsx src/scripts/auditEventBadges.ts",
-    "backfill-totals": "npx tsx src/scripts/backfillAttendeeTotals.ts",
-    "backfill-attendee-list-source": "npx tsx src/scripts/backfillAttendeeListSource.ts"
+    "indexes": "npx tsx src/scripts/indexes.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.78.0",

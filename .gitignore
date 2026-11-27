@@ -3,6 +3,7 @@ node_modules/
 
 #local data files
 assets/
+docs/plans
 
 # Next.js
 .next/

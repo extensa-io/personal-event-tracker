@@ -264,7 +264,7 @@ async function runFuzzyMatch(
         console.warn(
           `[badgeSync] ${bu.name}: ${conflicts.length} email(s) already held by another attendee ` +
           `(${conflicts.map(c => `${c.email} -> ${c.ownedBy}`).join(', ')}). ` +
-          `Run merge-attendees to consolidate.`
+          `Global identity consolidation is required; the legacy merge script has been retired.`
         );
       }
       // Update lookup so downstream code can find this person

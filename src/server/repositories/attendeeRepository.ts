@@ -87,7 +87,8 @@ export interface AttachEmailsResult {
  * A conflict means the badge earner is already represented by another attendee
  * record, so the badge is not lost — the two records are simply not consolidated
  * here, because merging attendees also requires repointing every event reference
- * and recalculating plans. `npm run merge-attendees` does that consolidation.
+ * and recalculating plans. Global consolidation requires a reviewed,
+ * conflict-aware identity merge; do not move ownership automatically.
  *
  * Callers get the conflicts back so they can surface or log them; this never
  * throws on contention.
