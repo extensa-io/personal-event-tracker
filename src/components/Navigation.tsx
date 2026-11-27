@@ -1,83 +1,119 @@
 'use client';
 
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { getRoleDisplayName } from '@/lib/client/permissions';
 import { UserRole } from '@/server/models/user';
 
 interface NavigationProps {
   userRole?: UserRole;
-  className?: string;
+  userEmail?: string;
+  signOutForm: ReactNode;
+  isAdmin: boolean;
 }
 
-const navItems = [
-  { href: '/', label: 'Events', icon: 'calendar' },
-  { href: '/plans', label: 'Enablement Plans', icon: 'clipboard' },
-  { href: '/stats', label: 'Stats', icon: 'chart' },
-  { href: '/reports', label: 'Reports', icon: 'document' },
+export function isNavigationItemActive(pathname: string, href: string): boolean {
+  return href === '/' ? pathname === '/' || pathname.startsWith('/events/') : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+const items = [
+  { href: '/', label: 'Events' },
+  { href: '/plans', label: 'Plans' },
+  { href: '/attendees', label: 'Attendees' },
+  { href: '/stats', label: 'Stats' },
+  { href: '/reports', label: 'Reports' },
 ];
 
-const icons = {
-  calendar: (
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-  ),
-  chart: (
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-  ),
-  clipboard: (
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
-  ),
-  document: (
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-  ),
-  users: (
-    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
-  ),
-};
-
-export function Navigation({ userRole, className }: NavigationProps) {
+export function Navigation({ userRole, userEmail, signOutForm, isAdmin }: NavigationProps) {
   const pathname = usePathname();
-  const isAdmin = userRole === UserRole.Admin;
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const accountRef = useRef<HTMLDivElement>(null);
+  const active = (href: string) => isNavigationItemActive(pathname, href);
+  const closeDrawer = () => {
+    setDrawerOpen(false);
+    requestAnimationFrame(() => menuButton.current?.focus());
+  };
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { closeDrawer(); return; }
+      if (event.key !== 'Tab' || !drawerRef.current) return;
+      const focusable = [...drawerRef.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled])')];
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    drawerRef.current?.querySelector<HTMLElement>('a[href]')?.focus();
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [drawerOpen]);
+
+  useEffect(() => {
+    if (!accountOpen) return;
+    const onPointer = (event: MouseEvent) => {
+      if (!accountRef.current?.contains(event.target as Node)) setAccountOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setAccountOpen(false); };
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onPointer); document.removeEventListener('keydown', onKey); };
+  }, [accountOpen]);
+
+  const links = (onNavigate?: () => void) => items.map(item => (
+    <Link key={item.href} href={item.href} onClick={onNavigate} aria-current={active(item.href) ? 'page' : undefined}
+      className={`rounded-lg px-3 py-2 text-sm whitespace-nowrap transition-colors ${active(item.href) ? 'bg-mongodb-green/20 text-mongodb-green font-semibold' : 'text-mongodb-slate hover:bg-white/5 hover:text-white'}`}>
+      {item.label}
+    </Link>
+  ));
+
+  const signOut = () => (
+    <div onClick={() => setAccountOpen(false)} className="text-sm text-mongodb-slate hover:text-white">
+      {signOutForm}
+    </div>
+  );
 
   return (
-    <nav className={className ?? 'flex items-center gap-1'}>
-      {navItems.map((item) => {
-        const isActive = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
-        const Icon = icons[item.icon as keyof typeof icons];
-
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={`flex flex-col sm:flex-row items-center gap-1 sm:gap-2 px-3 py-2 sm:px-4 text-xs sm:text-sm rounded-lg transition-colors ${
-              isActive
-                ? 'bg-mongodb-green/20 text-mongodb-green font-medium'
-                : 'text-mongodb-slate hover:text-white hover:bg-white/5'
-            }`}
-          >
-            <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              {Icon}
-            </svg>
-            <span className="hidden sm:inline leading-none">{item.label}</span>
-            <span className="sm:hidden text-[10px] leading-none">{item.label.replace('Enablement Plans', 'Plans')}</span>
-          </Link>
-        );
-      })}
-      {isAdmin && (
-        <Link
-          href="/admin/users"
-          className={`flex flex-col sm:flex-row items-center gap-1 sm:gap-2 px-3 py-2 sm:px-4 text-xs sm:text-sm rounded-lg transition-colors ${
-            pathname.startsWith('/admin')
-              ? 'bg-mongodb-green/20 text-mongodb-green font-medium'
-              : 'text-mongodb-slate hover:text-white hover:bg-white/5'
-          }`}
-        >
-          <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            {icons.users}
-          </svg>
-          <span className="hidden sm:inline leading-none">Users</span>
-          <span className="sm:hidden text-[10px] leading-none">Users</span>
-        </Link>
-      )}
-    </nav>
+    <div className="flex min-w-0 items-center gap-2">
+      <nav aria-label="Primary navigation" className="hidden xl:flex items-center gap-1">{links()}</nav>
+      <div className="hidden xl:block relative" ref={accountRef}>
+        <button type="button" aria-haspopup="menu" aria-expanded={accountOpen} onClick={() => setAccountOpen(value => !value)}
+          className="max-w-[220px] truncate rounded-lg px-3 py-2 text-sm text-mongodb-slate hover:bg-white/5 hover:text-white">
+          {userEmail || (userRole ? getRoleDisplayName(userRole) : 'Account')}
+        </button>
+        {accountOpen && <div role="menu" className="absolute right-0 top-full z-40 mt-2 w-64 rounded-xl border border-white/10 bg-mongodb-evergreen p-3 shadow-xl">
+          {userRole && <div className="mb-2"><span className="inline-flex rounded-full border border-mongodb-green/50 bg-mongodb-green/15 px-3 py-1.5 text-sm font-semibold tracking-wide text-mongodb-mint shadow-sm">Role: {getRoleDisplayName(userRole)}</span></div>}
+          {userEmail && <div className="mb-3 break-all text-xs text-mongodb-slate">{userEmail}</div>}
+          {isAdmin && <Link role="menuitem" href="/admin/users" onClick={() => setAccountOpen(false)} className="mb-2 block rounded px-2 py-2 text-sm text-white hover:bg-white/10">User management</Link>}
+          {signOut()}
+        </div>}
+      </div>
+      <button ref={menuButton} type="button" className="xl:hidden inline-flex items-center gap-2 rounded-lg border border-white/20 px-3 py-2 text-sm text-white hover:bg-white/10"
+        aria-expanded={drawerOpen} aria-controls="primary-navigation-drawer" onClick={() => setDrawerOpen(true)}>
+        <span aria-hidden="true">☰</span><span>Menu</span>
+      </button>
+      {drawerOpen && <div className="fixed inset-0 z-50 xl:hidden" role="presentation">
+        <button type="button" aria-label="Close navigation" className="absolute inset-0 h-full w-full bg-black/50" onClick={closeDrawer} />
+        <div id="primary-navigation-drawer" ref={drawerRef} role="dialog" aria-modal="true" aria-label="Site navigation" className="absolute right-0 top-0 flex h-full w-[min(22rem,90vw)] flex-col gap-2 overflow-y-auto bg-mongodb-evergreen p-5 shadow-2xl">
+          <div className="mb-3 flex items-center justify-between">
+            <span className="font-semibold text-white">Navigation</span>
+            <button type="button" onClick={closeDrawer} aria-label="Close menu" className="rounded p-2 text-white hover:bg-white/10">✕</button>
+          </div>
+          <nav aria-label="Primary navigation" className="flex flex-col gap-1">{links(() => setDrawerOpen(false))}</nav>
+          <div className="mt-auto border-t border-white/15 pt-4">
+            {userRole && <span className="mb-3 inline-flex rounded-full border border-mongodb-green/50 bg-mongodb-green/15 px-3 py-1.5 text-sm font-semibold tracking-wide text-mongodb-mint shadow-sm">Role: {getRoleDisplayName(userRole)}</span>}
+            {userEmail && <p className="mb-3 break-all text-sm text-mongodb-slate">{userEmail}</p>}
+            {isAdmin && <Link href="/admin/users" onClick={closeDrawer} className="mb-3 block rounded px-2 py-2 text-sm text-white hover:bg-white/10">User management</Link>}
+            {signOut()}
+          </div>
+        </div>
+      </div>}
+    </div>
   );
 }

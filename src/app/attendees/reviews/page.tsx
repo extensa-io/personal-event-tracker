@@ -1,0 +1,2 @@
+import Link from 'next/link';
+export default function AttendeeReviewsPage() { return <section className="rounded-xl bg-white p-6"><Link href="/attendees" className="text-sm text-mongodb-forest underline">← Attendees</Link><h1 className="mt-4 text-2xl font-bold text-mongodb-evergreen">Reviews</h1><p className="mt-2 text-mongodb-slate">Review workflows are not available in this read-only phase.</p></section>; }
