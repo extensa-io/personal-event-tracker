@@ -28,9 +28,12 @@ export async function updateEvent(
   data: UpdateEventInput
 ): Promise<WithId<IEvent> | null> {
   const db = await getDb();
+  // All event writes invalidate review previews and race-check badge sync.
+  const { attendeeIdentityRevision: _ignoredRevision, ...patch } = data;
+  void _ignoredRevision;
   const result = await db.collection<IEvent>(COLLECTION).findOneAndUpdate(
     { _id: new ObjectId(id) },
-    { $set: data },
+    { $set: patch, $inc: { attendeeIdentityRevision: 1 } },
     { returnDocument: 'after' }
   );
   return result;

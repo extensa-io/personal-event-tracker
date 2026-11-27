@@ -75,6 +75,39 @@ const DESIRED: Record<string, IndexDef[]> = {
     { key: { idempotencyKey: 1 }, options: { unique: true } },
     { key: { canonicalId: 1, createdAt: -1 } },
   ],
+  attendeeReviewAnalysisJobs: [
+    { key: { expiresAt: 1 }, options: { expireAfterSeconds: 0 } },
+    { key: { state: 1, leaseUntil: 1 } },
+  ],
+  attendeeReviewAnalysisBudgets: [
+    { key: { expiresAt: 1 }, options: { expireAfterSeconds: 0 } },
+  ],
+  attendeeIdentityReviews: [
+    { key: { status: 1, createdAt: -1 } },
+    { key: { key: 1, 'case.fingerprint': 1 } },
+  ],
+  attendeeIdentityDenials: [
+    { key: { attendeeIds: 1 } },
+    { key: { emails: 1 } },
+    { key: { reviewId: 1 }, options: { unique: true } },
+  ],
+  attendeeIdentities: [
+    { key: { sourceKey: 1 }, options: { unique: true } },
+    { key: { attendeeId: 1 } },
+    { key: { provider: 1, accountId: 1 } },
+  ],
+  badgeDeliveries: [
+    { key: { sourceKey: 1 }, options: { unique: true } },
+    { key: { identityId: 1 } },
+  ],
+  attendeeParticipations: [
+    { key: { eventId: 1, attendeeId: 1 }, options: { unique: true } },
+    { key: { attendeeId: 1, eventId: 1 } },
+  ],
+  attendeeAchievements: [
+    { key: { attendeeId: 1, definitionKey: 1 }, options: { unique: true } },
+    { key: { 'observations.eventId': 1 } },
+  ],
   users: [{ key: { email: 1 }, options: { unique: true } }, { key: { role: 1 } }],
 };
 
@@ -97,7 +130,10 @@ async function main() {
   for (const [collection, defs] of Object.entries(DESIRED)) {
     console.log(collection);
     const coll = db.collection(collection);
-    const existing = await coll.indexes();
+    // Phase 3 collections may not exist until an explicitly approved migration.
+    // A dry run must report them without implicitly creating a collection.
+    const exists = await db.listCollections({ name: collection }, { nameOnly: true }).hasNext();
+    const existing = exists ? await coll.indexes() : [];
     const desiredNames = new Set(defs.map((d) => d.options?.name ?? indexName(d.key)));
 
     for (const def of defs) {

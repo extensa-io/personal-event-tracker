@@ -2,9 +2,10 @@ import Link from 'next/link';
 import { AttendeeHistoryRecord } from '@/server/repositories/attendeeDirectoryRepository';
 import { IAttendee } from '@/server/models/attendee';
 
-export function AttendeeProfile({ attendee, history }: { attendee: IAttendee; history: AttendeeHistoryRecord[] }) {
+export function AttendeeProfile({ attendee, history, mergedFrom, backHref = '/attendees' }: { attendee: IAttendee; history: AttendeeHistoryRecord[]; mergedFrom?: string; backHref?: string }) {
   return <div className="space-y-6">
-    <Link href="/attendees" className="text-sm text-mongodb-forest underline">← Back to attendees</Link>
+    <Link href={backHref} className="text-sm text-mongodb-forest underline">← Back to attendees</Link>
+    {mergedFrom && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">This profile was merged. You’re viewing the current attendee profile.</p>}
     <section className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm sm:p-8">
       <h1 className="break-words text-3xl font-bold text-mongodb-evergreen">{attendee.name || 'Unknown name'}</h1>
       <p className="mt-2 break-all text-mongodb-slate">{attendee.emails?.length ? attendee.emails.join(' · ') : 'No email recorded'}</p>

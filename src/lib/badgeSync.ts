@@ -10,18 +10,19 @@
 import { ObjectId } from 'mongodb';
 import { IAttendee } from '@/server/models/attendee';
 import { getDb } from '@/lib/db';
-import { IEvent, IPossibleMatch, IUnlinkedEarner } from '@/server/models/event';
-import { findEventById, updateEvent } from '@/server/repositories/eventRepository';
+import { IEvent, IPossibleMatch, IUnlinkedEarner, IBadgeEmailConflict } from '@/server/models/event';
+import { findEventById } from '@/server/repositories/eventRepository';
 import { getBadgeStatsByUrls } from '@/server/repositories/skillsRepository';
 import {
   recalculateBadgeAttribution,
   isMongoDBEmail,
-  attachEmailsToAttendee,
 } from '@/server/repositories/attendeeRepository';
 import { recalculatePlansForEvent } from '@/lib/plans';
 import { normalizeEmail, findMatch } from '@/lib/fuzzyMatch';
 import { resolveAttendeeTotal } from '@/lib/attendeeTotals';
 import { rebuildBadgeDerivedRoster } from '@/lib/badgeDerivedRoster';
+import { reviewEmails, reviewDigest } from '@/lib/attendees/reviewCandidates';
+import type { IGlobalIdentityDenial } from '@/server/models/attendeeReview';
 
 export interface BadgeSyncResult {
   totalBadges: number;
@@ -115,12 +116,10 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
   }
 
   // ── 3. Fuzzy matching for unmatched badge earners ──────────────────────────
-  // Runs BEFORE the engagement recalc: auto-merges (≥85% name match) add the
-  // earner's email to the attendee doc here, so the recalc below — which
-  // re-reads the attendee docs — promotes them to premium on the SAME sync
-  // rather than leaving them stale until the next one.
-  const { possibleMatches, unlinkedEarners } = materializingBadgeOnlyAttendees
-    ? { possibleMatches: [], unlinkedEarners: [] }
+  // Legacy fuzzy candidate detection remains event-local, but all uncertain
+  // alias/name matches now require explicit review; it never transfers ownership.
+  const { possibleMatches, unlinkedEarners, badgeEmailConflicts } = materializingBadgeOnlyAttendees
+    ? { possibleMatches: [], unlinkedEarners: [], badgeEmailConflicts: event.badgeEmailConflicts ?? [] }
     : await runFuzzyMatch(event, badgedUsers);
 
   // ── 4. Recalculate engagement tiers (now reflecting any auto-merged emails) ─
@@ -149,8 +148,9 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
   });
 
   // ── 5. Persist ─────────────────────────────────────────────────────────────
-  await updateEvent(eventId, {
-    sessions: updatedSessions,
+  const db = await getDb();
+  const persisted = await db.collection<IEvent>('events').updateOne({ _id: new ObjectId(eventId), attendeeIdentityRevision: event.attendeeIdentityRevision ?? { $exists: false } }, { $set: {
+    sessions: updatedSessions as IEvent['sessions'],
     badgedUsers,
     ...(updatedEventAttendees !== event.eventAttendees ? { eventAttendees: updatedEventAttendees } : {}),
     ...(materializingBadgeOnlyAttendees ? {
@@ -159,6 +159,7 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
     } : {}),
     possibleMatches,
     unlinkedEarners,
+    badgeEmailConflicts,
     report: {
       ...event.report,
       attendees: {
@@ -169,7 +170,8 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
         badgesByAttendees,
       },
     },
-  } as never);
+  }, $inc: { attendeeIdentityRevision: 1 } });
+  if (persisted.modifiedCount !== 1) throw new Error('Event review decisions changed during badge sync; retry refresh');
 
   // ── 6. Cascade to plans ────────────────────────────────────────────────────
   await recalculatePlansForEvent(eventId);
@@ -203,16 +205,17 @@ export async function promoteBadgeEarnersToPremium(
 async function runFuzzyMatch(
   event: IEvent,
   badgedUsers: { name: string; emails: string[]; badges: string[] }[],
-): Promise<{ possibleMatches: IPossibleMatch[]; unlinkedEarners: IUnlinkedEarner[] }> {
+): Promise<{ possibleMatches: IPossibleMatch[]; unlinkedEarners: IUnlinkedEarner[]; badgeEmailConflicts: IBadgeEmailConflict[] }> {
   const possibleMatches: IPossibleMatch[] = [];
   const unlinkedEarners: IUnlinkedEarner[] = [];
+  const badgeEmailConflicts: IBadgeEmailConflict[] = [];
 
   if (!event.eventAttendees?.length) {
     // No attendee list — all badge earners are unlinked
     for (const bu of badgedUsers) {
       unlinkedEarners.push({ name: bu.name, emails: bu.emails, badges: bu.badges });
     }
-    return { possibleMatches, unlinkedEarners };
+    return { possibleMatches, unlinkedEarners, badgeEmailConflicts: event.badgeEmailConflicts ?? [] };
   }
 
   const db = await getDb();
@@ -242,12 +245,18 @@ async function runFuzzyMatch(
     }
   }
 
+  const denials = await db.collection<IGlobalIdentityDenial>('attendeeIdentityDenials').find({}).toArray();
+  const assignedKeys = new Set((event.badgeEarnerAssignments ?? []).map(assignment => reviewDigest(reviewEmails(assignment.emails))));
   for (const bu of badgedUsers) {
+    if (assignedKeys.has(reviewDigest(reviewEmails(bu.emails)))) continue;
+    const deniedIds = new Set(denials.filter(denial => denial.emails.some(email => reviewEmails(bu.emails).includes(email))).flatMap(denial => denial.attendeeIds.map(id => id.toHexString())));
     // Step 0: exact email match — already handled by existing badge sync logic
     const exactMatch = bu.emails.some(e => attendeeIdByExactEmail.has(e.toLowerCase()));
     if (exactMatch) continue; // already linked, skip fuzzy
 
-    const result = findMatch(bu.emails, bu.name, attendeeIdByNormalizedEmail, attendeeNameById);
+    const result = findMatch(bu.emails, bu.name,
+      new Map([...attendeeIdByNormalizedEmail].filter(([, id]) => !deniedIds.has(id))),
+      new Map([...attendeeNameById].filter(([id]) => !deniedIds.has(id))));
 
     // User said "not the same person" for this pair — don't merge or re-suggest.
     if (result.attendeeId && isRejected(result.attendeeId, bu.emails)) {
@@ -256,21 +265,20 @@ async function runFuzzyMatch(
     }
 
     if (result.confidence === 'auto' && result.attendeeId) {
-      // Auto-merge: add earner's email to the attendee's emails array. Any
-      // address already owned by a different attendee is skipped rather than
-      // duplicated — see attachEmailsToAttendee.
-      const { conflicts } = await attachEmailsToAttendee(result.attendeeId, bu.emails);
+      // Strong fuzzy evidence is review-only. Name/dot/+ similarity must not
+      // bypass explicit global approval or contradict a durable identity denial.
+      const owners = await db.collection<IAttendee>('attendees').find({ emails: { $in: reviewEmails(bu.emails) }, _id: { $ne: new ObjectId(result.attendeeId) } }).toArray();
+      const conflicts = owners.flatMap(owner => owner.emails.filter(email => reviewEmails(bu.emails).includes(email.trim().toLowerCase())).map(email => ({ email, ownedBy: owner._id! })));
       if (conflicts.length > 0) {
-        console.warn(
-          `[badgeSync] ${bu.name}: ${conflicts.length} email(s) already held by another attendee ` +
-          `(${conflicts.map(c => `${c.email} -> ${c.ownedBy}`).join(', ')}). ` +
-          `Global identity consolidation is required; the legacy merge script has been retired.`
-        );
+        const attendee = attendeeDocs.find(doc => doc._id!.toHexString() === result.attendeeId);
+        badgeEmailConflicts.push({ name: bu.name, emails: bu.emails, badges: bu.badges, attendeeId: result.attendeeId,
+          attendeeName: attendee?.name ?? '', attendeeEmail: attendee?.emails[0] ?? '', confidence: result.score,
+          conflicts: conflicts.map(conflict => ({ email: conflict.email, ownedBy: conflict.ownedBy.toHexString() })) });
       }
-      // Update lookup so downstream code can find this person
-      for (const email of bu.emails) {
-        attendeeIdByExactEmail.set(email.toLowerCase(), result.attendeeId);
-        attendeeIdByNormalizedEmail.set(normalizeEmail(email), result.attendeeId);
+      if (!conflicts.length) {
+        const attendee = attendeeDocs.find(doc => doc._id!.toHexString() === result.attendeeId);
+        possibleMatches.push({ badgedUserName: bu.name, badgedUserEmails: bu.emails, badges: bu.badges,
+          attendeeId: result.attendeeId, attendeeName: attendee?.name ?? '', attendeeEmail: attendee?.emails[0] ?? '', confidence: result.score });
       }
     } else if (result.confidence === 'possible' && result.attendeeId) {
       const attendee = attendeeDocs.find(a => a._id!.toString() === result.attendeeId);
@@ -288,5 +296,27 @@ async function runFuzzyMatch(
     }
   }
 
-  return { possibleMatches, unlinkedEarners };
+  // Preserve historical blocked evidence even if provider observations disappear.
+  const keys = new Set(badgeEmailConflicts.map(item => `${item.attendeeId}:${reviewDigest(reviewEmails(item.emails))}`));
+  for (const conflict of event.badgeEmailConflicts ?? []) {
+    if (!keys.has(`${conflict.attendeeId}:${reviewDigest(reviewEmails(conflict.emails))}`)) badgeEmailConflicts.push(conflict);
+  }
+  return { possibleMatches, unlinkedEarners, badgeEmailConflicts };
+}
+
+/** Event-local reviewed attribution uses the same rules and plan cascade, without refetching deliveries. */
+export async function recalculateEventBadgeAttribution(eventId: string): Promise<void> {
+  const event = await findEventById(eventId);
+  if (!event) throw new Error('Event not found');
+  const attribution = await recalculateBadgeAttribution(event.eventAttendees ?? [], event.badgedUsers ?? [], event.badgeEarnerAssignments ?? [], !!event.zoomStats);
+  const total = resolveAttendeeTotal({ virtual: !!event.location?.virtual, hasZoomStats: !!event.zoomStats,
+    eventAttendees: attribution.eventAttendees, badgedAttendees: attribution.badgedAttendees,
+    currentTotal: event.report?.attendees?.total, totalIsManual: event.report?.attendees?.totalIsManual });
+  const db = await getDb();
+  const result = await db.collection<IEvent>('events').updateOne({ _id: new ObjectId(eventId), attendeeIdentityRevision: event.attendeeIdentityRevision ?? { $exists: false } }, { $set: {
+    eventAttendees: attribution.eventAttendees,
+    report: { ...event.report, attendees: { ...event.report?.attendees, total, badgedAttendees: attribution.badgedAttendees, badgesByAttendees: attribution.badgesByAttendees } },
+  }, $inc: { attendeeIdentityRevision: 1 } });
+  if (result.modifiedCount !== 1) throw new Error('Event changed during attribution recalculation');
+  await recalculatePlansForEvent(eventId);
 }

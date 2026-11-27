@@ -3,7 +3,7 @@ import { ObjectId } from 'mongodb';
 import { withAuthorization } from '@/lib/auth';
 import { Permissions } from '@/lib/permissions';
 import { findEventById, updateEvent } from '@/server/repositories/eventRepository';
-import { attachEmailsToAttendee, recalculateBadgeAttribution, upsertAttendee } from '@/server/repositories/attendeeRepository';
+import { recalculateBadgeAttribution, upsertAttendee } from '@/server/repositories/attendeeRepository';
 import { IRejectedMatch } from '@/server/models/event';
 import { syncEventBadges } from '@/lib/badgeSync';
 import { recalculatePlansForEvent } from '@/lib/plans';
@@ -138,6 +138,11 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         normalized.push({ attendeeId, emails, action });
       }
 
+      // Legacy approvals transfer global alias ownership, not merely event attribution.
+      // They must not bypass the new admin-session review boundary.
+      if (normalized.some(resolution => resolution.action === 'approve')) {
+        return NextResponse.json({ error: 'Global alias changes require a previewed admin decision in Attendees reviews. Use assignments for event-only attribution.' }, { status: 409 });
+      }
       const rejected = normalized.filter(resolution => resolution.action === 'reject');
       const existingRejected = event.rejectedMatches ?? [];
       const have = new Set(existingRejected.map(match => `${match.attendeeId}|${match.earnerEmail.toLowerCase()}`));
@@ -146,22 +151,6 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       );
 
       const approvals = normalized.filter(resolution => resolution.action === 'approve');
-      for (const { attendeeId, emails } of approvals) {
-        // `attendees.emails` is unique, so an address already held by another
-        // attendee is reported rather than duplicated. Partial merges are logged.
-        const { added, conflicts } = await attachEmailsToAttendee(attendeeId, emails);
-        if (conflicts.length > 0 && added.length === 0) {
-          return NextResponse.json({
-            error: 'Those emails already belong to another attendee record.',
-            conflicts: conflicts.map(conflict => ({ email: conflict.email, attendeeId: conflict.ownedBy.toString() })),
-          }, { status: 409 });
-        }
-        if (conflicts.length > 0) {
-          console.warn(
-            `[resolve-match] partial merge: ${conflicts.map(conflict => conflict.email).join(', ')} already held elsewhere`
-          );
-        }
-      }
 
       if (additions.length > 0) {
         await updateEvent(id, { rejectedMatches: [...existingRejected, ...additions] } as never);

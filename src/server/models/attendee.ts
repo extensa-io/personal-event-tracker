@@ -31,6 +31,10 @@ export interface IAttendeeMergePreview {
   aliases: string[];
   affectedEvents: number;
   affectedPlans: number;
+  /** Histories retain source IDs; canonical reads resolve redirects immediately. */
+  affectedHistoryRecords?: number;
   blockers: string[];
   revisionById: Record<string, number>;
+  /** Private digest of event/plan review impact, checked again at confirmation. */
+  impactDigest?: string;
 }

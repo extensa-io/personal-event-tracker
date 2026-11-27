@@ -1,5 +1,6 @@
 import { Db } from 'mongodb';
 import { getSkillsDb } from '@/lib/skillsDb';
+import type { IEarnedBadgeSource } from '@/server/models/attendeeHistory';
 
 interface SkillDelivery {
   firstName: string;
@@ -21,7 +22,7 @@ export interface BadgeStats {
   badgedUsers: BadgedUser[];
 }
 
-function extractCourseSlug(badgeLink: string): string {
+export function extractCourseSlug(badgeLink: string): string {
   let path: string;
   try {
     path = new URL(badgeLink.trim()).pathname;
@@ -64,6 +65,34 @@ async function fetchDeliveriesBySlug(db: Db, slug: string): Promise<SkillDeliver
   return results as unknown as SkillDelivery[];
 }
 
+/** Earned-only source adapter. Never groups accounts by display name. */
+export async function getEarnedBadgeSources(badgeLinks: string[], sourceDb?: Db): Promise<IEarnedBadgeSource[]> {
+  if (!badgeLinks.length) return [];
+  const db = sourceDb ?? await getSkillsDb();
+  const sources = new Map<string, IEarnedBadgeSource>();
+  for (const slug of new Set(badgeLinks.map(extractCourseSlug))) {
+    const rows = await db.collection('deliveries').find(buildPrefixFilter(slug), {
+      projection: { deliveryId: 1, email: 1, firstName: 1, lastName: 1, badge: 1, assessmentUrl: 1,
+        completedAt: 1, 'details.meta.tiUserId': 1, 'details.meta.badgeTemplateId': 1 },
+    }).toArray();
+    for (const row of rows) {
+      // Mongo _id is stable within the provider collection when deliveryId is absent.
+      const sourceId = String(row.deliveryId ?? row._id);
+      const template = row.details?.meta?.badgeTemplateId;
+      const account = row.details?.meta?.tiUserId;
+      const date = row.completedAt instanceof Date && Number.isFinite(row.completedAt.getTime()) ? row.completedAt : null;
+      sources.set(sourceId, {
+        sourceId, provider: 'skills', accountId: account == null ? null : String(account),
+        templateId: template == null || !String(template).trim() ? null : String(template),
+        name: `${row.firstName ?? ''} ${row.lastName ?? ''}`.trim(), email: String(row.email ?? '').trim().toLowerCase(),
+        badgeName: String(row.badge ?? ''), coursePath: String(row.assessmentUrl ?? ''), earnedAt: date, passed: true,
+      });
+    }
+  }
+  return [...sources.values()];
+}
+
+/** Legacy compatibility adapter. Canonical authority cutover is gated to Phase 6. */
 export async function getBadgeStatsByUrls(
   badgeLinks: { name: string; link: string }[]
 ): Promise<{ badges: { name: string; link: string; totalEarned: number }[]; badgedUsers: BadgedUser[] }> {

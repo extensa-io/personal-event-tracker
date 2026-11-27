@@ -1,8 +1,9 @@
 import { ObjectId, WithId } from 'mongodb';
 import { getDb } from '@/lib/db';
-import { escapeRegex, AttendeeSearchQuery } from '@/lib/attendeeSearch';
+import { escapeRegex, AttendeeSearchQuery, clausePattern } from '@/lib/attendeeSearch';
 import { IAttendee } from '@/server/models/attendee';
 import { IEvent } from '@/server/models/event';
+import { resolveCanonicalAttendeeId } from '@/server/repositories/attendeeIdentityRepository';
 
 export const ATTENDEE_PAGE_SIZE = 25;
 const MAX_PAGE = 400;
@@ -15,6 +16,7 @@ export interface AttendeeDirectoryRow {
   jobTitle: string;
   badgeCount: number;
   participationCount: number;
+  latestEvent?: { id: string; name: string; date: string } | null;
 }
 
 export interface AttendeeDirectoryResult {
@@ -28,7 +30,11 @@ function eventFilter(query: AttendeeSearchQuery): Record<string, unknown> | null
   const filter: Record<string, unknown> = {};
   if (query.region) filter['location.region'] = query.region;
   if (query.city) filter['location.city'] = { $regex: escapeRegex(query.city), $options: 'i' };
+  if (query.country) filter['location.country'] = { $regex: `^${escapeRegex(query.country)}$`, $options: 'i' };
   if (query.fiscalYear) filter['period.fiscalYear'] = query.fiscalYear;
+  if (query.quarter) filter['period.quarter'] = query.quarter;
+  if (query.eventName) filter.name = { $regex: escapeRegex(query.eventName), $options: 'i' };
+  if (query.virtual != null) filter['location.virtual'] = query.virtual;
   return Object.keys(filter).length ? filter : null;
 }
 
@@ -46,10 +52,16 @@ function badgeDefinitionKey(event: IEvent, badgeName: string): string {
 }
 
 function matchesProfile(attendee: IAttendee, query: AttendeeSearchQuery): boolean {
+  if (attendee.status === 'merged') return false;
+  if (!(query.profileGroups ?? []).every(group => group.some(clause => {
+    const pattern = new RegExp(clausePattern(clause), 'iu');
+    const values = clause.field === 'emails' ? attendee.emails ?? [] : [attendee[clause.field] ?? ''];
+    return values.some(value => pattern.test(value));
+  }))) return false;
   if (query.company && !new RegExp(escapeRegex(query.company), 'i').test(attendee.company ?? '')) return false;
   if (!query.text) return true;
   const pattern = new RegExp(escapeRegex(query.text), 'i');
-  return pattern.test(attendee.name ?? '') || (attendee.emails ?? []).some(email => pattern.test(email)) || pattern.test(attendee.company ?? '');
+  return pattern.test(attendee.name ?? '') || (attendee.emails ?? []).some(email => pattern.test(email)) || pattern.test(attendee.company ?? '') || pattern.test(attendee.jobTitle ?? '');
 }
 
 async function projectCounts(attendees: WithId<IAttendee>[], events: IEvent[]) {
@@ -58,15 +70,23 @@ async function projectCounts(attendees: WithId<IAttendee>[], events: IEvent[]) {
   for (const attendee of attendees) for (const email of attendee.emails ?? []) ownerByEmail.set(normalizedEmail(email), attendee._id.toString());
   const badgeSets = new Map<string, Set<string>>();
   const participationCounts = new Map<string, number>();
+  const latestEvents = new Map<string, { id: string; name: string; date: string }>();
   for (const event of events) {
-    const confirmedSource = event.attendeeListSource === 'imported' || event.attendeeListImported === true || !!event.zoomStats;
-    if (confirmedSource) {
+    // Directory events describe recorded roster associations, not an assertion
+    // of confirmed attendance. Location filters retain their stricter provenance.
+    {
       const seenInEvent = new Set<string>();
       for (const row of event.eventAttendees ?? []) {
         const id = row.attendeeId.toString();
         if (ids.has(id)) seenInEvent.add(id);
       }
-      for (const id of seenInEvent) participationCounts.set(id, (participationCounts.get(id) ?? 0) + 1);
+      for (const id of seenInEvent) {
+        participationCounts.set(id, (participationCounts.get(id) ?? 0) + 1);
+        const current = latestEvents.get(id);
+        const date = event.period?.date ?? '';
+        const eventId = event._id!.toString();
+        if (!current || date > current.date || date === current.date && eventId < current.id) latestEvents.set(id, { id: eventId, name: event.name, date });
+      }
     }
     const assignments = new Map((event.badgeEarnerAssignments ?? []).map(assignment => [
       (assignment.emails ?? []).map(normalizedEmail).sort().join('|'), assignment.attendeeId,
@@ -87,7 +107,15 @@ async function projectCounts(attendees: WithId<IAttendee>[], events: IEvent[]) {
       }
     }
   }
-  return { badgeSets, participationCounts };
+  return { badgeSets, participationCounts, latestEvents };
+}
+
+function directoryRows(profiles: WithId<IAttendee>[], counts: Awaited<ReturnType<typeof projectCounts>>, offset: number, pageSize: number): AttendeeDirectoryRow[] {
+  return profiles.map(a => ({ id: a._id.toString(), name: a.name, emails: a.emails ?? [], company: a.company ?? '', jobTitle: a.jobTitle ?? '',
+    badgeCount: counts.badgeSets.get(a._id.toString())?.size ?? 0, participationCount: counts.participationCounts.get(a._id.toString()) ?? 0,
+    latestEvent: counts.latestEvents.get(a._id.toString()) ?? null,
+  })).sort((a, b) => (b.latestEvent?.date ?? '').localeCompare(a.latestEvent?.date ?? '') || a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+    .slice(offset, offset + pageSize);
 }
 
 export async function searchAttendeeDirectory(query: AttendeeSearchQuery, requestedPage: number): Promise<AttendeeDirectoryResult> {
@@ -97,38 +125,40 @@ export async function searchAttendeeDirectory(query: AttendeeSearchQuery, reques
   const offset = (page - 1) * pageSize;
   const attendeeCollection = db.collection<IAttendee>('attendees');
   const pattern = query.text ? { $regex: escapeRegex(query.text), $options: 'i' } : null;
-  const attendeeFilter: Record<string, unknown> = {};
+  const attendeeFilter: Record<string, unknown> = { status: { $ne: 'merged' } };
+  if (query.profileGroups?.length) attendeeFilter.$and = query.profileGroups.map(group => ({
+    $or: group.map(clause => ({ [clause.field]: { $regex: clausePattern(clause), $options: 'i' } })),
+  }));
   if (query.company) attendeeFilter.company = { $regex: escapeRegex(query.company), $options: 'i' };
-  if (pattern) attendeeFilter.$or = [{ name: pattern }, { emails: pattern }, { company: pattern }];
-  const scope = eventFilter(query);
-  const structured = !!scope || query.minBadgesExclusive !== null;
+  if (pattern) attendeeFilter.$or = [{ name: pattern }, { emails: pattern }, { company: pattern }, { jobTitle: pattern }];
+  let scope = eventFilter(query);
+  if (query.planName) {
+    const plans = await db.collection<{ eventIds: ObjectId[] }>('enablementPlans').find({ name: { $regex: escapeRegex(query.planName), $options: 'i' } }).toArray();
+    scope = { ...(scope ?? {}), _id: { $in: [...new Map(plans.flatMap(p => p.eventIds ?? []).map(id => [id.toHexString(), id])).values()] } };
+  }
+  const hasBadgeFilter = query.minBadgesExclusive !== null || query.maxBadgesInclusive != null;
+  const structured = !!scope || hasBadgeFilter;
   const eventsPromise = db.collection<IEvent>('events').find(scope ?? {}).project<IEvent>({
     name: 1, location: 1, period: 1, sessions: 1, eventAttendees: 1, attendeeListSource: 1, attendeeListImported: 1, zoomStats: 1,
     badgedUsers: 1, badgeEarnerAssignments: 1,
   }).toArray();
 
   if (!structured) {
-    const [total, pageProfiles, events] = await Promise.all([
-      attendeeCollection.countDocuments(attendeeFilter),
-      attendeeCollection.find(attendeeFilter).sort({ name: 1, _id: 1 }).skip(offset).limit(pageSize).toArray(),
-      eventsPromise,
-    ]);
-    const { badgeSets, participationCounts } = await projectCounts(pageProfiles, events);
-    return {
-      rows: pageProfiles.map(a => ({ id: a._id!.toString(), name: a.name, emails: a.emails ?? [], company: a.company ?? '', jobTitle: a.jobTitle ?? '', badgeCount: badgeSets.get(a._id!.toString())?.size ?? 0, participationCount: participationCounts.get(a._id!.toString()) ?? 0 })),
-      total, page, pageSize,
-    };
+    // Sort the complete candidate set before pagination, never just the current page.
+    const [profiles, events] = await Promise.all([attendeeCollection.find(attendeeFilter).toArray(), eventsPromise]);
+    const counts = await projectCounts(profiles, events);
+    return { rows: directoryRows(profiles, counts, offset, pageSize), total: profiles.length, page, pageSize };
   }
 
   const events = await eventsPromise;
   const attendanceEvents = events.filter(event => event.attendeeListSource === 'imported' || event.attendeeListImported === true || !!event.zoomStats);
-  if (scope && query.minBadgesExclusive === null) {
+  if (scope && !hasBadgeFilter) {
     const ids = new Set(attendanceEvents.flatMap(event => (event.eventAttendees ?? []).map(row => row.attendeeId.toString())));
     const profiles = ids.size ? await attendeeCollection.find({ _id: { $in: [...ids].map(id => new ObjectId(id)) } }).toArray() : [];
     const candidates = profiles.filter(attendee => matchesProfile(attendee, query)).sort((a, b) => a.name.localeCompare(b.name) || a._id.toString().localeCompare(b._id.toString()));
-    const { badgeSets, participationCounts } = await projectCounts(profiles, events);
+    const counts = await projectCounts(profiles, events);
     return {
-      rows: candidates.slice(offset, offset + pageSize).map(a => ({ id: a._id.toString(), name: a.name, emails: a.emails ?? [], company: a.company ?? '', jobTitle: a.jobTitle ?? '', badgeCount: badgeSets.get(a._id.toString())?.size ?? 0, participationCount: participationCounts.get(a._id.toString()) ?? 0 })),
+      rows: directoryRows(candidates, counts, offset, pageSize),
       total: candidates.length, page, pageSize,
     };
   }
@@ -138,17 +168,22 @@ export async function searchAttendeeDirectory(query: AttendeeSearchQuery, reques
   const selectors: Record<string, unknown>[] = [];
   if (rosterIds.size) selectors.push({ _id: { $in: [...rosterIds].map(id => new ObjectId(id)) } });
   if (allScopedEmails.length) selectors.push({ emails: { $in: allScopedEmails } });
-  const profiles = selectors.length ? await attendeeCollection.find({ $or: selectors }).toArray() : [];
+  const profiles = await attendeeCollection.find({ ...attendeeFilter,
+    ...(scope ? { $and: [...(attendeeFilter.$and as Record<string, unknown>[] ?? []), { $or: selectors.length ? selectors : [{ _id: { $in: [] } }] }] } : {}),
+  }).toArray();
   const profileById = new Map(profiles.map(profile => [profile._id!.toString(), profile]));
-  const { badgeSets, participationCounts } = await projectCounts(profiles, events);
-  const candidateIds = query.minBadgesExclusive !== null ? new Set([...rosterIds, ...badgeSets.keys()]) : rosterIds;
+  const counts = await projectCounts(profiles, events);
+  const { badgeSets } = counts;
+  const candidateIds = hasBadgeFilter ? new Set(profiles.map(p => p._id.toString())) : rosterIds;
   const matches = [...candidateIds]
     .map(id => profileById.get(id))
     .filter((attendee): attendee is WithId<IAttendee> => !!attendee && matchesProfile(attendee, query))
+    .filter(attendee => !(query.city || query.country) || rosterIds.has(attendee._id.toString()))
     .filter(attendee => query.minBadgesExclusive === null || (badgeSets.get(attendee._id.toString())?.size ?? 0) > query.minBadgesExclusive)
+    .filter(attendee => query.maxBadgesInclusive == null || (badgeSets.get(attendee._id.toString())?.size ?? 0) <= query.maxBadgesInclusive)
     .sort((a, b) => a.name.localeCompare(b.name) || a._id.toString().localeCompare(b._id.toString()));
   return {
-    rows: matches.slice(offset, offset + pageSize).map(a => ({ id: a._id.toString(), name: a.name, emails: a.emails ?? [], company: a.company ?? '', jobTitle: a.jobTitle ?? '', badgeCount: badgeSets.get(a._id.toString())?.size ?? 0, participationCount: participationCounts.get(a._id.toString()) ?? 0 })),
+    rows: directoryRows(matches, counts, offset, pageSize),
     total: matches.length, page, pageSize,
   };
 }
@@ -168,7 +203,10 @@ export interface AttendeeHistoryRecord {
 export async function getAttendeeProfile(id: string): Promise<{ attendee: WithId<IAttendee>; history: AttendeeHistoryRecord[] } | null> {
   if (!ObjectId.isValid(id)) return null;
   const db = await getDb();
-  const attendee = await db.collection<IAttendee>('attendees').findOne({ _id: new ObjectId(id) });
+  const requested = await db.collection<IAttendee>('attendees').findOne({ _id: new ObjectId(id) });
+  if (!requested) return null;
+  const canonicalId = await resolveCanonicalAttendeeId(requested._id);
+  const attendee = await db.collection<IAttendee>('attendees').findOne({ _id: canonicalId });
   if (!attendee) return null;
   const normalizedEmails = new Set((attendee.emails ?? []).map(normalizedEmail));
   const events = await db.collection<IEvent>('events').find({

@@ -40,3 +40,5 @@ next-env.d.ts
 # Claude Code — personal, machine-local settings (allowlist, etc.)
 .claude/settings.local.json.env.local.bak
 .env*.local
+.vercel
+.env*

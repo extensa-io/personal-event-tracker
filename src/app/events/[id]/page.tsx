@@ -6,7 +6,6 @@ import { canEditContent } from '@/lib/client/permissions';
 import { getBadgeDuplicateReviewGroups, getEventAttendeeOptions, getEventAttendees } from '@/server/repositories/attendeeRepository';
 import { EventAttendeeTable } from '@/components/EventAttendeeTable';
 import { BadgeCard } from '@/components/BadgeCard';
-import { PossibleMatchReview } from '@/components/PossibleMatchReview';
 import { BadgeDuplicateReview } from '@/components/BadgeDuplicateReview';
 
 interface PageProps {
@@ -312,20 +311,16 @@ export default async function EventDetailPage({ params }: PageProps) {
                 )}
 
                 {/* Badge earner attribution and match review */}
-                {(duplicateReviewGroups.length > 0 || (event.unlinkedEarners?.length ?? 0) > 0 || (event.possibleMatches?.length ?? 0) > 0) && (
+                {(duplicateReviewGroups.length > 0 || (event.unlinkedEarners?.length ?? 0) > 0 || (event.possibleMatches?.length ?? 0) > 0 || (event.badgeEmailConflicts?.length ?? 0) > 0) && (
                   <div className="mt-4 space-y-3">
+                    <Link href={`/attendees/reviews?eventId=${id}`} className="block rounded border border-yellow-300 bg-yellow-50 p-3 text-sm text-yellow-900 underline">
+                      Review unresolved identities and ownership conflicts in Attendees. Global identity and event-only badge attribution are separate decisions.
+                    </Link>
                     {duplicateReviewGroups.length > 0 && (
                       <BadgeDuplicateReview
                         eventId={id}
                         groups={duplicateReviewGroups}
                         attendees={attendeeOptions}
-                        canEdit={canEditContent(session?.user?.role)}
-                      />
-                    )}
-                    {(event.possibleMatches?.length ?? 0) > 0 && (
-                      <PossibleMatchReview
-                        eventId={id}
-                        matches={event.possibleMatches!}
                         canEdit={canEditContent(session?.user?.role)}
                       />
                     )}

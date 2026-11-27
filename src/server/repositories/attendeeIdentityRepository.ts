@@ -1,9 +1,11 @@
 import { isDeepStrictEqual } from 'node:util';
+import { reviewDigest } from '@/lib/attendees/reviewCandidates';
 import { ObjectId, type ClientSession, type WithId } from 'mongodb';
 import { getDb } from '@/lib/db';
 import type { IAttendee, IAttendeeMergePreview } from '@/server/models/attendee';
 import type { IEvent, IEventAttendee } from '@/server/models/event';
 import type { IEnablementPlan, IPlanAttendee } from '@/server/models/enablementPlan';
+import { historyReferenceDigest, HISTORY_COLLECTIONS } from '@/server/repositories/attendeeHistoryRepository';
 
 const ATTENDEES = 'attendees';
 const EVENTS = 'events';
@@ -23,6 +25,9 @@ export interface MergeAttendeesInput {
   idempotencyKey: string;
   actorId: string;
   reason: string;
+  /** Internal reviewed operation, verified transactionally against a pending preview. */
+  reviewId?: string;
+  session?: ClientSession;
 }
 
 type IdentityChange = {
@@ -42,6 +47,8 @@ type IdentityChange = {
   createdAt: Date;
   compensatedBy?: string;
   requestFingerprint: string;
+  /** Source history references stay immutable and resolve via redirects. */
+  historyDigest?: string;
 };
 
 function normalizeEmail(email: string): string {
@@ -140,6 +147,16 @@ async function findBlockers(
     return roster || stringRefs.some(id => componentIds.has(id));
   });
   const blockers: string[] = [];
+  const profiles = await db.collection<IAttendee>(ATTENDEES).find({ _id: { $in: [...componentIds].map(id => new ObjectId(id)) } }, { session }).toArray();
+  const denials = await db.collection('attendeeIdentityDenials').find({ attendeeIds: { $in: [...componentIds].map(id => new ObjectId(id)) } }, { session }).toArray();
+  for (const denial of denials) {
+    const targets = (denial.attendeeIds as ObjectId[]).filter(id => componentIds.has(id.toHexString()));
+    if (targets.length > 1 || targets.length && profiles.some(profile => !targets.some(id => id.equals(profile._id!)) && profile.emails.some(email => (denial.emails as string[]).includes(normalizeEmail(email))))) {
+      blockers.push('A global different-people decision blocks this merge');
+    } else if (targets.length) {
+      blockers.push('A selected profile has a durable global rejection. Reviewed rejection-reference migration is required before merging it.');
+    }
+  }
   for (const event of affectedEvents) {
     const assignments = event.badgeEarnerAssignments ?? [];
     const assignedByIdentity = new Map<string, Set<string>>();
@@ -202,18 +219,27 @@ export async function resolveCanonicalAttendeeId(input: string | ObjectId): Prom
   }
 }
 
-export async function previewEmailOverlapMerge(attendeeIds: (string | ObjectId)[]): Promise<IAttendeeMergePreview> {
+export async function previewEmailOverlapMerge(attendeeIds: (string | ObjectId)[], reviewed = false): Promise<IAttendeeMergePreview> {
   if (attendeeIds.length < 2) throw new IdentityReconciliationError('INVALID', 'Select at least two attendee profiles');
   const db = await getDb();
   const requested = attendeeIds.map(id => typeof id === 'string' ? new ObjectId(id) : id);
   const component = await getComponent(db, requested);
-  if (component.length < 2 || !hasEmailOverlap(component)) throw new IdentityReconciliationError('NO_EMAIL_OVERLAP', 'Profiles do not have exact normalized email overlap');
+  if (component.length < 2 || (!reviewed && !hasEmailOverlap(component))) throw new IdentityReconciliationError('NO_EMAIL_OVERLAP', 'Profiles do not have exact normalized email overlap');
   const canonicalId = component[0]._id!;
   const componentIds = new Set(component.map(doc => doc._id!.toHexString()));
   const [{ blockers, affectedEvents }, plans] = await Promise.all([
     findBlockers(db, componentIds, canonicalId),
     planImpact(db, componentIds),
   ]);
+  let affectedHistoryRecords = 0;
+  const historyIds = component.map(doc => doc._id!);
+  for (const collection of HISTORY_COLLECTIONS) {
+    affectedHistoryRecords += await db.collection(collection).countDocuments({ $or: [
+      { attendeeId: { $in: historyIds } }, { 'evidence.sourceAttendeeId': { $in: historyIds } },
+      { 'observations.sourceAttendeeId': { $in: historyIds } }, { 'earned.ownerId': { $in: historyIds } },
+      { 'earned.attributedAttendeeId': { $in: historyIds } },
+    ] });
+  }
   const aliases = [...new Set(component.flatMap(doc => (doc.emails ?? []).map(normalizeEmail)).filter(Boolean))].sort();
   return {
     attendeeIds: component.map(doc => doc._id!),
@@ -221,8 +247,10 @@ export async function previewEmailOverlapMerge(attendeeIds: (string | ObjectId)[
     aliases,
     affectedEvents: affectedEvents.length,
     affectedPlans: plans.length,
+    affectedHistoryRecords,
     blockers,
     revisionById: Object.fromEntries(component.map(doc => [doc._id!.toHexString(), doc.revision ?? 0])),
+    impactDigest: reviewDigest({ events: affectedEvents, plans }),
   };
 }
 
@@ -365,13 +393,14 @@ export async function mergeAttendees(input: MergeAttendeesInput): Promise<Object
     attendeeIds: [...new Set(requested.map(id => id.toHexString()))].sort(),
     actorId: input.actorId,
     reason: input.reason,
+    ...(input.reviewId ? { reviewId: input.reviewId } : {}),
   });
   const db = await getDb();
   const client = db.client;
-  const session = client.startSession();
+  const session = input.session ?? client.startSession();
   try {
     let resultId: ObjectId | undefined;
-    await session.withTransaction(async () => {
+    const execute = async () => {
       const existing = await db.collection<IdentityChange>(CHANGES).findOne({ idempotencyKey: input.idempotencyKey }, { session });
       if (existing) {
         if (existing.type !== 'email-overlap-merge' || existing.requestFingerprint !== requestFingerprint) {
@@ -380,8 +409,14 @@ export async function mergeAttendees(input: MergeAttendeesInput): Promise<Object
         resultId = existing.canonicalId;
         return;
       }
+      if (input.reviewId) {
+        const review = await db.collection('attendeeIdentityReviews').findOne({ _id: new ObjectId(input.reviewId), status: 'pending', action: 'same-person', actorId: input.actorId }, { session });
+        if (!review || !isDeepStrictEqual(review.mergePreview?.revisionById, input.expectedRevisions) || !isDeepStrictEqual([...(review.selectedAttendeeIds as string[])].sort(), [...input.attendeeIds].sort())) {
+          throw new IdentityReconciliationError('INVALID', 'A current approved review preview is required');
+        }
+      }
       const component = await getComponent(db, requested, session);
-      if (component.length < 2 || !hasEmailOverlap(component)) throw new IdentityReconciliationError('NO_EMAIL_OVERLAP', 'Profiles do not have exact normalized email overlap');
+      if (component.length < 2 || (!input.reviewId && !hasEmailOverlap(component))) throw new IdentityReconciliationError('NO_EMAIL_OVERLAP', 'Profiles do not have exact normalized email overlap');
       const componentIds = new Set(component.map(doc => doc._id!.toHexString()));
       const expectedRevisions = input.expectedRevisions ?? {};
       for (const doc of component) {
@@ -393,7 +428,14 @@ export async function mergeAttendees(input: MergeAttendeesInput): Promise<Object
       const { blockers, affectedEvents } = await findBlockers(db, componentIds, canonical._id!, session);
       if (blockers.length) throw new IdentityReconciliationError('CONFLICT', blockers.join('; '));
       const plans = await planImpact(db, componentIds, session);
+      if (input.reviewId) {
+        const reviewed = await db.collection('attendeeIdentityReviews').findOne({ _id: new ObjectId(input.reviewId) }, { session });
+        if (reviewed?.mergePreview?.impactDigest !== reviewDigest({ events: affectedEvents, plans })) {
+          throw new IdentityReconciliationError('STALE', 'Event/plan impact changed since preview');
+        }
+      }
       const merged = mergeProfile(component, canonical);
+      if (input.reviewId) merged.emailAliases = merged.emailAliases?.map(alias => ({ ...alias, method: 'manual', evidenceId: input.reviewId, confirmedBy: input.actorId }));
       const beforeEvents = affectedEvents.map(event => ({ _id: event._id!, snapshot: eventIdentitySnapshot(event) }));
       const afterEvents = affectedEvents.map(event => ({ _id: event._id!, snapshot: eventIdentitySnapshot(transformEvent(event, componentIds, canonical._id!)) }));
       const beforePlans = plans.map(plan => ({ _id: plan._id!, ...(plan.planAttendees !== undefined ? { planAttendees: plan.planAttendees } : {}) }));
@@ -444,13 +486,16 @@ export async function mergeAttendees(input: MergeAttendeesInput): Promise<Object
         reason: input.reason,
         createdAt: new Date(),
         requestFingerprint,
+        historyDigest: await historyReferenceDigest(db, component.map(doc => doc._id!), session),
       }, { session });
       resultId = canonical._id!;
-    });
+    };
+    if (input.session) await execute();
+    else await session.withTransaction(execute);
     if (!resultId) throw new Error('Reconciliation completed without a canonical ID');
     return resultId;
   } finally {
-    await session.endSession();
+    if (!input.session) await session.endSession();
   }
 }
 
@@ -480,6 +525,14 @@ export async function compensateAttendeeMerge(idempotencyKey: string, actorId: s
         if (!current || (current.revision ?? 0) !== original.afterRevisionById[id]) {
           throw new IdentityReconciliationError('CONFLICT', `Attendee ${id} changed after merge; reviewed split is required`);
         }
+      }
+      const currentHistoryDigest = await historyReferenceDigest(db, original.before.map(doc => doc._id!), session);
+      if (original.historyDigest === undefined) {
+        // Old audits have no source snapshot; refuse compensation if histories now exist.
+        const emptyDigest = await historyReferenceDigest(db, [], session);
+        if (currentHistoryDigest !== emptyDigest) throw new IdentityReconciliationError('CONFLICT', 'Source histories were added after merge; reviewed split is required');
+      } else if (currentHistoryDigest !== original.historyDigest) {
+        throw new IdentityReconciliationError('CONFLICT', 'Source histories changed after merge; reviewed split is required');
       }
       const afterEventSnapshots = new Map(original.afterEvents.map(item => [item._id.toHexString(), item.snapshot]));
       for (const before of original.beforeEvents) {

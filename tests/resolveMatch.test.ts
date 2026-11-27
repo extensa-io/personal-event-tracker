@@ -91,13 +91,13 @@ describe('Resolve possible badge-earner match', () => {
     expect(event!.report.attendees.badgesByAttendees).toBe(1);
   });
 
-  it('approve merges the earner email into the attendee record', async () => {
+  it('legacy approve cannot bypass previewed global review', async () => {
     const res = await resolve({ attendeeId: attendeeId.toString(), badgedUserEmails: [EARNER_EMAIL], action: 'approve' });
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(409);
 
     const db = await getDb();
     const attendee = await db.collection('attendees').findOne({ _id: attendeeId });
-    expect(attendee!.emails).toContain(EARNER_EMAIL);
+    expect(attendee!.emails).not.toContain(EARNER_EMAIL);
   });
 
   it('applies multiple decisions together', async () => {
