@@ -36,6 +36,9 @@ interface DuplicatableEvent {
   report?: unknown;
   sessions?: DuplicatableSession[];
   eventAttendees?: unknown;
+  attendeeIdentityRevision?: unknown;
+  badgeEmailConflicts?: unknown;
+  badgeDuplicateReviewGroups?: unknown;
   attendeeListImported?: unknown;
   attendeeListSource?: unknown;
   badgedUsers?: unknown;
@@ -64,6 +67,9 @@ const EMPTY_REPORT = {
 export function stripPerEventData<T extends DuplicatableEvent>(event: T): T {
   const {
     eventAttendees: _eventAttendees,
+    attendeeIdentityRevision: _attendeeIdentityRevision,
+    badgeEmailConflicts: _badgeEmailConflicts,
+    badgeDuplicateReviewGroups: _badgeDuplicateReviewGroups,
     attendeeListImported: _attendeeListImported,
     attendeeListSource: _attendeeListSource,
     badgedUsers: _badgedUsers,

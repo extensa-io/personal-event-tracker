@@ -60,6 +60,9 @@ describe('stripPerEventData', () => {
     expect(copy).not.toHaveProperty('badgedUsers');
     expect(copy).not.toHaveProperty('zoomStats');
     expect(copy).not.toHaveProperty('possibleMatches');
+    expect(copy).not.toHaveProperty('badgeEmailConflicts');
+    expect(copy).not.toHaveProperty('badgeDuplicateReviewGroups');
+    expect(copy).not.toHaveProperty('attendeeIdentityRevision');
     expect(copy).not.toHaveProperty('unlinkedEarners');
     expect(copy).not.toHaveProperty('rejectedMatches');
   });

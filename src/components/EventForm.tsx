@@ -84,6 +84,9 @@ interface EventFormProps {
     }[];
     badgedUsers?: { name: string; emails: string[]; badges: string[] }[];
     zoomStats?: IZoomStats;
+    eventAttendees?: { attendeeId: string; engagement: 'premium' | 'meaningful' | 'low' | 'registered' }[];
+    badgeEarnerAssignments?: { emails: string[]; attendeeId: string | null }[];
+    attendeeIdentityRevision?: number;
   };
   isDuplicate?: boolean;
 }

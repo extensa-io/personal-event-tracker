@@ -1,4 +1,4 @@
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { MongoClient, Db } from 'mongodb';
 import { beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import { DB_NAME } from '@/lib/db';
@@ -11,12 +11,13 @@ vi.mock('../src/auth', () => ({
   handlers: {},
 }));
 
-let mongod: MongoMemoryServer;
+let mongod: MongoMemoryReplSet;
 let client: MongoClient;
 let db: Db;
 
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create();
+  // Transactions used by canonical identity reconciliation require a replica set.
+  mongod = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   const uri = mongod.getUri();
   process.env.MONGODB_URI = uri;
 

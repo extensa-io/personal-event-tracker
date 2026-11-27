@@ -17,7 +17,7 @@ interface EventCardProps {
       csat?: number;
       attendees?: { total?: number; badgedAttendees?: number; totalBadges?: number };
     };
-    sessions?: unknown[];
+    sessionsCount?: number;
     noAttendeeList?: boolean;
     attendeeListSource?: 'imported' | 'badge-derived' | 'no-roster' | 'unknown';
     needsMatchReview?: boolean;
@@ -182,12 +182,12 @@ export function EventCard({ event, userRole }: EventCardProps) {
           </div>
         )}
 
-        {event.sessions && event.sessions.length > 0 && (
+        {(event.sessionsCount ?? 0) > 0 && (
           <div className="mt-4 flex items-center gap-2 text-sm text-mongodb-slate">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
             </svg>
-            {event.sessions.length} session{event.sessions.length !== 1 ? 's' : ''}
+            {event.sessionsCount} session{event.sessionsCount !== 1 ? 's' : ''}
           </div>
         )}
       </div>

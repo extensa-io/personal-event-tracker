@@ -34,6 +34,18 @@ export interface IPossibleMatch {
   confidence: number; // 0–100
 }
 
+// Strong fuzzy match blocked because one or more emails are owned by another profile.
+export interface IBadgeEmailConflict {
+  name: string;
+  emails: string[];
+  badges: string[];
+  attendeeId: string;
+  attendeeName: string;
+  attendeeEmail: string;
+  confidence: number;
+  conflicts: { email: string; ownedBy: string }[];
+}
+
 // Badge earner with no attendee match (<60% confidence or no name match).
 export interface IUnlinkedEarner {
   name: string;
@@ -140,6 +152,8 @@ export interface IEvent{
   zoomStats?: IZoomStats;
   /** Badge earners whose name fuzzy-matched an attendee (60–84%). Awaiting manual review. */
   possibleMatches?: IPossibleMatch[];
+  /** Strong matches blocked because their email is owned by a different profile. */
+  badgeEmailConflicts?: IBadgeEmailConflict[];
   /** Different earner identities sharing attendee emails; human review required. */
   badgeDuplicateReviewGroups?: IBadgeDuplicateReviewGroup[];
   /** Badge earners with no attendee match. Earned via shared link, not confirmed attendees. */
@@ -148,4 +162,6 @@ export interface IEvent{
   rejectedMatches?: IRejectedMatch[];
   /** Human-reviewed per-event attribution for earners whose emails collide on one attendee. */
   badgeEarnerAssignments?: IBadgeEarnerAssignment[];
+  /** Optimistic revision used by audited attendee reconciliation. */
+  attendeeIdentityRevision?: number;
 }

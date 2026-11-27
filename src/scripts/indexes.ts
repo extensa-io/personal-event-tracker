@@ -71,6 +71,10 @@ const DESIRED: Record<string, IndexDef[]> = {
     options: { unique: true, partialFilterExpression: { emails: { $type: 'string' } } },
   }],
   // Login identity, unique in the live database since before these definitions.
+  attendeeIdentityChanges: [
+    { key: { idempotencyKey: 1 }, options: { unique: true } },
+    { key: { canonicalId: 1, createdAt: -1 } },
+  ],
   users: [{ key: { email: 1 }, options: { unique: true } }, { key: { role: 1 } }],
 };
 

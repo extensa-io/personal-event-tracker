@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 
 type Engagement = 'premium' | 'meaningful' | 'low' | 'registered';
 
@@ -119,9 +119,8 @@ export function EventAttendeeTable({ attendees }: { attendees: EventAttendeeRow[
               const key = a.email || a.name;
               const isExpanded = expandedKey === key;
               return (
-                <>
+                <Fragment key={key}>
                   <tr
-                    key={key}
                     onClick={() => toggleExpand(key)}
                     className={`cursor-pointer transition-colors ${isExpanded ? 'bg-mongodb-mint/10' : 'hover:bg-gray-50'}`}
                   >
@@ -159,7 +158,7 @@ export function EventAttendeeTable({ attendees }: { attendees: EventAttendeeRow[
                       </td>
                     </tr>
                   )}
-                </>
+                </Fragment>
               );
             })}
           </tbody>

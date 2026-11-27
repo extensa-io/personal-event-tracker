@@ -324,7 +324,7 @@ export default async function StatsPage({ searchParams }: PageProps) {
   const params = await searchParams;
 
   const fiscalYears = getFiscalYearOptions();
-  const presenterNames = (await findAllPresenters()).map(p => p.name);
+  const presenterNames = [...new Set((await findAllPresenters()).map(p => p.name))];
   const defaultFY = getCurrentFiscalYear();
   const selectedFY = params.fy || defaultFY;
   const selectedQuarter = params.q || 'All';

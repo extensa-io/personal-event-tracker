@@ -259,6 +259,11 @@ export async function getEventById(id: string) {
 
   if (!event) return null;
 
+  const eventAttendees = (event.eventAttendees ?? []).map(row => ({
+    attendeeId: row.attendeeId.toString(),
+    engagement: row.engagement,
+  }));
+
   const sessions = (event.sessions || []).map(s => ({
     ...s,
     _id: s._id ? s._id.toString() : undefined,
@@ -279,6 +284,7 @@ export async function getEventById(id: string) {
   return {
     ...event,
     _id: event._id.toString(),
+    eventAttendees,
     sessions,
   };
 }

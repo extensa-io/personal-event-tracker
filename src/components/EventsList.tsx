@@ -44,7 +44,7 @@ export function EventsList({ events, userRole, eventsNeedingBadgeDuplicateReview
             location: event.location,
             period: event.period,
             report: { ...event.report, attendees: { ...event.report?.attendees, total: totalAttendees(event) } },
-            sessions: event.sessions,
+            sessionsCount: event.sessions?.length ?? 0,
             noAttendeeList: event.attendeeListSource === 'no-roster' || (!event.attendeeListSource && !event.eventAttendees?.length),
             needsMatchReview: (event.possibleMatches?.length ?? 0) > 0,
             needsBadgeDuplicateReview: eventsNeedingBadgeDuplicateReview.has(event._id.toString()),
