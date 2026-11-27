@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { ObjectId } from 'mongodb';
-import { readFileSync } from 'node:fs';
 import { getDb } from '@/lib/db';
 import { upsertAttendees } from '@/server/repositories/attendeeRepository';
 import { createTestApiKey, createMockRequest, authHeader } from './helpers';
@@ -186,6 +185,15 @@ describe('Import Attendees (CSV)', () => {
     ].join('\n');
   }
 
+  function zoomQosCSV(rows: Array<{ name: string; email: string; joinTime: string; leaveTime: string }>): string {
+    return [
+      'Meeting ID,123,,,,,,,,,',
+      'Meeting ID,Test Webinar,,,,,,,,,',
+      'Participant,Email,Join Time,Leave Time',
+      ...rows.map(row => `${row.name},${row.email},${row.joinTime},${row.leaveTime}`),
+    ].join('\n');
+  }
+
   async function postBody(body: object) {
     const request = createMockRequest(`/api/events/${eventId}/import-attendees`, {
       method: 'POST',
@@ -215,42 +223,63 @@ describe('Import Attendees (CSV)', () => {
     expect(await getEventAttendees()).toHaveLength(2);
   });
 
-  it('recalculates the Despegar QoS export ignoring the legacy local start time', async () => {
+  it('analyzes a QoS export using its arrival wave, not the legacy local start time', async () => {
     const db = await getDb();
     await db.collection('events').updateOne({ _id: new ObjectId(eventId) }, { $set: {
       startTime: '08:35', duration: { hours: 2, minutes: 0 },
       'location.virtual': true,
     } });
-    const csvContent = readFileSync('assets/UserQos_996_0293_2062.csv', 'utf8');
+    const csvContent = zoomQosCSV([
+      ...Array.from({ length: 3 }, (_, i) => ({
+        name: `Premium ${i}`, email: `premium${i}@test.com`, joinTime: '5:32 AM', leaveTime: '7:32 AM',
+      })),
+      { name: 'Meaningful', email: 'meaningful@test.com', joinTime: '5:32 AM', leaveTime: '6:32 AM' },
+      { name: 'Low', email: 'low@test.com', joinTime: '5:32 AM', leaveTime: '6:20 AM' },
+      { name: 'MongoDB Staff', email: 'staff@mongodb.com', joinTime: '5:32 AM', leaveTime: '7:32 AM' },
+    ]);
     const preview = await (await postBody({ csvContent })).json();
     expect(preview.zoom.effectiveWindow).toEqual({ start: '5:32 AM', end: '7:32 AM' });
-    expect(preview.zoom.totalParticipants).toBe(457);
-    expect(preview.zoom.analyzedParticipants).toBe(341);
-    expect(preview.zoom.premium).toBe(285);
-    expect(preview.zoom.meaningful).toBe(20);
-    expect(preview.zoom.low).toBe(36);
-    expect(preview.zoom.attendanceRate).toBe(83.6);
+    expect(preview.zoom.totalParticipants).toBe(6);
+    expect(preview.zoom.analyzedParticipants).toBe(5);
+    expect(preview.zoom.premium).toBe(3);
+    expect(preview.zoom.meaningful).toBe(1);
+    expect(preview.zoom.low).toBe(1);
+    expect(preview.zoom.attendanceRate).toBe(60);
     expect(preview.zoom.warnings).toEqual([]);
     expect(await getEventAttendees()).toBeUndefined();
     const applied = await (await postBody({ csvContent, confirm: true })).json();
     expect(applied.applied).toBe(true);
-    expect(await getEventAttendees()).toHaveLength(341);
+    expect(await getEventAttendees()).toHaveLength(5);
     const event = await db.collection('events').findOne({ _id: new ObjectId(eventId) });
     expect(event!.report.attendees.total).toBe(applied.premium + applied.meaningful);
   });
 
-  it('imports the large LATAM QoS export and preserves tiers on reimport', async () => {
+  it('imports a larger self-contained QoS export and preserves tiers on reimport', async () => {
     const db = await getDb();
     await db.collection('events').updateOne({ _id: new ObjectId(eventId) }, { $set: {
       duration: { hours: 2, minutes: 0 }, 'location.virtual': true,
     } });
-    const csvContent = readFileSync('assets/UserQos_996_9012_6301.csv', 'utf8');
+    const csvContent = zoomQosCSV([
+      ...Array.from({ length: 40 }, (_, i) => ({
+        name: `Premium ${i}`, email: `premium${i}@test.com`, joinTime: '5:32 AM', leaveTime: '7:32 AM',
+      })),
+      ...Array.from({ length: 30 }, (_, i) => ({
+        name: `Meaningful ${i}`, email: `meaningful${i}@test.com`, joinTime: '5:32 AM', leaveTime: '6:32 AM',
+      })),
+      ...Array.from({ length: 30 }, (_, i) => ({
+        name: `Low ${i}`, email: `low${i}@test.com`, joinTime: '5:32 AM', leaveTime: '6:20 AM',
+      })),
+      { name: 'MongoDB Staff', email: 'staff@mongodb.com', joinTime: '5:32 AM', leaveTime: '7:32 AM' },
+    ]);
     const previewRes = await postBody({ csvContent });
     expect(previewRes.status).toBe(200);
     const preview = await previewRes.json();
     expect(preview.kind).toBe('zoom');
-    expect(preview.zoom.totalParticipants).toBe(1819);
-    expect(preview.zoom.analyzedParticipants).toBe(1316);
+    expect(preview.zoom.totalParticipants).toBe(101);
+    expect(preview.zoom.analyzedParticipants).toBe(100);
+    expect(preview.zoom.premium).toBe(40);
+    expect(preview.zoom.meaningful).toBe(30);
+    expect(preview.zoom.low).toBe(30);
     expect(await getEventAttendees()).toBeUndefined();
 
     for (let attempt = 0; attempt < 2; attempt++) {
