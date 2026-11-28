@@ -1,2 +1,8 @@
 import Link from 'next/link';
-export default function AttendeeJobsPage() { return <section className="rounded-xl bg-white p-6"><Link href="/attendees" className="text-sm text-mongodb-forest underline">← Attendees</Link><h1 className="mt-4 text-2xl font-bold text-mongodb-evergreen">Jobs</h1><p className="mt-2 text-mongodb-slate">Refresh jobs are not available in this read-only phase.</p></section>; }
+import { auth } from '@/auth';
+import { canCreateContent } from '@/lib/client/permissions';
+import { AttendeeJobs } from '@/components/AttendeeJobs';
+export default async function AttendeeJobsPage() {
+  const session = await auth();
+  return <section className="rounded-xl bg-white p-6"><Link href="/attendees" className="text-sm text-mongodb-forest underline">← Attendees</Link><h1 className="mt-4 text-2xl font-bold text-mongodb-evergreen">Jobs</h1><AttendeeJobs canEdit={canCreateContent(session?.user?.role)} /></section>;
+}

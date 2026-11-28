@@ -7,7 +7,6 @@ import { FiltersDropdown } from '@/components/FiltersDropdown';
 import { EventsList } from '@/components/EventsList';
 import { findEventsWithBadgeDuplicateReview } from '@/server/repositories/attendeeRepository';
 import { AppHeader } from '@/components/AppHeader';
-import { SettingsMenu } from '@/components/SettingsMenu';
 import { canCreateContent } from '@/lib/client/permissions';
 
 interface PageProps {
@@ -55,7 +54,6 @@ export default async function HomePage({ searchParams }: PageProps) {
                 </svg>
                 <span className="hidden sm:inline">Add Event</span>
               </Link>
-              <SettingsMenu />
             </div>
           )}
         </div>

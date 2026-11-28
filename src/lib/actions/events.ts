@@ -53,6 +53,7 @@ export type EventFormData = {
   };
   files?: { name: string; link: string }[];
   sessions?: {
+    _id?: string;
     presentation: { _id?: string; name: string };
     presenter: { _id?: string; name: string; role: string };
     link: string;
@@ -221,6 +222,7 @@ function normalizeSessionPresentations(sessions: EventFormData['sessions']): Eve
   if (!sessions) return sessions;
   return sessions.map(s => ({
     ...s,
+    _id: (s._id ? new ObjectId(s._id) : new ObjectId()) as unknown as string,
     presentation: {
       ...s.presentation,
       ...(s.presentation._id ? { _id: new ObjectId(s.presentation._id) as unknown as string } : {}),

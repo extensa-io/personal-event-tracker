@@ -42,9 +42,12 @@ export interface BadgeSyncResult {
  *  5. Persist all changes to the event document
  *  6. Cascade to plans
  */
-export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult | null> {
+export async function syncEventBadges(eventId: string, options: { strict?: boolean; beforePersist?: () => Promise<void> } = {}): Promise<BadgeSyncResult | null> {
   const event = await findEventById(eventId);
-  if (!event) return null;
+  if (!event) {
+    if (options.strict) throw new Error('Event no longer exists');
+    return null;
+  }
 
   // ── 1. Collect badge links ──────────────────────────────────────────────────
   const badgeLinks: { name: string; link: string }[] = [];
@@ -75,7 +78,8 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
       console.log(`[badgeSync] Excluded ${excluded} MongoDB-staff badge earner(s)`);
     }
   } catch (err) {
-    console.warn('[badgeSync] Skills DB unavailable, skipping badge sync:', (err as Error).message);
+    if (options.strict) throw new Error('Skills provider unavailable; badge refresh failed', { cause: err });
+    console.warn('[badgeSync] Skills DB unavailable; badge sync not completed');
     return null;
   }
 
@@ -149,6 +153,7 @@ export async function syncEventBadges(eventId: string): Promise<BadgeSyncResult 
 
   // ── 5. Persist ─────────────────────────────────────────────────────────────
   const db = await getDb();
+  await options.beforePersist?.();
   const persisted = await db.collection<IEvent>('events').updateOne({ _id: new ObjectId(eventId), attendeeIdentityRevision: event.attendeeIdentityRevision ?? { $exists: false } }, { $set: {
     sessions: updatedSessions as IEvent['sessions'],
     badgedUsers,

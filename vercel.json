@@ -1,6 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
+    "src/app/api/queues/attendee-processing/route.ts": {
+      "maxDuration": 300,
+      "experimentalTriggers": [
+        { "type": "queue/v2beta", "topic": "attendee-processing-v1", "retryAfterSeconds": 420, "maxDeliveries": 10, "maxConcurrency": 1 }
+      ]
+    },
     "src/app/api/queues/attendee-review-analysis/route.ts": {
       "maxDuration": 60,
       "experimentalTriggers": [

@@ -30,8 +30,8 @@ export async function historyReferenceDigest(db: Db, ids: ObjectId[], session?: 
  * Atomic event checkpoint + idempotent source records. No external I/O inside transaction.
  * expectedDigest must come from a reviewed read of the event, never a blind retry.
  */
-export async function ingestEventHistory(eventId: ObjectId, sources: IEarnedBadgeSource[], expectedDigest: string): Promise<void> {
-  const db = await getDb();
+export async function ingestEventHistory(eventId: ObjectId, sources: IEarnedBadgeSource[], expectedDigest: string, targetDb?: Db): Promise<void> {
+  const db = targetDb ?? await getDb();
   const session = db.client.startSession();
   try {
     await session.withTransaction(async () => {
@@ -47,15 +47,16 @@ export async function ingestEventHistory(eventId: ObjectId, sources: IEarnedBadg
       }
       // Claim all referenced identity revisions to serialize ingestion against merges/compensation.
       const claimed = new Set<string>();
+      const writes = new Map<string, import('mongodb').AnyBulkWriteOperation<import('mongodb').Document>[]>();
+      const queueWrite = (collection: string, operation: import('mongodb').AnyBulkWriteOperation<import('mongodb').Document>) => {
+        const operations = writes.get(collection) ?? []; operations.push(operation); writes.set(collection, operations);
+      };
       const claim = async (id: ObjectId) => {
         const canonical = resolve(id);
         const key = canonical.toHexString();
         if (!claimed.has(key)) {
           const person = attendees.find(p => p._id!.equals(canonical))!;
-          const result = await db.collection<IAttendee>('attendees').updateOne(
-            { _id: canonical, revision: person.revision ?? { $exists: false } },
-            { $inc: { revision: 1 } }, { session });
-          if (result.modifiedCount !== 1) throw new Error('Stale attendee history input');
+          queueWrite('attendees', { updateOne: { filter: { _id: canonical, revision: person.revision ?? { $exists: false } }, update: { $inc: { revision: 1 } } } });
           person.revision = (person.revision ?? 0) + 1;
           claimed.add(key);
         }
@@ -80,12 +81,12 @@ export async function ingestEventHistory(eventId: ObjectId, sources: IEarnedBadg
       for (const current of rosterGroups.values()) {
         const related = previous.filter(p => resolve(p.attendeeId).equals(current.attendeeId));
         const evidence = [...new Map([...related.flatMap(p => p.evidence), ...current.evidence].map(e => [e.sourceKey, e])).values()];
-        await db.collection<IAttendeeParticipation>('attendeeParticipations').updateOne({ eventId, attendeeId: current.attendeeId },
-          { $set: { ...current, evidence, revision: Math.max(0, ...related.map(p => p.revision)) + 1 } }, { upsert: true, session });
+        queueWrite('attendeeParticipations', { updateOne: { filter: { eventId, attendeeId: current.attendeeId },
+          update: { $set: { ...current, evidence, revision: Math.max(0, ...related.map(p => p.revision)) + 1 } }, upsert: true } });
       }
       // Retain removed observations, but never count an old roster projection as current attendance.
       for (const old of previous) if (!rosterGroups.has(resolve(old.attendeeId).toHexString()) || !old.attendeeId.equals(resolve(old.attendeeId))) {
-        await db.collection<IAttendeeParticipation>('attendeeParticipations').updateOne({ _id: old._id }, { $set: { confirmed: false, active: false, engagement: 'registered' }, $inc: { revision: 1 } }, { session });
+        queueWrite('attendeeParticipations', { updateOne: { filter: { _id: old._id }, update: { $set: { confirmed: false, active: false, engagement: 'registered' }, $inc: { revision: 1 } } } });
       }
       const snapshot: IAttendeeProjectionState = { _id: eventId, version: HISTORY_PROJECTION_VERSION, inputDigest: expectedDigest,
         identityDigest: '', revision: 0, generatedAt: new Date(), mode: 'shadow', earned: [], issues: [] };
@@ -94,12 +95,20 @@ export async function ingestEventHistory(eventId: ObjectId, sources: IEarnedBadg
         const slug = extractCourseSlug(source.coursePath);
         courseTemplates.set(slug, new Set([...(courseTemplates.get(slug) ?? []), source.templateId]));
       }
+      const priorTemplatesByCourse = new Map<string, Set<string>>();
+      const achievementsByDefinition = new Map<string, IAttendeeAchievement[]>();
       const sourceById = new Map<string, IEarnedBadgeSource>();
       for (const source of sources.filter(s => s.passed === true)) {
         const prior = sourceById.get(source.sourceId);
         if (prior && digest(prior) !== digest(source)) throw new Error('Conflicting duplicate earned source key');
         sourceById.set(source.sourceId, source);
       }
+      const identities = await db.collection<IAttendeeIdentity>('attendeeIdentities').find({ sourceKey: { $in: [...sourceById.keys()].map(id => `skills:delivery:${id}`) } }, { session }).toArray();
+      const identitiesByKey = new Map(identities.map(identity => [identity.sourceKey, identity]));
+      const decisions = await db.collection<SourceIdentityDecision>(SOURCE_DECISIONS).find({ _id: { $in: identities.flatMap(identity => identity._id ? [identity._id] : []) } }, { session }).toArray();
+      const decisionsById = new Map(decisions.map(decision => [String(decision._id), decision]));
+      const deliveries = await db.collection<IBadgeDelivery>('badgeDeliveries').find({ sourceKey: { $in: [...sourceById.keys()].map(id => `skills:${id}`) } }, { session }).toArray();
+      const deliveriesByKey = new Map(deliveries.map(delivery => [delivery.sourceKey, delivery]));
       for (const source of sourceById.values()) {
         if (source.passed !== true) continue; // runtime protection as well as the adapter's DB predicate
         const slug = extractCourseSlug(source.coursePath);
@@ -113,8 +122,8 @@ export async function ingestEventHistory(eventId: ObjectId, sources: IEarnedBadg
         let state: IAttendeeIdentity['state'] = candidates.size > 1 ? 'conflict' : ownerId ? 'exact-email' : 'unresolved';
         // One observation per delivery: account IDs retain provenance, not assumed global ownership.
         const identityKey = `skills:delivery:${source.sourceId}`;
-        const existingIdentity = await db.collection<IAttendeeIdentity>('attendeeIdentities').findOne({ sourceKey: identityKey }, { session });
-        const reviewedSource = existingIdentity ? await db.collection<SourceIdentityDecision>(SOURCE_DECISIONS).findOne({ _id: existingIdentity._id }, { session }) : null;
+        const existingIdentity = identitiesByKey.get(identityKey);
+        const reviewedSource = existingIdentity ? decisionsById.get(String(existingIdentity._id)) : undefined;
         if (reviewedSource) {
           const incomingIdentity = { provider: 'skills', sourceKey: identityKey, accountId: source.accountId, observedName: source.name, observedEmail: email } as IAttendeeIdentity;
           if (reviewedSource.sourceObservationDigest !== sourceObservationDigest(incomingIdentity)) throw new Error('Reviewed source observation changed');
@@ -128,12 +137,12 @@ export async function ingestEventHistory(eventId: ObjectId, sources: IEarnedBadg
         const identityId = existingIdentity?._id ?? new ObjectId();
         const identity: IAttendeeIdentity = { provider: 'skills', sourceKey: identityKey, accountId: source.accountId,
           observedName: source.name, observedEmail: email, attendeeId: ownerId, state };
-        await db.collection<IAttendeeIdentity>('attendeeIdentities').updateOne({ _id: identityId }, { $set: identity }, { upsert: true, session });
+        queueWrite('attendeeIdentities', { updateOne: { filter: { _id: identityId }, update: { $set: identity }, upsert: true } });
         const sourceKey = `skills:${source.sourceId}`;
-        const delivery = await db.collection<IBadgeDelivery>('badgeDeliveries').findOne({ sourceKey }, { session });
+        const delivery = deliveriesByKey.get(sourceKey);
         if (delivery && digest(delivery.source) !== digest({ ...source, email })) throw new Error('Earned source key changed; reviewed recovery required');
         const deliveryId = delivery?._id ?? new ObjectId();
-        await db.collection<IBadgeDelivery>('badgeDeliveries').updateOne({ _id: deliveryId }, { $setOnInsert: { sourceKey, source: { ...source, email }, identityId } }, { upsert: true, session });
+        queueWrite('badgeDeliveries', { updateOne: { filter: { _id: deliveryId }, update: { $setOnInsert: { sourceKey, source: { ...source, email }, identityId } }, upsert: true } });
         const conflicts = (event.badgeEmailConflicts ?? []).some(c => c.emails.some(e => emailKey(e) === email)) ||
           (event.badgeDuplicateReviewGroups ?? []).some(g => g.earners.some(e => e.emails.some(address => emailKey(address) === email)));
         const assignments = (event.badgeEarnerAssignments ?? []).filter(a => a.emails.some(e => emailKey(e) === email));
@@ -154,12 +163,17 @@ export async function ingestEventHistory(eventId: ObjectId, sources: IEarnedBadg
           snapshot.issues.push({ sourceId: source.sourceId, code: !source.templateId ? 'missing-template-id' : 'conflicting-course-template' });
           continue;
         }
-        const priorCourseSources = await db.collection<IBadgeDelivery>('badgeDeliveries').find({
-          'source.coursePath': { $gte: `/learn/course/${slug}/`, $lt: `/learn/course/${slug}0` },
-        }, { session }).toArray();
-        if (priorCourseSources.some(d => d.source.templateId && d.source.templateId !== source.templateId)) {
+        if (!priorTemplatesByCourse.has(slug)) {
+          const priorCourseSources = await db.collection<IBadgeDelivery>('badgeDeliveries').find({
+            'source.coursePath': { $gte: `/learn/course/${slug}/`, $lt: `/learn/course/${slug}0` },
+          }, { session, projection: { 'source.templateId': 1 } }).toArray();
+          priorTemplatesByCourse.set(slug, new Set(priorCourseSources.flatMap(d => d.source.templateId ? [d.source.templateId] : [])));
+        }
+        const templates = priorTemplatesByCourse.get(slug)!;
+        if ([...templates].some(template => template !== source.templateId)) {
           throw new Error('Course badge definition changed; reviewed resolution required');
         }
+        templates.add(source.templateId);
         const definitionKey = `skills:template:${source.templateId}`;
         const sessionIds = sessions.flatMap(s => s._id ? [s._id] : []);
         const sourceIdentityKey = ownerId ? ownerId.toHexString() : source.accountId ? `skills:account:${source.accountId}` : email ? `skills:email:${email}` : identityKey;
@@ -168,15 +182,23 @@ export async function ingestEventHistory(eventId: ObjectId, sources: IEarnedBadg
         // Global achievements belong to the identity owner only. Event-only assignments do not transfer ownership.
         if (ownerId) {
           const collection = db.collection<IAttendeeAchievement>('attendeeAchievements');
-          const existing = await collection.find({ definitionKey }, { session }).toArray();
+          if (!achievementsByDefinition.has(definitionKey)) achievementsByDefinition.set(definitionKey, await collection.find({ definitionKey }, { session }).toArray());
+          const existing = achievementsByDefinition.get(definitionKey)!;
           const related = existing.filter(a => resolve(a.attendeeId).equals(ownerId));
           const observations = related.flatMap(a => a.observations);
           const key = `${deliveryId}:${eventId}`;
           if (!observations.some(o => `${o.deliveryId}:${o.eventId}` === key)) observations.push({ deliveryId, eventId, sessionIds,
             sourceAttendeeId: ownerId, attribution: 'exact-email', earnedAt: source.earnedAt });
           const unique = [...new Map(observations.map(o => [`${o.deliveryId}:${o.eventId}`, o])).values()];
-          await collection.updateOne({ attendeeId: ownerId, definitionKey }, { $set: { badgeName: source.badgeName, observations: unique }, $inc: { revision: 1 } }, { upsert: true, session });
+          queueWrite('attendeeAchievements', { updateOne: { filter: { attendeeId: ownerId, definitionKey }, update: { $set: { badgeName: source.badgeName, observations: unique }, $inc: { revision: 1 } }, upsert: true } });
+          const cached = existing.find(achievement => achievement.attendeeId.equals(ownerId));
+          if (cached) cached.observations = unique;
+          else existing.push({ attendeeId: ownerId, definitionKey, badgeName: source.badgeName, observations: unique, revision: 1 });
         }
+      }
+      for (const [collection, operations] of writes) {
+        const result = await db.collection(collection).bulkWrite(operations, { session, ordered: true });
+        if (collection === 'attendees' && result.modifiedCount !== claimed.size) throw new Error('Stale attendee history input');
       }
       snapshot.identityDigest = identityDigest(attendees);
       const checkpoint = await db.collection<IAttendeeProjectionState>('attendeeProjectionStates').findOne({ _id: eventId }, { session });
@@ -188,8 +210,8 @@ export async function ingestEventHistory(eventId: ObjectId, sources: IEarnedBadg
   } finally { await session.endSession(); }
 }
 
-export async function getCanonicalEventComparison(eventId: ObjectId, presenter?: string) {
-  const db = await getDb();
+export async function getCanonicalEventComparison(eventId: ObjectId, presenter?: string, targetDb?: Db) {
+  const db = targetDb ?? await getDb();
   const [event, participants, snapshot, attendees] = await Promise.all([
     db.collection<IEvent>('events').findOne({ _id: eventId }),
     db.collection<IAttendeeParticipation>('attendeeParticipations').find({ eventId }).toArray(),

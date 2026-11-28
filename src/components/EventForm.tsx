@@ -36,6 +36,7 @@ interface Badge {
 }
 
 interface SessionItem {
+  _id?: string;
   presentationId: string;
   presentationName: string;
   presenterId: string;
@@ -77,6 +78,7 @@ interface EventFormProps {
     };
     files?: FileItem[];
     sessions?: {
+      _id?: string;
       presentation?: { _id?: string; name: string };
       presenter?: { _id?: string; name: string; role: string };
       link: string;
@@ -111,6 +113,7 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
 
   const [sessions, setSessions] = useState<SessionItem[]>(
     event?.sessions?.map(s => ({
+      ...(isEditing && s._id ? { _id: s._id } : {}),
       presentationId: s.presentation?._id || '',
       presentationName: s.presentation?.name || '',
       presenterId: s.presenter?._id || '',
@@ -442,6 +445,7 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
       },
       files: files.filter(f => f.name || f.link),
       sessions: resolvedSessions.filter(s => s.presentationName || s.link).map(s => ({
+        ...(s._id ? { _id: s._id } : {}),
         presentation: s.presentationId && s.presentationId !== PRESENTATION_OTHER
           ? { _id: s.presentationId, name: s.presentationName }
           : { name: s.presentationName },

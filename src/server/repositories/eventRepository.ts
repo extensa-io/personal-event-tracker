@@ -1,6 +1,7 @@
 import { ObjectId, WithId } from 'mongodb';
 import { getDb } from '@/lib/db';
 import { IEvent } from '@/server/models/event';
+import { assignSessionIds } from '@/lib/sessionIds';
 
 const COLLECTION = 'events';
 
@@ -19,8 +20,9 @@ export async function findEventById(id: string): Promise<WithId<IEvent> | null> 
 
 export async function createEvent(data: CreateEventInput): Promise<WithId<IEvent>> {
   const db = await getDb();
-  const result = await db.collection<IEvent>(COLLECTION).insertOne(data as IEvent);
-  return { ...data, _id: result.insertedId } as WithId<IEvent>;
+  const record = { ...data, sessions: assignSessionIds(data.sessions ?? []) as IEvent['sessions'] };
+  const result = await db.collection<IEvent>(COLLECTION).insertOne(record as IEvent);
+  return { ...record, _id: result.insertedId } as WithId<IEvent>;
 }
 
 export async function updateEvent(
@@ -31,6 +33,7 @@ export async function updateEvent(
   // All event writes invalidate review previews and race-check badge sync.
   const { attendeeIdentityRevision: _ignoredRevision, ...patch } = data;
   void _ignoredRevision;
+  if (patch.sessions) patch.sessions = assignSessionIds(patch.sessions) as IEvent['sessions'];
   const result = await db.collection<IEvent>(COLLECTION).findOneAndUpdate(
     { _id: new ObjectId(id) },
     { $set: patch, $inc: { attendeeIdentityRevision: 1 } },

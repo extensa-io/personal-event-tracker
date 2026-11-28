@@ -23,6 +23,15 @@ async function decide(action: 'different-people' | 'off-roster' | 'event-attribu
   return decideAttendeeReview({ id: preview.id, revision: preview.revision, inputDigest: preview.inputDigest, idempotencyKey: `refresh-${action}`, reason: 'Fixture reviewed', actorId: 'admin' });
 }
 describe('Review persistence across actual badge sync', () => {
+  it('strict background sync reports skills failures without modifying event or treating outage as skip', async () => {
+    vi.mocked(getBadgeStatsByUrls).mockRejectedValueOnce(new Error('private connection string'));
+    await expect(syncEventBadges(eventId.toHexString(), { strict: true })).rejects.toThrow('provider unavailable');
+    expect((await (await getDb()).collection('events').findOne({ _id: eventId }))!.report.attendees.totalBadges).toBe(0);
+  });
+  it('strict background sync checks cancellation fencing before persisting', async () => {
+    await expect(syncEventBadges(eventId.toHexString(), { strict: true, beforePersist: async () => { throw new Error('cancelled'); } })).rejects.toThrow('cancelled');
+    expect((await (await getDb()).collection('events').findOne({ _id: eventId }))!.report.attendees.totalBadges).toBe(0);
+  });
   it('surfaces strong blocked matches on every refresh without changing aliases or metrics', async () => {
     for (let index = 0; index < 2; index++) {
       await syncEventBadges(eventId.toHexString());
