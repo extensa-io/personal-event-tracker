@@ -7,6 +7,10 @@ import { findPresentationByName } from '@/server/repositories/presentationReposi
 import { findPresenterNames } from '@/server/repositories/presenterRepository';
 import { EventType, EventStatus, PresenterRole, Region } from '@/server/models/enums';
 import { getCurrentPeriod } from '@/lib/fiscal-year';
+import { canonicalAuthorityEnabled } from '@/lib/attendees/authority';
+import { syncEventBadges } from '@/lib/badgeSync';
+import { findEventById } from '@/server/repositories/eventRepository';
+import { resolveAttendeeTotal } from '@/lib/attendeeTotals';
 
 export async function GET(request: NextRequest) {
   return withAuthorization(request, Permissions.READ, async () => {
@@ -147,7 +151,22 @@ export async function POST(request: NextRequest) {
       sessions: processedSessions,
     };
 
+    if (canonicalAuthorityEnabled()) {
+      delete eventData.badgedUsers;
+      eventData.attendeeListSource = 'no-roster';
+      eventData.attendeeListImported = false;
+      eventData.eventAttendees = [];
+      eventData.report = { ...eventData.report, attendees: {
+        total: resolveAttendeeTotal({ virtual: !!eventData.location?.virtual, hasZoomStats: false, eventAttendees: [], badgedAttendees: 0,
+          currentTotal: eventData.report?.attendees?.total, totalIsManual: eventData.report?.attendees?.totalIsManual }),
+        ...(eventData.report?.attendees?.totalIsManual ? { totalIsManual: true } : {}), totalBadges: 0, badgedAttendees: 0, badgesByAttendees: 0,
+      } };
+    }
     const event = await createEvent(eventData);
+    if (canonicalAuthorityEnabled()) {
+      await syncEventBadges(String(event._id), { strict: true });
+      return NextResponse.json(await findEventById(String(event._id)), { status: 201 });
+    }
     return NextResponse.json(event, { status: 201 });
   });
 }

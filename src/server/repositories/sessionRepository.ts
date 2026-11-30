@@ -44,7 +44,7 @@ export async function updateSession(
       _id: new ObjectId(eventId),
       'sessions._id': new ObjectId(sessionId),
     },
-    { $set: updateFields },
+    { $set: updateFields, $inc: { attendeeIdentityRevision: 1 } },
     { returnDocument: 'after' }
   );
 
@@ -58,7 +58,7 @@ export async function deleteSession(
   const db = await getDb();
   const result = await db.collection<IEvent>(COLLECTION).updateOne(
     { _id: new ObjectId(eventId) },
-    { $pull: { sessions: { _id: new ObjectId(sessionId) } } }
+    { $pull: { sessions: { _id: new ObjectId(sessionId) } }, $inc: { attendeeIdentityRevision: 1 } }
   );
   return result.modifiedCount === 1;
 }

@@ -5,6 +5,7 @@ import { IApiKey } from '@/server/models/apiKey';
 import { UserRole } from '@/server/models/user';
 import { Permission, hasPermission } from './permissions';
 import { auth } from '@/auth';
+import { CanonicalProjectionUnavailable } from '@/lib/attendees/authority';
 
 export function hashApiKey(key: string): string {
   return createHash('sha256').update(key).digest('hex');
@@ -40,6 +41,14 @@ export async function withAuthorization(
   requiredPermission: Permission,
   handler: (context: AuthContext) => Promise<NextResponse>
 ): Promise<NextResponse> {
+  const run = async (context: AuthContext) => {
+    try { return await handler(context); }
+    catch (error) {
+      if (error instanceof CanonicalProjectionUnavailable) return NextResponse.json(
+        { error: error.message, code: 'CANONICAL_PROJECTION_UNAVAILABLE' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+      throw error;
+    }
+  };
   // Try API key authentication first
   const authHeader = request.headers.get('authorization');
 
@@ -55,7 +64,7 @@ export async function withAuthorization(
       };
 
       if (hasPermission(context.role, requiredPermission)) {
-        return handler(context);
+        return run(context);
       }
 
       return NextResponse.json(
@@ -89,7 +98,7 @@ export async function withAuthorization(
     );
   }
 
-  return handler(context);
+  return run(context);
 }
 
 // Keep withAuth for backward compatibility (maps to editor permissions)

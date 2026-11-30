@@ -5,9 +5,11 @@ import type { IEvent } from '@/server/models/event';
 import type { IAttendee } from '@/server/models/attendee';
 import type { IEnablementPlan } from '@/server/models/enablementPlan';
 import type { IEarnedBadgeSource, IAttendeeIdentity, IBadgeDelivery, IAttendeeParticipation, IAttendeeAchievement, IAttendeeProjectionState } from '@/server/models/attendeeHistory';
-import { canonicalResolver, digest, emailKey, eventHistoryDigest, identityDigest, HISTORY_PROJECTION_VERSION, projectCanonicalEvent, projectCanonicalScope } from '@/lib/attendees/projections';
+import { canonicalResolver, digest, emailKey, eventHistoryDigest, identityDigest, HISTORY_PROJECTION_VERSION, projectCanonicalEvent } from '@/lib/attendees/projections';
 import { extractCourseSlug } from '@/server/repositories/skillsRepository';
 import { isMongoDBEmail } from '@/server/repositories/attendeeRepository';
+import { readCanonicalScope } from '@/lib/attendees/authority';
+import { sourceDecisionDigest } from '@/lib/attendees/sourceDecisionDigest';
 
 export const HISTORY_COLLECTIONS = ['attendeeIdentities', 'badgeDeliveries', 'attendeeParticipations', 'attendeeAchievements', 'attendeeProjectionStates'] as const;
 
@@ -30,7 +32,7 @@ export async function historyReferenceDigest(db: Db, ids: ObjectId[], session?: 
  * Atomic event checkpoint + idempotent source records. No external I/O inside transaction.
  * expectedDigest must come from a reviewed read of the event, never a blind retry.
  */
-export async function ingestEventHistory(eventId: ObjectId, sources: IEarnedBadgeSource[], expectedDigest: string, targetDb?: Db): Promise<void> {
+export async function ingestEventHistory(eventId: ObjectId, sources: IEarnedBadgeSource[], expectedDigest: string, targetDb?: Db, materialize?: { sessions?: IEvent['sessions'] }): Promise<void> {
   const db = targetDb ?? await getDb();
   const session = db.client.startSession();
   try {
@@ -38,6 +40,7 @@ export async function ingestEventHistory(eventId: ObjectId, sources: IEarnedBadg
       const event = await db.collection<IEvent>('events').findOne({ _id: eventId }, { session });
       if (!event) throw new Error('Event not found');
       if (eventHistoryDigest(event) !== expectedDigest) throw new Error('Stale event history input');
+      if (materialize?.sessions) event.sessions = materialize.sessions;
       const attendees = await db.collection<IAttendee>('attendees').find({}, { session }).toArray();
       const resolve = canonicalResolver(attendees);
       const owners = new Map<string, Set<string>>();
@@ -109,6 +112,7 @@ export async function ingestEventHistory(eventId: ObjectId, sources: IEarnedBadg
       const decisionsById = new Map(decisions.map(decision => [String(decision._id), decision]));
       const deliveries = await db.collection<IBadgeDelivery>('badgeDeliveries').find({ sourceKey: { $in: [...sourceById.keys()].map(id => `skills:${id}`) } }, { session }).toArray();
       const deliveriesByKey = new Map(deliveries.map(delivery => [delivery.sourceKey, delivery]));
+      const sourceByDeliveryId = new Map<string, IEarnedBadgeSource>();
       for (const source of sourceById.values()) {
         if (source.passed !== true) continue; // runtime protection as well as the adapter's DB predicate
         const slug = extractCourseSlug(source.coursePath);
@@ -142,6 +146,7 @@ export async function ingestEventHistory(eventId: ObjectId, sources: IEarnedBadg
         const delivery = deliveriesByKey.get(sourceKey);
         if (delivery && digest(delivery.source) !== digest({ ...source, email })) throw new Error('Earned source key changed; reviewed recovery required');
         const deliveryId = delivery?._id ?? new ObjectId();
+        sourceByDeliveryId.set(String(deliveryId), source);
         queueWrite('badgeDeliveries', { updateOne: { filter: { _id: deliveryId }, update: { $setOnInsert: { sourceKey, source: { ...source, email }, identityId } }, upsert: true } });
         const conflicts = (event.badgeEmailConflicts ?? []).some(c => c.emails.some(e => emailKey(e) === email)) ||
           (event.badgeDuplicateReviewGroups ?? []).some(g => g.earners.some(e => e.emails.some(address => emailKey(address) === email)));
@@ -201,8 +206,39 @@ export async function ingestEventHistory(eventId: ObjectId, sources: IEarnedBadg
         if (collection === 'attendees' && result.modifiedCount !== claimed.size) throw new Error('Stale attendee history input');
       }
       snapshot.identityDigest = identityDigest(attendees);
+      const allSourceDecisions = await db.collection<SourceIdentityDecision>(SOURCE_DECISIONS).find({}, { session }).toArray();
+      const policyDigest = sourceDecisionDigest(allSourceDecisions);
+      if (policyDigest) snapshot.sourceDecisionDigest = policyDigest;
       const checkpoint = await db.collection<IAttendeeProjectionState>('attendeeProjectionStates').findOne({ _id: eventId }, { session });
       snapshot.revision = (checkpoint?.revision ?? 0) + 1;
+      if (materialize) {
+        const incomingDeliveries = new Set(snapshot.earned.map(o => String(o.deliveryId)));
+        if (checkpoint?.earned.some(o => !incomingDeliveries.has(String(o.deliveryId)))) {
+          throw new Error('Previously retained earned sources disappeared; reviewed recovery required');
+        }
+        if (snapshot.issues.length) throw new Error('Canonical refresh blocked by unresolved source or attribution issues');
+        if (!snapshot.earned.length && (event.report?.attendees?.totalBadges ?? 0) > 0) {
+          throw new Error('Historical no-source badge totals require reviewed archival disposition');
+        }
+        // Atomic history + compatibility output. An error rolls both back.
+        snapshot.inputDigest = eventHistoryDigest(event);
+        const projection = projectCanonicalEvent(event, [...rosterGroups.values()], snapshot, attendees);
+        event.eventAttendees = projection.compatibility.eventAttendees;
+        event.report = { ...event.report, attendees: projection.compatibility.attendees } as IEvent['report'];
+        const users = new Map<string, { name: string; emails: Set<string>; definitions: Map<string, string> }>();
+        for (const observation of snapshot.earned.filter(o => !o.staff)) {
+          const delivery = sourceByDeliveryId.get(String(observation.deliveryId));
+          if (!delivery) continue;
+          const key = observation.ownerId ? String(observation.ownerId) : observation.sourceIdentityKey;
+          const user = users.get(key) ?? { name: delivery.name, emails: new Set<string>(), definitions: new Map<string, string>() };
+          user.emails.add(emailKey(delivery.email)); user.definitions.set(observation.definitionKey, observation.badgeName); users.set(key, user);
+        }
+        event.badgedUsers = [...users.values()].map(u => ({ name: u.name, emails: [...u.emails], badges: [...u.definitions.values()] }));
+        snapshot.inputDigest = eventHistoryDigest(event);
+        await db.collection<IEvent>('events').updateOne({ _id: eventId }, { $set: {
+          sessions: event.sessions, eventAttendees: event.eventAttendees, report: event.report, badgedUsers: event.badgedUsers,
+        } }, { session });
+      }
       await db.collection<IAttendeeProjectionState>('attendeeProjectionStates').replaceOne({ _id: eventId }, snapshot, { upsert: true, session });
       // Serialize with concurrent event writes, even writers that do not yet increment identity revisions.
       await db.collection<IEvent>('events').updateOne({ _id: eventId }, { $inc: { attendeeIdentityRevision: 1 } }, { session });
@@ -211,25 +247,13 @@ export async function ingestEventHistory(eventId: ObjectId, sources: IEarnedBadg
 }
 
 export async function getCanonicalEventComparison(eventId: ObjectId, presenter?: string, targetDb?: Db) {
-  const db = targetDb ?? await getDb();
-  const [event, participants, snapshot, attendees] = await Promise.all([
-    db.collection<IEvent>('events').findOne({ _id: eventId }),
-    db.collection<IAttendeeParticipation>('attendeeParticipations').find({ eventId }).toArray(),
-    db.collection<IAttendeeProjectionState>('attendeeProjectionStates').findOne({ _id: eventId }),
-    db.collection<IAttendee>('attendees').find().toArray(),
-  ]);
-  return event ? projectCanonicalEvent(event, participants, snapshot, attendees, presenter) : null;
+  const scope = await readCanonicalScope({ _id: eventId }, presenter, targetDb);
+  return scope.projections[0] ?? null;
 }
 
 export async function getCanonicalScopeComparison(eventIds: ObjectId[], presenter?: string) {
-  const db = await getDb();
-  const events = await db.collection<IEvent>('events').find({ _id: { $in: eventIds }, ...(presenter ? { 'sessions.presenter.name': presenter } : {}) }).toArray();
-  const projections = [];
-  for (const event of events) {
-    const projection = await getCanonicalEventComparison(event._id!, presenter);
-    if (projection) projections.push(projection);
-  }
-  return { events: projections, metrics: projectCanonicalScope(projections) };
+  const scope = await readCanonicalScope({ _id: { $in: eventIds } }, presenter);
+  return { events: scope.projections, metrics: scope.metrics };
 }
 
 /** Read-only shadow projection. Does not persist planAttendees or rewrite published reports. */

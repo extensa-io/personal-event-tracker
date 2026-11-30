@@ -5,8 +5,17 @@ import { redirect } from 'next/navigation';
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/db';
 import { recalculatePlanAttendees } from '@/lib/plans';
+import { auth } from '@/auth';
+import { hasPermission, Permissions, type Permission } from '@/lib/permissions';
+import type { IEnablementPlan } from '@/server/models/enablementPlan';
+
+async function requirePlanWrite(permission: Permission) {
+  const session = await auth();
+  if (!session?.user?.role || !hasPermission(session.user.role, permission)) throw new Error('Forbidden');
+}
 
 export async function createPlan(name: string, eventIds: string[]) {
+  await requirePlanWrite(Permissions.CREATE);
   const db = await getDb();
 
   if (!name.trim()) {
@@ -30,6 +39,7 @@ export async function createPlan(name: string, eventIds: string[]) {
 }
 
 export async function deletePlan(id: string) {
+  await requirePlanWrite(Permissions.DELETE);
   const db = await getDb();
   await db.collection('enablementPlans').deleteOne({ _id: new ObjectId(id) });
   revalidatePath('/plans');
@@ -37,6 +47,7 @@ export async function deletePlan(id: string) {
 }
 
 export async function addEventToPlan(planId: string, eventId: string) {
+  await requirePlanWrite(Permissions.UPDATE);
   const db = await getDb();
   const result = await db.collection('enablementPlans').updateOne(
     { _id: new ObjectId(planId) },
@@ -50,11 +61,11 @@ export async function addEventToPlan(planId: string, eventId: string) {
 }
 
 export async function removeEventFromPlan(planId: string, eventId: string) {
+  await requirePlanWrite(Permissions.UPDATE);
   const db = await getDb();
-  const result = await db.collection('enablementPlans').updateOne(
+  const result = await db.collection<IEnablementPlan>('enablementPlans').updateOne(
     { _id: new ObjectId(planId) },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    { $pull: { eventIds: new ObjectId(eventId) } } as any
+    { $pull: { eventIds: new ObjectId(eventId) } }
   );
   if (result.matchedCount === 0) throw new Error('Plan not found');
   await recalculatePlanAttendees(planId);

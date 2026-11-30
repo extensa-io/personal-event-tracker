@@ -46,7 +46,6 @@ export function EventsList({ events, userRole, eventsNeedingBadgeDuplicateReview
             report: { ...event.report, attendees: { ...event.report?.attendees, total: totalAttendees(event) } },
             sessionsCount: event.sessions?.length ?? 0,
             noAttendeeList: event.attendeeListSource === 'no-roster' || (!event.attendeeListSource && !event.eventAttendees?.length),
-            needsMatchReview: (event.possibleMatches?.length ?? 0) > 0,
             needsBadgeDuplicateReview: eventsNeedingBadgeDuplicateReview.has(event._id.toString()),
             attendeeListSource: event.attendeeListSource ??
               (event.attendeeListImported === true || event.zoomStats ? 'imported' :

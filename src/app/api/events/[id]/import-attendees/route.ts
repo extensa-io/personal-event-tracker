@@ -3,7 +3,8 @@ import { ObjectId } from 'mongodb';
 import Anthropic from '@anthropic-ai/sdk';
 import { withAuthorization } from '@/lib/auth';
 import { Permissions } from '@/lib/permissions';
-import { findEventById, updateEvent } from '@/server/repositories/eventRepository';
+import { findRawEventById as findEventById, updateEvent } from '@/server/repositories/eventRepository';
+import { canonicalAuthorityEnabled } from '@/lib/attendees/authority';
 import { upsertAttendees, recalculateEngagementFromBadges, isMongoDBEmail, countAttendeesWithBadges } from '@/server/repositories/attendeeRepository';
 import { resolveAttendeeTotal } from '@/lib/attendeeTotals';
 import { recalculatePlansForEvent } from '@/lib/plans';
@@ -202,8 +203,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
     // Sample first few lines to study structure and detect format
     const sample = lines.slice(0, 5);
-    console.log(`[import-attendees] Sample lines:`);
-    sample.forEach((l, i) => console.log(`  [${i}] ${l.slice(0, 120)}`));
+    // Never log source rows: they can contain attendee emails and private telemetry.
 
     // ── Zoom branch (QoS report OR simple participants report) ───────────────
     const isQos = isZoomQosCsv(sample);
@@ -417,7 +417,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     const rawEventAttendees = deduplicateByAttendeeId(
       attendeeIds.map(aid => ({ attendeeId: aid, engagement: 'meaningful' as const }))
     );
-    const eventAttendees = await recalculateEngagementFromBadges(rawEventAttendees, event.badgedUsers || []);
+    const eventAttendees = canonicalAuthorityEnabled() ? rawEventAttendees : await recalculateEngagementFromBadges(rawEventAttendees, event.badgedUsers || []);
 
     // In-person: every stored row is a verified check-in (non-checked-in rows
     // were skipped by applyMapping). Virtual falls back to Zoom tiers or badges.
@@ -425,7 +425,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       virtual: !!event.location?.virtual,
       hasZoomStats: !!event.zoomStats,
       eventAttendees,
-      badgedAttendees: await countAttendeesWithBadges(eventAttendees, event.badgedUsers || []),
+      badgedAttendees: canonicalAuthorityEnabled() ? event.report?.attendees?.badgedAttendees ?? 0 : await countAttendeesWithBadges(eventAttendees, event.badgedUsers || []),
       currentTotal: event.report?.attendees?.total,
       totalIsManual: event.report?.attendees?.totalIsManual,
     });
@@ -441,10 +441,12 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     } as never);
 
     console.log(`[import-attendees] Recalculating plans...`);
-    await recalculatePlansForEvent(id);
+    if (canonicalAuthorityEnabled()) await syncEventBadges(id, { strict: true });
+    else await recalculatePlansForEvent(id);
 
-    const premium = eventAttendees.filter(a => a.engagement === 'premium').length;
-    const meaningful = eventAttendees.filter(a => a.engagement === 'meaningful').length;
+    const refreshedRoster = canonicalAuthorityEnabled() ? (await findEventById(id))?.eventAttendees ?? eventAttendees : eventAttendees;
+    const premium = refreshedRoster.filter(a => a.engagement === 'premium').length;
+    const meaningful = refreshedRoster.filter(a => a.engagement === 'meaningful').length;
     console.log(`[import-attendees] DONE — premium=${premium}, meaningful=${meaningful}`);
 
     return NextResponse.json({

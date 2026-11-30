@@ -9,10 +9,15 @@ const tokens = (name: string): string[] => name.normalize('NFKD').replace(/\p{M}
 const normalizedName = (name: string) => tokens(name).join(' ');
 
 /** Suggestions only. No fuzzy alias ownership or inferred attendance. */
-export function buildReviewCases(events: IEvent[], profiles: IAttendee[]): ReviewCase[] {
+export function buildReviewCases(events: IEvent[], profiles: IAttendee[], options: { includeProfileDuplicates?: boolean } = {}): ReviewCase[] {
   const active = profiles.filter(profile => profile.status !== 'merged');
   const byId = new Map(active.map(profile => [profile._id!.toHexString(), profile]));
   const cases = new Map<string, ReviewCase>();
+  // Normalize profile names once, not once per badge observation × profile.
+  const profileNames = new Map(active.map(profile => [profile._id!.toHexString(), {
+    normalized: new Set([profile.name, ...(profile.nameVariants ?? [])].map(normalizedName)),
+    tokens: tokens(profile.name), emails: reviewEmails(profile.emails),
+  }]));
   for (const event of events) {
     const eventId = event._id!.toHexString();
     const roster = new Set((event.eventAttendees ?? []).map(row => row.attendeeId.toString()));
@@ -26,16 +31,22 @@ export function buildReviewCases(events: IEvent[], profiles: IAttendee[]): Revie
       const emails: string[] = reviewEmails(row.emails);
       const key = `event:${eventId}:${reviewDigest(emails.length ? emails : [row.name, row.badges])}`;
       const prior = cases.get(key);
-      const explicit = new Set([...row.explicit, ...(prior?.candidates.map(candidate => candidate.id) ?? [])]);
+      // Repeated source observations may add recorded references, but must not
+      // promote earlier name-only suggestions into explicit competing owners.
+      const explicit = new Set([...row.explicit, ...(prior?.candidates
+        .filter(candidate => candidate.evidence.includes('Recorded review candidate/competing owner'))
+        .map(candidate => candidate.id) ?? [])]);
       const ranked: { profile: IAttendee; evidence: string[]; rank: number }[] = [];
+      const observedName = normalizedName(row.name);
+      const observedTokens = new Set(tokens(row.name));
       for (const profile of active) {
         const id = profile._id!.toHexString();
         const evidence: string[] = [];
         if (explicit.has(id)) evidence.push('Recorded review candidate/competing owner');
-        if (profile.emails.some(email => emails.includes(email.trim().toLowerCase()))) evidence.push('Exact observed email owner (identity evidence, not attendance)');
-        const exactName = !!normalizedName(row.name) && [profile.name, ...(profile.nameVariants ?? [])].some(name => normalizedName(name) === normalizedName(row.name));
-        const nameTokens = tokens(row.name);
-        const shared = new Set(tokens(profile.name).filter(token => nameTokens.includes(token))).size;
+        const names = profileNames.get(id)!;
+        if (names.emails.some(email => emails.includes(email))) evidence.push('Exact observed email owner (identity evidence, not attendance)');
+        const exactName = !!observedName && names.normalized.has(observedName);
+        const shared = new Set(names.tokens.filter(token => observedTokens.has(token))).size;
         if (exactName) evidence.push('Exact normalized name — not proof of identity');
         else if (shared >= 2) evidence.push('At least two shared name tokens — not proof of identity');
         if (!evidence.length) continue;
@@ -57,6 +68,7 @@ export function buildReviewCases(events: IEvent[], profiles: IAttendee[]): Revie
       cases.set(key, { ...value, fingerprint: reviewDigest({ value, revision: event.attendeeIdentityRevision ?? 0, roster: [...roster].sort(), assignments: event.badgeEarnerAssignments ?? [], rejections: event.rejectedMatches ?? [], profiles: chosen.map(item => [item.profile._id, item.profile.revision ?? 0, item.profile.emails, item.profile.name]) }) });
     }
   }
+  if (options.includeProfileDuplicates === false) return [...cases.values()].sort((a, b) => b.priority - a.priority || a.key.localeCompare(b.key));
   // Indexed-by-name blocking prevents all-pairs similarity comparisons.
   const nameBuckets = new Map<string, IAttendee[]>();
   for (const profile of active) {

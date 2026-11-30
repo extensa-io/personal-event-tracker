@@ -3,7 +3,7 @@ import { findReportBySlug } from '@/server/repositories/reportRepository';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkBreaks from 'remark-breaks';
-import { resolveScopeToEvents, applyPresenterFilter, aggregateAttendees, computeScopeStats, aggregateBadges, collectQuotes, BadgeStats, EventQuote } from '@/lib/report-scope';
+import { publicQuoteName } from '@/lib/report-scope';
 import { ReportDataSection } from '@/components/ReportDataSection';
 
 type PageParams = { params: Promise<{ slug: string }> };
@@ -23,22 +23,9 @@ export default async function PublicReportPage({ params }: PageParams) {
   const periodLabel = report.period.label
     ?? [report.period.fiscalYear, report.period.quarter].filter(Boolean).join(' ');
 
-  let dataSection: {
-    badges: BadgeStats[];
-    stats: ReturnType<typeof computeScopeStats>;
-    quotes: EventQuote[];
-  } | null = null;
-  if (report.scope) {
-    const rawEvents = await resolveScopeToEvents(report.scope);
-    const events = await applyPresenterFilter(rawEvents, report.presenter);
-    const attendees = await aggregateAttendees(events);
-    const badges = await aggregateBadges(events, attendees, report.presenter);
-    dataSection = {
-      badges,
-      stats: computeScopeStats(events, attendees),
-      quotes: collectQuotes(events),
-    };
-  }
+  // Never rewrite a published report from current attendee/event data.
+  // Older publications without snapshots retain their authored content only.
+  const dataSection = report.dataSnapshot ?? null;
 
   return (
     <div className="min-h-screen bg-mongodb-mist">
@@ -90,7 +77,7 @@ export default async function PublicReportPage({ params }: PageParams) {
           <ReportDataSection
             badges={dataSection.badges}
             stats={dataSection.stats}
-            quotes={dataSection.quotes}
+            quotes={dataSection.quotes.map(q => ({ ...q, name: publicQuoteName(q.name) }))}
           />
         )}
 

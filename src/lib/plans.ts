@@ -4,6 +4,7 @@ import { getDb } from '@/lib/db';
 import { IEnablementPlan, IPlanAttendee, IPlanStats } from '@/server/models/enablementPlan';
 import { IEvent } from '@/server/models/event';
 import { IAttendee } from '@/server/models/attendee';
+import { canonicalAuthorityEnabled, canonicalizeEvents, canonicalScopeAttendees, readCanonicalScope, requireCanonicalReady, eventsFromCanonicalSnapshot, attendeesFromCanonicalSnapshot } from '@/lib/attendees/authority';
 
 const COLLECTION = 'enablementPlans';
 
@@ -14,7 +15,17 @@ export async function getAllPlans(): Promise<WithId<IEnablementPlan>[]> {
 
 export async function getPlanById(id: string): Promise<WithId<IEnablementPlan> | null> {
   const db = await getDb();
-  return db.collection<IEnablementPlan>(COLLECTION).findOne({ _id: new ObjectId(id) });
+  const plan = await db.collection<IEnablementPlan>(COLLECTION).findOne({ _id: new ObjectId(id) });
+  if (plan && canonicalAuthorityEnabled()) plan.planAttendees = await canonicalScopeAttendees(plan.eventIds);
+  return plan;
+}
+
+/** Plan metadata, membership, people and metrics captured in the same transaction. */
+export async function getCanonicalPlanView(id: string) {
+  const snapshot = await readCanonicalScope({}, undefined, undefined, { type: 'custom', planIds: [new ObjectId(id)], eventIds: [] });
+  const plan = snapshot.plans.find(p => String(p._id) === id)!;
+  return { plan: { ...plan, planAttendees: attendeesFromCanonicalSnapshot(snapshot) }, snapshot,
+    events: eventsFromCanonicalSnapshot<WithId<IEvent>>(snapshot), metrics: snapshot.metrics };
 }
 
 export async function getOrCreateReportToken(id: string): Promise<string> {
@@ -32,7 +43,7 @@ export async function getOrCreateReportToken(id: string): Promise<string> {
 
 export async function getEventsForPlan(plan: WithId<IEnablementPlan>): Promise<WithId<IEvent>[]> {
   const db = await getDb();
-  return db.collection<IEvent>('events').find({ _id: { $in: plan.eventIds } }).sort({ 'period.date': -1 }).toArray();
+  return canonicalizeEvents(await db.collection<IEvent>('events').find({ _id: { $in: plan.eventIds } }).sort({ 'period.date': -1 }).toArray());
 }
 
 export async function getUnassignedEvents(): Promise<WithId<IEvent>[]> {
@@ -72,10 +83,10 @@ export async function getPlansWithStats(): Promise<PlanWithStats[]> {
   const results: PlanWithStats[] = [];
 
   for (const plan of plans) {
-    const events = await db.collection<IEvent>('events')
-      .find({ _id: { $in: plan.eventIds } })
-      .sort({ 'period.date': 1 })
-      .toArray();
+    const canonical = canonicalAuthorityEnabled() ? await readCanonicalScope({ _id: { $in: plan.eventIds } }) : null;
+    if (canonical) requireCanonicalReady(canonical.projections);
+    const events = canonical ? eventsFromCanonicalSnapshot<WithId<IEvent>>(canonical) : await db.collection<IEvent>('events')
+      .find({ _id: { $in: plan.eventIds } }).sort({ 'period.date': 1 }).toArray();
 
     results.push({
       _id: plan._id.toString(),
@@ -95,10 +106,10 @@ export async function getPlansWithStats(): Promise<PlanWithStats[]> {
         },
       })),
       stats: {
-        totalAttendees: plan.planAttendees?.length || 0,
-        badgedAttendees: plan.planAttendees?.filter(a => a.badges?.length > 0).length || 0,
-        totalBadges: events.reduce((sum, e) => sum + (e.report?.attendees?.totalBadges || 0), 0),
-        badgesByAttendees: events.reduce((sum, e) => sum + (e.report?.attendees?.badgesByAttendees || 0), 0),
+        totalAttendees: canonical?.metrics.uniqueParticipants ?? (plan.planAttendees?.length || 0),
+        badgedAttendees: canonical?.metrics.badgedAttendees ?? (plan.planAttendees?.filter(a => a.badges?.length > 0).length || 0),
+        totalBadges: canonical?.metrics.totalBadges ?? events.reduce((sum, e) => sum + (e.report?.attendees?.totalBadges || 0), 0),
+        badgesByAttendees: canonical?.metrics.badgesByAttendees ?? events.reduce((sum, e) => sum + (e.report?.attendees?.badgesByAttendees || 0), 0),
       },
     });
   }
@@ -111,9 +122,9 @@ export async function recalculatePlanAttendees(planId: string | ObjectId): Promi
   const plan = await db.collection<IEnablementPlan>(COLLECTION).findOne({ _id: new ObjectId(planId.toString()) });
   if (!plan) return;
 
-  const events = await db.collection<IEvent>('events')
-    .find({ _id: { $in: plan.eventIds } })
-    .toArray();
+  const canonical = canonicalAuthorityEnabled() ? await readCanonicalScope({ _id: { $in: plan.eventIds } }) : null;
+  const events = canonical ? eventsFromCanonicalSnapshot<WithId<IEvent>>(canonical) : await db.collection<IEvent>('events')
+    .find({ _id: { $in: plan.eventIds } }).toArray();
 
   const eventIsVirtual = new Map(events.map(e => [e._id!.toString(), e.location.virtual]));
 
@@ -201,7 +212,8 @@ export async function recalculatePlanAttendees(planId: string | ObjectId): Promi
     });
   }
 
-  planAttendees.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  const projectedAttendees = canonical ? attendeesFromCanonicalSnapshot(canonical) : planAttendees;
+  projectedAttendees.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 
   // Aggregate satisfaction scores — average only events with a non-zero score.
   const avg = (vals: number[]) => vals.length > 0 ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
@@ -220,7 +232,7 @@ export async function recalculatePlanAttendees(planId: string | ObjectId): Promi
 
   await db.collection<IEnablementPlan>(COLLECTION).updateOne(
     { _id: plan._id },
-    { $set: { planAttendees, stats } }
+    { $set: { planAttendees: projectedAttendees, stats } }
   );
 }
 

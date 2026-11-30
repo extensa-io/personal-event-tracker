@@ -1,7 +1,17 @@
-# Canonical histories and shadow projections
+# Canonical histories and controlled authority
 
-Phase 3 provides earned-only source ingestion and comparison services. It does **not**
-backfill production, apply indexes, run merges, or switch live metrics to canonical authority.
+Phase 6 adds a disabled canonical read/refresh path; see `CUTOVER.md` for current
+contracts, rollout gates and remaining verification. Phase 5 already applied all 52
+production shadow checkpoints under separate reviewed migration approvals, retaining
+quarantine and unchanged live metrics. No authority switch is authorized by that backfill.
+The historical Phase 3 notes below describe the original service boundaries, not the
+current production migration state. There is no product `/attendees/projections` screen.
+
+Canonical comparisons now use one snapshot transaction per event scope. Canonical
+refresh/materialization is invoked only when `ATTENDEE_CANONICAL_AUTHORITY=approved`;
+that operator flag stays disabled until separately reviewed cutover. Source/private
+archives remain retained. Published metric appendices are captured on publication,
+not recomputed by public rendering.
 
 ## Boundaries
 

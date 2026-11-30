@@ -50,8 +50,8 @@ export function ReportDataSection({ badges, stats, quotes = [] }: ReportDataSect
                 </tr>
               </thead>
               <tbody>
-                {badges.map(b => (
-                  <Fragment key={b.name}>
+                {badges.map((b, index) => (
+                  <Fragment key={`${b.name}:${index}`}>
                     <tr className="border-b border-gray-100 hover:bg-mongodb-mist/40">
                       <td className="px-3 py-2 font-medium text-mongodb-evergreen">{b.name}</td>
                       <td className="px-3 py-2 text-right tabular-nums font-medium text-mongodb-evergreen">{b.totalEarned}</td>

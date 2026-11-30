@@ -8,6 +8,10 @@ import {
 } from '@/server/repositories/eventRepository';
 import { recalculateEngagementFromBadges, countBadgesFromAttendees } from '@/server/repositories/attendeeRepository';
 import { recalculatePlansForEvent } from '@/lib/plans';
+import { canonicalAuthorityEnabled } from '@/lib/attendees/authority';
+import { syncEventBadges } from '@/lib/badgeSync';
+import { resolveAttendeeTotal } from '@/lib/attendeeTotals';
+import { findRawEventById } from '@/server/repositories/eventRepository';
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -28,10 +32,29 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
   return withAuthorization(request, Permissions.UPDATE, async () => {
     const { id } = await params;
     const body = await request.json();
+    const current = await findRawEventById(id);
+    if (!current) return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+    if (canonicalAuthorityEnabled()) {
+      // Never accept caller-owned badge counts or legacy earner projections.
+      delete body.badgedUsers;
+      if (body.report) body.report.attendees = current.report.attendees;
+    }
+    if (body.report?.attendees) {
+      body.report.attendees.total = resolveAttendeeTotal({ virtual: body.location?.virtual ?? current.location?.virtual,
+        hasZoomStats: !!(body.zoomStats ?? current.zoomStats), eventAttendees: body.eventAttendees ?? current.eventAttendees ?? [],
+        badgedAttendees: current.report?.attendees?.badgedAttendees ?? 0, currentTotal: current.report?.attendees?.total,
+        totalIsManual: current.report?.attendees?.totalIsManual });
+      if (current.report?.attendees?.totalIsManual) body.report.attendees.totalIsManual = true;
+    }
     let event = await updateEvent(id, body);
 
     if (!event) {
       return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+    }
+
+    if (canonicalAuthorityEnabled()) {
+      await syncEventBadges(id, { strict: true });
+      return NextResponse.json(await findEventById(id));
     }
 
     // When badgedUsers changes, recalculate engagement levels

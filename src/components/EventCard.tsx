@@ -61,8 +61,8 @@ export function EventCard({ event, userRole }: EventCardProps) {
                 </span>
               )}
               {event.needsBadgeDuplicateReview && (
-                <span className="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full shrink-0 bg-orange-100 text-orange-800" title="Multiple badge-earner identities match the same attendee">
-                  Badge review
+                <span className="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full shrink-0 bg-orange-100 text-orange-800" title="Possible duplicate attendee profiles need review">
+                  Duplicate review
                 </span>
               )}
             </div>

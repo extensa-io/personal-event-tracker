@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ObjectId } from 'mongodb';
 import { withAuthorization } from '@/lib/auth';
 import { Permissions } from '@/lib/permissions';
-import { findEventById, updateEvent } from '@/server/repositories/eventRepository';
+import { findRawEventById as findEventById, updateEvent } from '@/server/repositories/eventRepository';
+import { canonicalAuthorityEnabled } from '@/lib/attendees/authority';
 import { recalculateBadgeAttribution, upsertAttendee } from '@/server/repositories/attendeeRepository';
 import { IRejectedMatch } from '@/server/models/event';
 import { syncEventBadges } from '@/lib/badgeSync';
@@ -23,6 +24,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
   return withAuthorization(request, Permissions.UPDATE, async () => {
     try {
       const { id } = await params;
+      if (canonicalAuthorityEnabled()) return NextResponse.json({ error: 'Use the audited Attendees review preview and decision workflow' }, { status: 409 });
       const event = await findEventById(id);
       if (!event) {
         return NextResponse.json({ error: 'Event not found' }, { status: 404 });

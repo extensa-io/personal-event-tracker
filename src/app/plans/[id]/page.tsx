@@ -1,9 +1,10 @@
 import Link from 'next/link';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
-import { getPlanById, getEventsForPlan, getOrCreateReportToken, getUnassignedEvents } from '@/lib/plans';
+import { getPlanById, getEventsForPlan, getOrCreateReportToken, getUnassignedEvents, getCanonicalPlanView } from '@/lib/plans';
 import { PlanAttendeeTable, PlanAttendeeRow } from '@/components/PlanAttendeeTable';
 import { PlanEventManager, PlanEventOption } from '@/components/PlanEventManager';
+import { canonicalAuthorityEnabled } from '@/lib/attendees/authority';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -11,11 +12,12 @@ interface PageProps {
 
 export default async function PlanDetailPage({ params }: PageProps) {
   const { id } = await params;
-  const plan = await getPlanById(id);
+  const canonical = canonicalAuthorityEnabled() ? await getCanonicalPlanView(id) : null;
+  const plan = canonical?.plan ?? await getPlanById(id);
   if (!plan) notFound();
 
   const [events, reportToken, headersList, unassignedEvents] = await Promise.all([
-    getEventsForPlan(plan),
+    canonical ? Promise.resolve(canonical.events) : getEventsForPlan(plan),
     getOrCreateReportToken(id),
     headers(),
     getUnassignedEvents(),
@@ -103,8 +105,8 @@ export default async function PlanDetailPage({ params }: PageProps) {
           {/* Consolidated stats */}
           {planAttendees.length > 0 && (() => {
             const badged      = planAttendees.filter(a => a.badges?.length > 0).length;
-            const totalBadges = events.reduce((s, e) => s + (e.report?.attendees?.totalBadges ?? 0), 0);
-            const badgesFromAttendees = events.reduce((s, e) => s + (e.report?.attendees?.badgesByAttendees ?? 0), 0);
+            const totalBadges = canonical?.metrics.totalBadges ?? events.reduce((s, e) => s + (e.report?.attendees?.totalBadges ?? 0), 0);
+            const badgesFromAttendees = canonical?.metrics.badgesByAttendees ?? events.reduce((s, e) => s + (e.report?.attendees?.badgesByAttendees ?? 0), 0);
             const hybrid      = planAttendees.filter(a => a.hybrid).length;
             const inPerson    = planAttendees.filter(a => a.events.some(e => !e.virtual)).length;
             const multiEvent  = planAttendees.filter(a => a.events.length > 1).length;

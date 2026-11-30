@@ -1,6 +1,8 @@
-import { ObjectId, WithId } from 'mongodb';
+import { WithId } from 'mongodb';
 import { getDb } from '@/lib/db';
 import { IEvent } from '@/server/models/event';
+import { canonicalAuthorityEnabled, readCanonicalScope, eventsFromCanonicalSnapshot } from '@/lib/attendees/authority';
+import { findEventById } from '@/server/repositories/eventRepository';
 
 export async function getEventsByFiscalYear(
   fiscalYear: string,
@@ -16,6 +18,8 @@ export async function getEventsByFiscalYear(
     filter['period.quarter'] = quarter;
   }
 
+  if (canonicalAuthorityEnabled()) return eventsFromCanonicalSnapshot<WithId<IEvent>>(await readCanonicalScope(filter))
+    .sort((a, b) => (b.period?.date ?? '').localeCompare(a.period?.date ?? ''));
   return db
     .collection<IEvent>('events')
     .find(filter)
@@ -24,6 +28,5 @@ export async function getEventsByFiscalYear(
 }
 
 export async function getEventById(id: string): Promise<WithId<IEvent> | null> {
-  const db = await getDb();
-  return db.collection<IEvent>('events').findOne({ _id: new ObjectId(id) });
+  return findEventById(id);
 }

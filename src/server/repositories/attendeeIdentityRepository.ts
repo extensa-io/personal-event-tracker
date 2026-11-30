@@ -134,7 +134,14 @@ async function findBlockers(
   canonicalId: ObjectId,
   session?: ClientSession,
 ): Promise<{ blockers: string[]; affectedEvents: WithId<IEvent>[] }> {
-  const events = await db.collection<IEvent>(EVENTS).find({}, { session }).toArray();
+  const stringIds = [...componentIds];
+  const objectIds = stringIds.map(id => new ObjectId(id));
+  const events = await db.collection<IEvent>(EVENTS).find({ $or: [
+    { 'eventAttendees.attendeeId': { $in: [...objectIds, ...stringIds] } },
+    ...['possibleMatches.attendeeId', 'badgeEmailConflicts.attendeeId', 'badgeDuplicateReviewGroups.attendeeId',
+      'badgeDuplicateReviewGroups.earners.assignedAttendeeId', 'rejectedMatches.attendeeId', 'badgeEarnerAssignments.attendeeId']
+      .map(path => ({ [path]: { $in: stringIds } })),
+  ] }, { session }).toArray();
   const affectedEvents = events.filter(event => {
     const roster = (event.eventAttendees ?? []).some(row => componentIds.has(row.attendeeId.toString()));
     const stringRefs = [
@@ -199,7 +206,10 @@ async function findBlockers(
 }
 
 async function planImpact(db: Awaited<ReturnType<typeof getDb>>, componentIds: Set<string>, session?: ClientSession) {
-  const plans = await db.collection<IEnablementPlan>(PLANS).find({}, { session }).toArray();
+  const ids = [...componentIds];
+  const plans = await db.collection<IEnablementPlan>(PLANS).find({
+    'planAttendees.attendeeId': { $in: [...ids, ...ids.map(id => new ObjectId(id))] },
+  }, { session }).toArray();
   return plans.filter(plan => (plan.planAttendees ?? []).some(row => componentIds.has(row.attendeeId.toString())));
 }
 
@@ -467,7 +477,10 @@ export async function mergeAttendees(input: MergeAttendeesInput): Promise<Object
         const patch = transformPlan(plan, componentIds, { ...canonical, ...merged, _id: canonical._id } as WithId<IAttendee>, merged.emails, eventLocations);
         afterPlans.push({ _id: plan._id!, ...(patch.planAttendees !== undefined ? { planAttendees: patch.planAttendees } : {}) });
         const changed = await db.collection<IEnablementPlan>(PLANS).updateOne({ _id: plan._id }, { $set: patch }, { session });
-        if (changed.modifiedCount !== 1) throw new IdentityReconciliationError('STALE', `Plan ${plan._id} changed during reconciliation`);
+        // A plan referencing only the survivor can already have the exact target
+        // projection. A matched no-op is success, not a concurrency conflict.
+        // Transaction snapshot/write conflicts still protect concurrent changes.
+        if (changed.matchedCount !== 1) throw new IdentityReconciliationError('STALE', `Plan ${plan._id} changed during reconciliation`);
       }
       const afterRevisionById: Record<string, number> = { [canonical._id!.toHexString()]: (canonical.revision ?? 0) + 1 };
       for (const old of component.slice(1)) afterRevisionById[old._id!.toHexString()] = (old.revision ?? 0) + 1;

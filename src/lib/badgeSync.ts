@@ -11,8 +11,11 @@ import { ObjectId } from 'mongodb';
 import { IAttendee } from '@/server/models/attendee';
 import { getDb } from '@/lib/db';
 import { IEvent, IPossibleMatch, IUnlinkedEarner, IBadgeEmailConflict } from '@/server/models/event';
-import { findEventById } from '@/server/repositories/eventRepository';
-import { getBadgeStatsByUrls } from '@/server/repositories/skillsRepository';
+import { findRawEventById as findEventById } from '@/server/repositories/eventRepository';
+import { getBadgeStatsByUrls, getEarnedBadgeSources } from '@/server/repositories/skillsRepository';
+import { ingestEventHistory } from '@/server/repositories/attendeeHistoryRepository';
+import { canonicalAuthorityEnabled, readCanonicalScope, requireCanonicalReady } from '@/lib/attendees/authority';
+import { eventHistoryDigest } from '@/lib/attendees/projections';
 import {
   recalculateBadgeAttribution,
   isMongoDBEmail,
@@ -57,6 +60,24 @@ export async function syncEventBadges(eventId: string, options: { strict?: boole
     }
   }
 
+  if (canonicalAuthorityEnabled()) {
+    const sources = await getEarnedBadgeSources(badgeLinks.map(b => b.link));
+    // Preserve raw per-session platform counts independently of person/template metrics.
+    const { extractCourseSlug } = await import('@/server/repositories/skillsRepository');
+    const sessions = event.sessions.map(s => ({ ...s, badges: (s.badges ?? []).map(b => {
+      const records = sources.filter(source => extractCourseSlug(source.coursePath) === extractCourseSlug(b.link));
+      return { ...b, ...(b.link ? { name: records[0]?.badgeName || b.name, totalEarned: new Set(records.map(source => source.email)).size } : {}) };
+    }) })) as IEvent['sessions'];
+    await options.beforePersist?.();
+    await ingestEventHistory(new ObjectId(eventId), sources, eventHistoryDigest(event), undefined, { sessions });
+    await recalculatePlansForEvent(eventId);
+    const scope = await readCanonicalScope({ _id: new ObjectId(eventId) });
+    requireCanonicalReady(scope.projections);
+    const metrics = scope.metrics;
+    return { totalBadges: metrics.totalBadges, badgedUsersCount: metrics.uniqueEarners,
+      badgedAttendees: metrics.badgedAttendees, badgesByAttendees: metrics.badgesByAttendees,
+      possibleMatchCount: event.possibleMatches?.length ?? 0, unlinkedEarnerCount: metrics.unresolvedIdentities };
+  }
   if (badgeLinks.length === 0) return null;
 
   let updatedBadges: { link: string; name: string; totalEarned: number }[];
@@ -313,6 +334,19 @@ async function runFuzzyMatch(
 export async function recalculateEventBadgeAttribution(eventId: string): Promise<void> {
   const event = await findEventById(eventId);
   if (!event) throw new Error('Event not found');
+  if (canonicalAuthorityEnabled()) {
+    // Review repair uses retained, immutable evidence, not an unreviewed provider refresh.
+    // This works during provider outages and never discards historical earned records.
+    const db = await getDb();
+    const checkpoint = await db.collection<import('@/server/models/attendeeHistory').IAttendeeProjectionState>('attendeeProjectionStates').findOne({ _id: new ObjectId(eventId) });
+    if (!checkpoint) throw new Error('History unavailable; approved source backfill required');
+    const ids = [...new Map(checkpoint.earned.map(o => [String(o.deliveryId), o.deliveryId])).values()];
+    const deliveries = await db.collection<import('@/server/models/attendeeHistory').IBadgeDelivery>('badgeDeliveries').find({ _id: { $in: ids } }).toArray();
+    if (deliveries.length !== ids.length) throw new Error('Retained earned source missing; reviewed recovery required');
+    await ingestEventHistory(new ObjectId(eventId), deliveries.map(d => d.source), eventHistoryDigest(event), undefined, {});
+    await recalculatePlansForEvent(eventId);
+    return;
+  }
   const attribution = await recalculateBadgeAttribution(event.eventAttendees ?? [], event.badgedUsers ?? [], event.badgeEarnerAssignments ?? [], !!event.zoomStats);
   const total = resolveAttendeeTotal({ virtual: !!event.location?.virtual, hasZoomStats: !!event.zoomStats,
     eventAttendees: attribution.eventAttendees, badgedAttendees: attribution.badgedAttendees,

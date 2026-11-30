@@ -1,7 +1,7 @@
 import type { ObjectId } from 'mongodb';
 import type { IAttendeeMergePreview } from './attendee';
 
-export type ReviewAction = 'same-person' | 'event-attribution' | 'different-people' | 'off-roster' | 'defer';
+export type ReviewAction = 'same-person' | 'event-attribution' | 'different-people' | 'off-roster' | 'defer' | 'not-duplicate';
 export type ReviewKind = 'ownership-conflict' | 'duplicate-profile' | 'uncertain-identity';
 export interface ReviewCandidate {
   id: string;
@@ -41,6 +41,9 @@ export interface IAttendeeReview {
   decidedAt?: Date;
   idempotencyKey?: string;
   canonicalId?: ObjectId;
+  /** Immutable repair scope captured with the decision, retained for idempotent retries. */
+  projectionEventIds?: string[];
+  pendingProjectionEventIds?: string[];
   /** Scope is explicit: a global identity denial never asserts event attendance. */
   scope: 'global' | 'event' | 'review';
 }

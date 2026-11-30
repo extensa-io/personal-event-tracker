@@ -5,8 +5,17 @@ import { redirect } from 'next/navigation';
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/db';
 import { IEvent } from '@/server/models/event';
-import { getBadgeStatsByUrls } from '@/server/repositories/skillsRepository';
 import { recalculatePlansForEvent } from '@/lib/plans';
+import { syncEventBadges } from '@/lib/badgeSync';
+import { resolveAttendeeTotal } from '@/lib/attendeeTotals';
+import { deleteEvent as deleteEventRecord } from '@/server/repositories/eventRepository';
+import { auth } from '@/auth';
+import { hasPermission, Permissions, type Permission } from '@/lib/permissions';
+
+async function requireEventWrite(permission: Permission) {
+  const session = await auth();
+  if (!session?.user?.role || !hasPermission(session.user.role, permission)) throw new Error('Forbidden');
+}
 
 export type EventFormData = {
   name: string;
@@ -62,6 +71,7 @@ export type EventFormData = {
 };
 
 export async function createEvent(data: EventFormData) {
+  await requireEventWrite(Permissions.CREATE);
   const db = await getDb();
 
   // Check if an event with this name already exists
@@ -70,35 +80,9 @@ export async function createEvent(data: EventFormData) {
     throw new Error(`An event with the name "${data.name}" already exists. Please choose a different name.`);
   }
 
-  // Collect badge links from all sessions and fetch stats from skills DB
-  const badgeLinks = collectBadgeLinks(data.sessions || []);
-  let badgedUsers: { name: string; emails: string[]; badges: string[] }[] = [];
-
-  if (badgeLinks.length > 0) {
-    try {
-      const stats = await getBadgeStatsByUrls(badgeLinks);
-      badgedUsers = stats.badgedUsers;
-      // Update badge name and totalEarned from skills DB
-      const badgeLookup = new Map(stats.badges.map(b => [b.link, { totalEarned: b.totalEarned, name: b.name }]));
-      for (const session of data.sessions || []) {
-        session.badges = (session.badges as { name: string; link: string; totalEarned: number }[]).map(badge => {
-          const updated = badge.link ? badgeLookup.get(badge.link) : undefined;
-          return { ...badge, ...(updated ? { name: updated.name, totalEarned: updated.totalEarned } : {}) };
-        });
-      }
-    } catch (err) {
-      console.error('[createEvent] Skills DB fetch failed:', err);
-    }
-  }
-
-  // Calculate total badges from all sessions
-  const totalBadges = (data.sessions || []).reduce((sum, session) => {
-    const sessionBadges = (session.badges as { totalEarned?: number }[]).reduce(
-      (badgeSum, badge) => badgeSum + (badge.totalEarned || 0),
-      0
-    );
-    return sum + sessionBadges;
-  }, 0);
+  // Badge data is owned by the shared sync orchestrator, not form input.
+  const badgedUsers: { name: string; emails: string[]; badges: string[] }[] = [];
+  const totalBadges = 0;
 
   const event = {
     ...data,
@@ -123,13 +107,17 @@ export async function createEvent(data: EventFormData) {
     badgedUsers: badgedUsers.length > 0 ? badgedUsers : undefined,
   };
 
-  await db.collection('events').insertOne(event);
+  event.report.attendees.total = resolveAttendeeTotal({ virtual: data.location.virtual, hasZoomStats: false, eventAttendees: [],
+    badgedAttendees: 0, currentTotal: data.report?.attendees?.total, totalIsManual: (data.report?.attendees as { totalIsManual?: boolean })?.totalIsManual });
+  const created = await db.collection('events').insertOne(event);
+  await syncEventBadges(String(created.insertedId), { strict: true });
 
   revalidatePath('/');
   redirect('/');
 }
 
 export async function updateEvent(id: string, data: EventFormData) {
+  await requireEventWrite(Permissions.UPDATE);
   const db = await getDb();
 
   // Check if another event with this name already exists (excluding current event)
@@ -141,44 +129,11 @@ export async function updateEvent(id: string, data: EventFormData) {
     throw new Error(`An event with the name "${data.name}" already exists. Please choose a different name.`);
   }
 
-  // Collect badge links from all sessions and fetch stats from skills DB
-  const badgeLinks = collectBadgeLinks(data.sessions || []);
-  let badgedUsers: { name: string; emails: string[]; badges: string[] }[] = [];
-
-  if (badgeLinks.length > 0) {
-    try {
-      const stats = await getBadgeStatsByUrls(badgeLinks);
-      badgedUsers = stats.badgedUsers;
-      // Update badge name and totalEarned from skills DB
-      const badgeLookup = new Map(stats.badges.map(b => [b.link, { totalEarned: b.totalEarned, name: b.name }]));
-      for (const session of data.sessions || []) {
-        session.badges = (session.badges as { name: string; link: string; totalEarned: number }[]).map(badge => {
-          const updated = badge.link ? badgeLookup.get(badge.link) : undefined;
-          return { ...badge, ...(updated ? { name: updated.name, totalEarned: updated.totalEarned } : {}) };
-        });
-      }
-    } catch (err) {
-      console.error('[updateEvent] Skills DB fetch failed:', err);
-    }
-  }
-
-  // Calculate total badges from all sessions
-  const totalBadges = (data.sessions || []).reduce((sum, session) => {
-    const sessionBadges = (session.badges as { totalEarned?: number }[]).reduce(
-      (badgeSum, badge) => badgeSum + (badge.totalEarned || 0),
-      0
-    );
-    return sum + sessionBadges;
-  }, 0);
-
-  // If the event already has checked-in attendees, badgedAttendees = intersection count
   const currentEvent = await db.collection<IEvent>('events').findOne({ _id: new ObjectId(id) });
-  let badgedAttendees = badgedUsers.length || (data.report?.attendees?.badgedAttendees || 0);
-  if (badgedUsers.length > 0 && currentEvent?.eventAttendees?.length) {
-    const { recalculateEngagementFromBadges } = await import('@/server/repositories/attendeeRepository');
-    const recalculated = await recalculateEngagementFromBadges(currentEvent.eventAttendees, badgedUsers);
-    badgedAttendees = recalculated.filter(a => a.engagement === 'premium').length;
-  }
+  if (!currentEvent) throw new Error('Event not found');
+  const badgedUsers = currentEvent.badgedUsers ?? [];
+  const totalBadges = currentEvent.report?.attendees?.totalBadges ?? 0;
+  const badgedAttendees = currentEvent.report?.attendees?.badgedAttendees ?? 0;
 
   const updatedData = {
     ...data,
@@ -203,13 +158,18 @@ export async function updateEvent(id: string, data: EventFormData) {
     badgedUsers: badgedUsers.length > 0 ? badgedUsers : undefined,
   };
 
+  updatedData.report.attendees.total = resolveAttendeeTotal({ virtual: data.location.virtual, hasZoomStats: !!currentEvent?.zoomStats,
+    eventAttendees: currentEvent?.eventAttendees ?? [], badgedAttendees: currentEvent?.report?.attendees?.badgedAttendees ?? 0,
+    currentTotal: currentEvent?.report?.attendees?.total,
+    totalIsManual: currentEvent?.report?.attendees?.totalIsManual });
+  if (currentEvent?.report?.attendees?.totalIsManual) Object.assign(updatedData.report.attendees, { totalIsManual: true });
   await db.collection('events').updateOne(
     { _id: new ObjectId(id) },
-    { $set: updatedData }
+    { $set: updatedData, $inc: { attendeeIdentityRevision: 1 } }
   );
 
-  // Cascade to plans
-  await recalculatePlansForEvent(id);
+  const synced = await syncEventBadges(id, { strict: true });
+  if (!synced) await recalculatePlansForEvent(id);
 
   revalidatePath('/');
   revalidatePath(`/events/${id}`);
@@ -234,22 +194,9 @@ function normalizeSessionPresentations(sessions: EventFormData['sessions']): Eve
   }));
 }
 
-function collectBadgeLinks(sessions: EventFormData['sessions']): { name: string; link: string }[] {
-  const links: { name: string; link: string }[] = [];
-  for (const session of sessions || []) {
-    for (const badge of session.badges as { name: string; link: string }[]) {
-      if (badge.link) {
-        links.push({ name: badge.name, link: badge.link });
-      }
-    }
-  }
-  return links;
-}
-
 export async function deleteEvent(id: string) {
-  const db = await getDb();
-
-  await db.collection('events').deleteOne({ _id: new ObjectId(id) });
+  await requireEventWrite(Permissions.DELETE);
+  await deleteEventRecord(id);
 
   revalidatePath('/');
   return { success: true };

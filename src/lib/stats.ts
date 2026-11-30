@@ -1,7 +1,8 @@
 import { getDb } from '@/lib/db';
-import { applyPresenterFilter } from '@/lib/report-scope';
+import { applyPresenterFilter, scopedEventsFromSnapshot } from '@/lib/report-scope';
 import type { IEvent } from '@/server/models/event';
 import type { IEnablementPlan } from '@/server/models/enablementPlan';
+import { canonicalAuthorityEnabled, readCanonicalScope, requireCanonicalReady, rescopeCanonicalSnapshot } from '@/lib/attendees/authority';
 
 export interface PresentedCounts {
   timesPresented: number;
@@ -48,6 +49,7 @@ export interface EventStats {
     badgedAttendees: number;
     totalBadges: number;
   };
+  canonical?: { uniqueParticipants: number; unresolvedIdentities: number };
   eventCount: number;
   enablementPlanCount: number;
   presented: PresentedCounts;
@@ -81,7 +83,8 @@ export async function getEventStats(
   const presenterFilter = presenter && presenter !== 'All' ? presenter : undefined;
   // Use one scope for the cards and tables. Attendance and surveys stay
   // event-level; the shared presenter filter rescopes badge earners to sessions.
-  const events = await applyPresenterFilter(periodEvents, presenterFilter);
+  const snapshot = canonicalAuthorityEnabled() ? await readCanonicalScope(filter, presenterFilter) : null;
+  const events = snapshot ? scopedEventsFromSnapshot(snapshot) : await applyPresenterFilter(periodEvents, presenterFilter);
 
   if (events.length === 0) {
     return {
@@ -104,8 +107,9 @@ export async function getEventStats(
   }
 
   // Count each plan once if any of its events survives all selected filters.
-  const enablementPlanCount = await db.collection<IEnablementPlan>('enablementPlans')
-    .countDocuments({ eventIds: { $in: events.map(event => event._id) } });
+  const selectedIds = new Set(events.map(e => String(e._id)));
+  const enablementPlanCount = snapshot ? snapshot.plans.filter(p => p.eventIds.some(id => selectedIds.has(String(id)))).length
+    : await db.collection<IEnablementPlan>('enablementPlans').countDocuments({ eventIds: { $in: events.map(event => event._id) } });
 
   // Calculate averages and sums
   let totalNps = 0;
@@ -170,7 +174,7 @@ export async function getEventStats(
         // Session totals are raw platform counts. Use the filtered earner list
         // for presenter-scoped totals so staff badges stay excluded, just as
         // they are in the event's stored report total.
-        totalBadges += presenterFilter
+        totalBadges += presenterFilter && !canonicalAuthorityEnabled()
           ? (event.badgedUsers || []).reduce((sum, user) => sum + user.badges.length, 0)
           : report.attendees.totalBadges || 0;
       }
@@ -230,6 +234,23 @@ export async function getEventStats(
     }
   }
 
+  let canonicalSummary: EventStats['canonical'];
+  if (snapshot) {
+    const canonical = snapshot;
+    requireCanonicalReady(canonical.projections);
+    totalAttendees = canonical.metrics.attendanceOccurrences;
+    totalBadgedAttendees = canonical.metrics.badgedAttendees;
+    totalBadges = canonical.metrics.totalBadges;
+    canonicalSummary = { uniqueParticipants: canonical.metrics.uniqueParticipants, unresolvedIdentities: canonical.metrics.unresolvedIdentities };
+    for (const [name, entry] of presenterMap) {
+      const scoped = rescopeCanonicalSnapshot({ ...snapshot, events: snapshot.events.filter(e => selectedIds.has(String(e._id))) }, name);
+      requireCanonicalReady(scoped.projections);
+      entry.totalBadges = scoped.metrics.totalBadges;
+      entry.badgedAttendees = scoped.metrics.badgedAttendees;
+      entry.totalAttendees = scoped.metrics.attendanceOccurrences;
+    }
+  }
+
   // Convert presenter map to array and calculate averages
   const presenterStats: PresenterStats[] = Array.from(presenterMap.entries())
     .map(([name, stats]) => ({
@@ -255,6 +276,7 @@ export async function getEventStats(
       badgedAttendees: totalBadgedAttendees,
       totalBadges,
     },
+    ...(canonicalSummary ? { canonical: canonicalSummary } : {}),
     eventCount: events.length,
     enablementPlanCount,
     presented,

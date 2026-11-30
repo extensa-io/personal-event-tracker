@@ -21,6 +21,14 @@ export interface IReport {
   scope?: ReportScope;
   /** Optional presenter filter. Value is a PresenterName enum string. */
   presenter?: string;
+  /** Immutable publication appendix; never recomputed by public rendering. */
+  dataSnapshot?: {
+    version: 1;
+    capturedAt: Date;
+    badges: import('@/lib/report-scope').BadgeStats[];
+    stats: import('@/lib/report-scope').ScopeStats;
+    quotes: import('@/lib/report-scope').EventQuote[];
+  } | null;
   createdAt: Date;
   updatedAt: Date;
 }

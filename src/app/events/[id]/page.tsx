@@ -3,10 +3,13 @@ import { notFound } from 'next/navigation';
 import { auth } from '@/auth';
 import { getEventById } from '@/lib/events';
 import { canEditContent } from '@/lib/client/permissions';
-import { getBadgeDuplicateReviewGroups, getEventAttendeeOptions, getEventAttendees } from '@/server/repositories/attendeeRepository';
+import { getEventAttendees } from '@/server/repositories/attendeeRepository';
 import { EventAttendeeTable } from '@/components/EventAttendeeTable';
 import { BadgeCard } from '@/components/BadgeCard';
-import { BadgeDuplicateReview } from '@/components/BadgeDuplicateReview';
+import { SectionHelp } from '@/components/SectionHelp';
+import { listAttendeeReviews } from '@/server/repositories/attendeeReviewRepository';
+import { ObjectId } from 'mongodb';
+import { canonicalAuthorityEnabled, readCanonicalScope, eventsFromCanonicalSnapshot, attendeesFromCanonicalSnapshot } from '@/lib/attendees/authority';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -14,16 +17,14 @@ interface PageProps {
 
 export default async function EventDetailPage({ params }: PageProps) {
   const { id } = await params;
-  const [event, session] = await Promise.all([getEventById(id), auth()]);
-  const attendees = event?.eventAttendees?.length
-    ? await getEventAttendees(event.eventAttendees, event.badgedUsers, event.badgeEarnerAssignments ?? [])
-    : [];
-  const duplicateReviewGroups = event?.eventAttendees?.length
-    ? await getBadgeDuplicateReviewGroups(event.eventAttendees, event.badgedUsers ?? [], event.badgeEarnerAssignments ?? [])
-    : [];
-  const attendeeOptions = event?.eventAttendees?.length
-    ? await getEventAttendeeOptions(event.eventAttendees)
-    : [];
+  const snapshot = canonicalAuthorityEnabled() ? await readCanonicalScope({ _id: new ObjectId(id) }) : null;
+  const [event, session] = await Promise.all([snapshot ? Promise.resolve(eventsFromCanonicalSnapshot(snapshot)[0] ?? null) : getEventById(id), auth()]);
+  const confirmedBadges = snapshot ? new Map(attendeesFromCanonicalSnapshot(snapshot).map(p => [String(p.attendeeId), p.badges])) : null;
+  const attendees = snapshot && event ? (event.eventAttendees ?? []).map(row => {
+    const person = snapshot.attendees.find(p => String(p._id) === String(row.attendeeId))!;
+    return { attendeeId: String(row.attendeeId), name: person.name, email: person.emails?.[0] ?? '', engagement: row.engagement, badges: confirmedBadges?.get(String(row.attendeeId)) ?? [] };
+  }).sort((a, b) => b.badges.length - a.badges.length || a.name.localeCompare(b.name)) : event?.eventAttendees?.length
+    ? await getEventAttendees(event.eventAttendees, event.badgedUsers, event.badgeEarnerAssignments ?? []) : [];
   const attendedEmails = new Set(attendees.map(a => a.email.toLowerCase()));
   const premiumCount = attendees.filter(a => a.engagement === 'premium').length;
   const meaningfulCount = attendees.filter(a => a.engagement === 'meaningful').length;
@@ -32,6 +33,10 @@ export default async function EventDetailPage({ params }: PageProps) {
   if (!event) {
     notFound();
   }
+
+  // Count the same pending duplicate cases that the destination page shows,
+  // not retained legacy badge observations or already-decided matches.
+  const reviewCount = (await listAttendeeReviews(1, id, 'duplicates')).total;
 
   return (
     <>
@@ -79,73 +84,57 @@ export default async function EventDetailPage({ params }: PageProps) {
 
           {/* Content */}
           <div className="p-4 sm:p-8 space-y-6 sm:space-y-8">
-            {/* Location & Date Section */}
-            <section className="grid md:grid-cols-2 gap-6">
-              <div>
-                <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-3">Location</h2>
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-mongodb-evergreen font-medium">Virtual:</span>
-                    <span className={`px-2 py-0.5 text-xs rounded ${event.location.virtual ? 'bg-mongodb-green text-mongodb-evergreen' : 'bg-gray-200 text-gray-600'}`}>
-                      {event.location.virtual ? 'Yes' : 'No'}
-                    </span>
+            {/* Event Details */}
+            <section>
+              <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-3">Event Details</h2>
+              <div className="grid sm:grid-cols-2 gap-6">
+                <div className="space-y-2" aria-label="Schedule and access">
+                  <div>
+                    <span className="text-mongodb-slate">Date:</span>
+                    <span className="ml-2 text-mongodb-evergreen">{event.period.date}</span>
+                    {event.zoomStats && <p className="mt-1">
+                      <span className="text-mongodb-slate">Window:</span>
+                      <span className="ml-2 text-mongodb-evergreen">{event.zoomStats.effectiveWindow.start} – {event.zoomStats.effectiveWindow.end}</span>
+                    </p>}
                   </div>
-                  {!event.location.virtual && (
-                    <>
-                      <div>
-                        <span className="text-mongodb-slate">City:</span>
-                        <span className="ml-2 text-mongodb-evergreen">{event.location.city}</span>
-                      </div>
-                      <div>
-                        <span className="text-mongodb-slate">Country:</span>
-                        <span className="ml-2 text-mongodb-evergreen">{event.location.country}</span>
-                      </div>
-                    </>
-                  )}
+                  <div>
+                    <span className="text-mongodb-slate">Language:</span>
+                    <span className="ml-2 text-mongodb-evergreen">{event.language}</span>
+                  </div>
+                  <div>
+                    <span className="text-mongodb-slate">Landing Page:</span>
+                    {event.landingPage ? <a href={event.landingPage} target="_blank" rel="noopener noreferrer" className="ml-2 text-mongodb-forest hover:text-mongodb-green transition-colors underline">View Page</a>
+                      : <span className="ml-2 text-mongodb-slate">Not provided</span>}
+                  </div>
+                </div>
+                <div className="space-y-2" aria-label="Format and location">
+                  <div>
+                    <span className="text-mongodb-slate">Format:</span>
+                    <span className="ml-2 text-mongodb-evergreen">{event.location.virtual ? 'Virtual' : 'In person'}</span>
+                  </div>
+                  <div>
+                    <span className="text-mongodb-slate">Location:</span>
+                    <span className="ml-2 text-mongodb-evergreen">{event.location.virtual ? 'Online' : [event.location.city, event.location.country].filter(Boolean).join(', ')}</span>
+                  </div>
                   <div>
                     <span className="text-mongodb-slate">Region:</span>
                     <span className="ml-2 text-mongodb-evergreen">{event.location.region}</span>
                   </div>
                 </div>
               </div>
-
-              <div>
-                <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-3">Event Details</h2>
-                <div className="space-y-2">
-                  <div>
-                    <span className="text-mongodb-slate">Date:</span>
-                    <span className="ml-2 text-mongodb-evergreen">{event.period.date}</span>
-                  </div>
-                  <div>
-                    <span className="text-mongodb-slate">Language:</span>
-                    <span className="ml-2 text-mongodb-evergreen">{event.language}</span>
-                  </div>
-                  {event.landingPage && (
-                    <div>
-                      <span className="text-mongodb-slate">Landing Page:</span>
-                      <a
-                        href={event.landingPage}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="ml-2 text-mongodb-forest hover:text-mongodb-green transition-colors underline"
-                      >
-                        View Page
-                      </a>
-                    </div>
-                  )}
-                </div>
-              </div>
             </section>
 
-            {/* Attendee Stats Section */}
+            {/* Attendees */}
             {attendees.length > 0 && (
               <section>
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-2">
                     <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide">Attendees</h2>
-                    <div className="relative group">
-                      <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-gray-200 text-gray-500 text-[10px] font-bold cursor-help leading-none">?</span>
-                      <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block w-72 p-3 bg-gray-900 text-white text-xs rounded-lg shadow-xl z-20 pointer-events-none">
+                    <SectionHelp label="Attendee metric explanations">
+                        {event.zoomStats && <>
+                          <p><strong>Zoom attendees</strong> — unique roster people; reconnects combined. {event.zoomStats.totalParticipants} connection records in the export.</p>
+                          <p><strong>Engaged attendees</strong> — Premium + Meaningful: attended ≥50% or earned a badge. Badge earners count as Premium even with shorter Zoom attendance.</p>
+                        </>}
                         {event.zoomStats ? (<>
                           <p className="mb-1"><span className="font-semibold text-mongodb-green">Premium</span> — attended ≥66% of the session, or ≥50% and stayed until the end, or earned a badge.</p>
                           <p className="mb-1"><span className="font-semibold text-yellow-300">Meaningful</span> — attended ≥50% of the session, but did not meet the Premium rule.</p>
@@ -155,17 +144,11 @@ export default async function EventDetailPage({ params }: PageProps) {
                           <p className="mb-1"><span className="font-semibold text-mongodb-green">Premium</span> — checked in and earned at least one badge.</p>
                           <p><span className="font-semibold text-yellow-300">Meaningful</span> — checked in, but no badge earned.</p>
                         </>)}
-                      </div>
-                    </div>
+                    </SectionHelp>
                   </div>
-                  {event.zoomStats && (
-                    <span className="text-xs text-mongodb-slate">
-                      Window: {event.zoomStats.effectiveWindow.start} – {event.zoomStats.effectiveWindow.end} (Zoom export time)
-                    </span>
-                  )}
                 </div>
-                <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
-                  <div className="bg-mongodb-mint/30 rounded-lg p-4">
+                <div className="grid grid-cols-2 gap-4 mb-4">
+                  <div className={`bg-mongodb-mint/30 rounded-lg p-4 ${event.zoomStats ? 'order-2' : ''}`}>
                     <div className="flex items-center gap-2 mb-2">
                       <svg className="w-5 h-5 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
                         <path d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z" />
@@ -175,66 +158,68 @@ export default async function EventDetailPage({ params }: PageProps) {
                     <p className="text-2xl font-bold text-mongodb-evergreen">
                       {attendees.length}
                     </p>
-                    {event.zoomStats && (
-                      <>
-                        <p className="text-xs text-mongodb-slate mt-1">Unique people; reconnects combined</p>
-                        <p className="text-xs text-mongodb-slate">{event.zoomStats.totalParticipants} connection records in export</p>
-                      </>
-                    )}
                   </div>
                   {event.zoomStats && (
-                    <div className="bg-mongodb-green/20 rounded-lg p-4">
+                    <div className="bg-mongodb-green/20 rounded-lg p-4 order-1">
                       <div className="flex items-center gap-2 mb-2">
+                        <svg aria-hidden="true" className="w-5 h-5 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                        </svg>
                         <span className="text-xs font-medium text-mongodb-slate uppercase">Engaged attendees</span>
                       </div>
                       <p className="text-2xl font-bold text-mongodb-evergreen">{premiumCount + meaningfulCount}</p>
-                      <p className="text-xs text-mongodb-slate mt-1">Premium + Meaningful</p>
-                      <p className="text-xs text-mongodb-slate">Attended ≥50% or earned a badge</p>
                     </div>
                   )}
-                  {premiumCount > 0 && (
-                    <div className="bg-mongodb-mint/30 rounded-lg p-4">
+                </div>
+                <div className="grid grid-cols-3 gap-3 sm:gap-4">
+                    <div className="bg-mongodb-green/20 rounded-lg p-2 sm:p-4 min-w-0">
                       <div className="flex items-center gap-2 mb-2">
                         <svg className="w-5 h-5 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
                           <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
                         </svg>
-                        <span className="text-xs font-medium text-mongodb-slate uppercase">Premium</span>
+                        <span className="text-[10px] sm:text-xs font-medium text-mongodb-slate uppercase">Premium</span>
                       </div>
                       <p className="text-2xl font-bold text-mongodb-evergreen">{premiumCount}</p>
                     </div>
-                  )}
-                  {meaningfulCount > 0 && (
-                    <div className="bg-mongodb-mint/30 rounded-lg p-4">
+                    <div className="bg-mongodb-mint/30 rounded-lg p-2 sm:p-4 min-w-0">
                       <div className="flex items-center gap-2 mb-2">
                         <svg className="w-5 h-5 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
                           <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                         </svg>
-                        <span className="text-xs font-medium text-mongodb-slate uppercase">Meaningful</span>
+                        <span className="text-[10px] sm:text-xs font-medium text-mongodb-slate uppercase">Meaningful</span>
                       </div>
                       <p className="text-2xl font-bold text-mongodb-evergreen">{meaningfulCount}</p>
                     </div>
-                  )}
-                  {lowCount > 0 && (
-                    <div className="bg-mongodb-mint/30 rounded-lg p-4">
+                    <div className="bg-mongodb-mint/30 rounded-lg p-2 sm:p-4 min-w-0">
                       <div className="flex items-center gap-2 mb-2">
                         <svg className="w-5 h-5 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
                           <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clipRule="evenodd" />
                         </svg>
-                        <span className="text-xs font-medium text-mongodb-slate uppercase">Low</span>
+                        <span className="text-[10px] sm:text-xs font-medium text-mongodb-slate uppercase">Low</span>
                       </div>
                       <p className="text-2xl font-bold text-mongodb-evergreen">{lowCount}</p>
                     </div>
-                  )}
                 </div>
+                <div className="mt-6"><EventAttendeeTable attendees={attendees} /></div>
               </section>
             )}
 
             {/* Report Section */}
             {event.report && (
               <section>
-                <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-4">Report</h2>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-                  {event.report.nps !== undefined && (
+                <div className="flex items-center gap-2 mb-4">
+                  <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide">Report</h2>
+                  <SectionHelp label="Report metric explanations">
+                    <p><strong>NPS</strong> — Net Promoter Score, measuring willingness to recommend the event.</p>
+                    <p><strong>CSAT</strong> — percentage of respondents satisfied with the event.</p>
+                    <p><strong>Better Equipped</strong> — percentage of respondents who feel better equipped after the event.</p>
+                    <p><strong>Total Badges</strong> — non-staff badges earned using event links, including earners not confirmed on the roster and post-event earnings.</p>
+                    <p><strong>Badged Attendees</strong> — confirmed attendees who earned at least one badge.</p>
+                    <p><strong>Badges by Attendees</strong> — distinct badges attributed to confirmed attendees.</p>
+                  </SectionHelp>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+                  {typeof event.report.nps === 'number' && (
                     <div className="bg-mongodb-mint/30 rounded-lg p-4">
                       <div className="flex items-center gap-2 mb-2">
                         <svg className="w-5 h-5 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
@@ -245,7 +230,7 @@ export default async function EventDetailPage({ params }: PageProps) {
                       <p className="text-2xl font-bold text-mongodb-evergreen">{event.report.nps}</p>
                     </div>
                   )}
-                  {event.report.csat !== undefined && (
+                  {typeof event.report.csat === 'number' && (
                     <div className="bg-mongodb-mint/30 rounded-lg p-4">
                       <div className="flex items-center gap-2 mb-2">
                         <svg className="w-5 h-5 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
@@ -256,7 +241,7 @@ export default async function EventDetailPage({ params }: PageProps) {
                       <p className="text-2xl font-bold text-mongodb-evergreen">{event.report.csat}%</p>
                     </div>
                   )}
-                  {event.report.betterEquipped !== undefined && (
+                  {typeof event.report.betterEquipped === 'number' && (
                     <div className="bg-mongodb-mint/30 rounded-lg p-4">
                       <div className="flex items-center gap-2 mb-2">
                         <svg className="w-5 h-5 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
@@ -267,6 +252,8 @@ export default async function EventDetailPage({ params }: PageProps) {
                       <p className="text-2xl font-bold text-mongodb-evergreen">{event.report.betterEquipped}%</p>
                     </div>
                   )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
                   {event.report.attendees?.totalBadges !== undefined && (
                     <div className="bg-mongodb-mint/30 rounded-lg p-4">
                       <div className="flex items-center gap-2 mb-2">
@@ -276,13 +263,9 @@ export default async function EventDetailPage({ params }: PageProps) {
                         <span className="text-xs font-medium text-mongodb-slate uppercase">Total Badges</span>
                       </div>
                       <p className="text-2xl font-bold text-mongodb-evergreen">{event.report.attendees.totalBadges}</p>
-                      <p className="text-xs text-mongodb-slate mt-1">all earners incl. post-event</p>
                     </div>
                   )}
-                </div>
 
-                {(event.report.attendees?.badgedAttendees ?? 0) + (event.report.attendees?.badgesByAttendees ?? 0) > 0 && (
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
                     {(event.report.attendees!.badgedAttendees ?? 0) > 0 && (
                       <div className="bg-mongodb-mint/30 rounded-lg p-4">
                         <div className="flex items-center gap-2 mb-2">
@@ -292,7 +275,6 @@ export default async function EventDetailPage({ params }: PageProps) {
                           <span className="text-xs font-medium text-mongodb-slate uppercase">Badged Attendees</span>
                         </div>
                         <p className="text-2xl font-bold text-mongodb-evergreen">{event.report.attendees!.badgedAttendees}</p>
-                        <p className="text-xs text-mongodb-slate mt-1">confirmed attendees w/ badge</p>
                       </div>
                     )}
                     {(event.report.attendees!.badgesByAttendees ?? 0) > 0 && (
@@ -304,38 +286,17 @@ export default async function EventDetailPage({ params }: PageProps) {
                           <span className="text-xs font-medium text-mongodb-slate uppercase">Badges by Attendees</span>
                         </div>
                         <p className="text-2xl font-bold text-mongodb-evergreen">{event.report.attendees!.badgesByAttendees}</p>
-                        <p className="text-xs text-mongodb-slate mt-1">badges earned by confirmed attendees</p>
                       </div>
                     )}
-                  </div>
-                )}
+                </div>
 
-                {/* Badge earner attribution and match review */}
-                {(duplicateReviewGroups.length > 0 || (event.unlinkedEarners?.length ?? 0) > 0 || (event.possibleMatches?.length ?? 0) > 0 || (event.badgeEmailConflicts?.length ?? 0) > 0) && (
-                  <div className="mt-4 space-y-3">
-                    <Link href={`/attendees/reviews?eventId=${id}`} className="block rounded border border-yellow-300 bg-yellow-50 p-3 text-sm text-yellow-900 underline">
-                      Review unresolved identities and ownership conflicts in Attendees. Global identity and event-only badge attribution are separate decisions.
-                    </Link>
-                    {duplicateReviewGroups.length > 0 && (
-                      <BadgeDuplicateReview
-                        eventId={id}
-                        groups={duplicateReviewGroups}
-                        attendees={attendeeOptions}
-                        canEdit={canEditContent(session?.user?.role)}
-                      />
-                    )}
-                    {(event.unlinkedEarners?.length ?? 0) > 0 && (
-                      <BadgeDuplicateReview
-                        eventId={id}
-                        groups={event.unlinkedEarners!.map(earner => ({
-                          attendeeId: null,
-                          attendeeName: 'Unlinked badge earner',
-                          earners: [earner],
-                        }))}
-                        attendees={attendeeOptions}
-                        canEdit={canEditContent(session?.user?.role)}
-                      />
-                    )}
+                {reviewCount > 0 && (
+                  <div className="mt-4 flex flex-wrap items-center gap-2 rounded border border-yellow-200 bg-yellow-50 px-3 py-2 text-sm text-yellow-900">
+                    <span>Possible duplicates to review: {reviewCount}</span>
+                    <Link href={`/attendees/reviews?eventId=${id}`} className="font-medium underline">Review</Link>
+                    <SectionHelp label="Duplicate review explanation">
+                      <p>Compare the profiles and merge those belonging to the same person, or mark the review item as not a duplicate.</p>
+                    </SectionHelp>
                   </div>
                 )}
 
@@ -374,13 +335,6 @@ export default async function EventDetailPage({ params }: PageProps) {
                     </div>
                   </div>
                 )}
-              </section>
-            )}
-
-            {/* Attendees Section */}
-            {attendees.length > 0 && (
-              <section>
-                <EventAttendeeTable attendees={attendees} />
               </section>
             )}
 

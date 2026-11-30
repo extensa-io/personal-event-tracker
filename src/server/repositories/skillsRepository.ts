@@ -1,6 +1,7 @@
 import { Db } from 'mongodb';
 import { getSkillsDb } from '@/lib/skillsDb';
 import type { IEarnedBadgeSource } from '@/server/models/attendeeHistory';
+import { canonicalAuthorityEnabled } from '@/lib/attendees/authority';
 
 interface SkillDelivery {
   firstName: string;
@@ -81,12 +82,15 @@ export async function getEarnedBadgeSources(badgeLinks: string[], sourceDb?: Db)
       const template = row.details?.meta?.badgeTemplateId;
       const account = row.details?.meta?.tiUserId;
       const date = row.completedAt instanceof Date && Number.isFinite(row.completedAt.getTime()) ? row.completedAt : null;
-      sources.set(sourceId, {
+      const source: IEarnedBadgeSource = {
         sourceId, provider: 'skills', accountId: account == null ? null : String(account),
         templateId: template == null || !String(template).trim() ? null : String(template),
         name: `${row.firstName ?? ''} ${row.lastName ?? ''}`.trim(), email: String(row.email ?? '').trim().toLowerCase(),
         badgeName: String(row.badge ?? ''), coursePath: String(row.assessmentUrl ?? ''), earnedAt: date, passed: true,
-      });
+      };
+      const previous = sources.get(sourceId);
+      if (previous && JSON.stringify(previous) !== JSON.stringify(source)) throw new Error('Conflicting provider earned source key');
+      sources.set(sourceId, source);
     }
   }
   return [...sources.values()];
@@ -112,7 +116,7 @@ export async function getBadgeStatsByUrls(
 
     const uniqueEmails = new Set<string>();
     for (const d of deliveries) {
-      const email = d.email.toLowerCase();
+      const email = d.email.trim().toLowerCase();
       uniqueEmails.add(email);
 
       const existing = emailMap.get(email);
@@ -131,7 +135,9 @@ export async function getBadgeStatsByUrls(
   // Phase 2: deduplicate by name — merge entries with the same name into one record
   const nameMap = new Map<string, { name: string; emails: string[]; badges: Set<string> }>();
   for (const [email, { name, badges }] of emailMap) {
-    const key = name.toLowerCase().trim().replace(/\s+/g, ' ');
+    // Legacy mode retained solely until separately approved production cutover.
+    // Canonical mode never equates people by display name.
+    const key = canonicalAuthorityEnabled() ? email : name.toLowerCase().trim().replace(/\s+/g, ' ');
     const existing = nameMap.get(key);
     if (existing) {
       existing.emails.push(email);

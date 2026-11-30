@@ -19,7 +19,7 @@ export async function upsertAttendee(input: UpsertAttendeeInput): Promise<Object
 
   // Try to find existing attendee by any of their emails
   const existing = await db.collection<IAttendee>(COLLECTION).findOne({
-    emails: email,
+    emails: email, status: { $ne: 'merged' },
   });
 
   if (existing) {
@@ -38,10 +38,11 @@ export async function upsertAttendee(input: UpsertAttendeeInput): Promise<Object
     }
 
     if (Object.keys(updates).length > 0) {
-      await db.collection<IAttendee>(COLLECTION).updateOne(
-        { _id: existing._id },
-        { $set: updates }
+      const changed = await db.collection<IAttendee>(COLLECTION).updateOne(
+        { _id: existing._id, status: { $ne: 'merged' }, revision: existing.revision ?? { $exists: false } },
+        { $set: updates, $inc: { revision: 1 } }
       );
+      if (changed.matchedCount !== 1) throw new Error('Attendee changed during import; retry with current identity');
     }
 
     return existing._id!;
@@ -61,7 +62,7 @@ export async function upsertAttendee(input: UpsertAttendeeInput): Promise<Object
     return result.insertedId;
   } catch (err) {
     if (!isDuplicateKeyError(err)) throw err;
-    const winner = await db.collection<IAttendee>(COLLECTION).findOne({ emails: email });
+    const winner = await db.collection<IAttendee>(COLLECTION).findOne({ emails: email, status: { $ne: 'merged' } });
     if (!winner) throw err;
     return winner._id!;
   }
@@ -139,7 +140,7 @@ export async function getEventAttendees(
   eventAttendees: IEventAttendee[],
   badgedUsers?: { emails: string[]; badges: string[] }[],
   assignments: { emails: string[]; attendeeId: string | null }[] = []
-): Promise<{ name: string; email: string; engagement: IEventAttendee['engagement']; badges: string[] }[]> {
+): Promise<{ attendeeId: string; name: string; email: string; engagement: IEventAttendee['engagement']; badges: string[] }[]> {
   if (!eventAttendees?.length) return [];
   const db = await getDb();
   const ids = eventAttendees.map(a => new ObjectId(a.attendeeId));
@@ -169,6 +170,7 @@ export async function getEventAttendees(
   }
   return attendees
     .map(a => ({
+      attendeeId: a._id!.toHexString(),
       name: a.name,
       email: a.emails[0] || '',
       engagement: engagementMap.get(a._id!.toString()) ?? 'low',

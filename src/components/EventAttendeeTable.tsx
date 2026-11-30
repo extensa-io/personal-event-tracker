@@ -5,6 +5,7 @@ import { Fragment, useState } from 'react';
 type Engagement = 'premium' | 'meaningful' | 'low' | 'registered';
 
 export interface EventAttendeeRow {
+  attendeeId?: string;
   name: string;
   email: string;
   engagement: Engagement;
@@ -73,7 +74,16 @@ export function EventAttendeeTable({ attendees }: { attendees: EventAttendeeRow[
     setExpandedKey(prev => prev === key ? null : key);
   }
 
-  const sorted = [...attendees].sort((a, b) => {
+  // Email/name are display data, not row identity (both can be missing or shared).
+  // Assign fallback keys before sorting so expansion follows the same source row.
+  const occurrences = new Map<string, number>();
+  const keyed = attendees.map((attendee, index) => {
+    const base = attendee.attendeeId ? `attendee:${attendee.attendeeId}` : `row:${index}`;
+    const occurrence = occurrences.get(base) ?? 0;
+    occurrences.set(base, occurrence + 1);
+    return { attendee: { ...attendee, name: attendee.name ?? '', email: attendee.email ?? '' }, rowKey: `${base}:${occurrence}` };
+  });
+  const sorted = keyed.sort(({ attendee: a }, { attendee: b }) => {
     let cmp = 0;
     if (sortKey === 'badges')     cmp = a.badges.length - b.badges.length;
     else if (sortKey === 'engagement') cmp = ENGAGEMENT_ORDER[a.engagement] - ENGAGEMENT_ORDER[b.engagement];
@@ -114,9 +124,8 @@ export function EventAttendeeTable({ attendees }: { attendees: EventAttendeeRow[
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
-            {sorted.map((a, i) => {
+            {sorted.map(({ attendee: a, rowKey: key }, i) => {
               const badge = ENGAGEMENT_BADGE[a.engagement];
-              const key = a.email || a.name;
               const isExpanded = expandedKey === key;
               return (
                 <Fragment key={key}>

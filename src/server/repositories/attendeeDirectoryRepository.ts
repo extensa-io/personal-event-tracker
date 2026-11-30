@@ -4,6 +4,8 @@ import { escapeRegex, AttendeeSearchQuery, clausePattern } from '@/lib/attendeeS
 import { IAttendee } from '@/server/models/attendee';
 import { IEvent } from '@/server/models/event';
 import { resolveCanonicalAttendeeId } from '@/server/repositories/attendeeIdentityRepository';
+import { canonicalAuthorityEnabled, readCanonicalScope, requireCanonicalReady } from '@/lib/attendees/authority';
+import { canonicalResolver } from '@/lib/attendees/projections';
 
 export const ATTENDEE_PAGE_SIZE = 25;
 const MAX_PAGE = 400;
@@ -136,6 +138,39 @@ export async function searchAttendeeDirectory(query: AttendeeSearchQuery, reques
     const plans = await db.collection<{ eventIds: ObjectId[] }>('enablementPlans').find({ name: { $regex: escapeRegex(query.planName), $options: 'i' } }).toArray();
     scope = { ...(scope ?? {}), _id: { $in: [...new Map(plans.flatMap(p => p.eventIds ?? []).map(id => [id.toHexString(), id])).values()] } };
   }
+  if (canonicalAuthorityEnabled()) {
+    const canonical = await readCanonicalScope(scope ?? {});
+    requireCanonicalReady(canonical.projections);
+    const resolve = canonicalResolver(canonical.attendees);
+    const badgeSets = new Map<string, Set<string>>();
+    const participationCounts = new Map<string, number>();
+    const latestEvents = new Map<string, { id: string; name: string; date: string }>();
+    const confirmed = new Set<string>();
+    for (const projection of canonical.projections) {
+      const event = canonical.events.find(e => String(e._id) === projection.eventId)!;
+      projection.participantIds.forEach(id => confirmed.add(id));
+      for (const row of projection.compatibility.eventAttendees) {
+        const id = String(resolve(row.attendeeId));
+        participationCounts.set(id, (participationCounts.get(id) ?? 0) + 1);
+        const latest = latestEvents.get(id);
+        const date = event.period?.date ?? '';
+        if (!latest || date > latest.date || date === latest.date && projection.eventId < latest.id) latestEvents.set(id, { id: projection.eventId, name: event.name, date });
+      }
+      // Profile badge totals are global earned ownership, never event-only reassignment.
+      for (const key of projection.achievementKeys) {
+        const separator = key.indexOf('|');
+        const id = key.slice(0, separator);
+        if (id.startsWith('unresolved:')) continue;
+        const badges = badgeSets.get(id) ?? new Set<string>();
+        badges.add(key.slice(separator + 1)); badgeSets.set(id, badges);
+      }
+    }
+    const candidates = canonical.attendees.filter(a => matchesProfile(a, query))
+      .filter(a => !scope || (query.city || query.country || query.minBadgesExclusive === null && query.maxBadgesInclusive == null ? confirmed.has(String(a._id)) : confirmed.has(String(a._id)) || badgeSets.has(String(a._id))))
+      .filter(a => query.minBadgesExclusive === null || (badgeSets.get(String(a._id))?.size ?? 0) > query.minBadgesExclusive)
+      .filter(a => query.maxBadgesInclusive == null || (badgeSets.get(String(a._id))?.size ?? 0) <= query.maxBadgesInclusive) as WithId<IAttendee>[];
+    return { rows: directoryRows(candidates, { badgeSets, participationCounts, latestEvents }, offset, pageSize), total: candidates.length, page, pageSize };
+  }
   const hasBadgeFilter = query.minBadgesExclusive !== null || query.maxBadgesInclusive != null;
   const structured = !!scope || hasBadgeFilter;
   const eventsPromise = db.collection<IEvent>('events').find(scope ?? {}).project<IEvent>({
@@ -208,6 +243,25 @@ export async function getAttendeeProfile(id: string): Promise<{ attendee: WithId
   const canonicalId = await resolveCanonicalAttendeeId(requested._id);
   const attendee = await db.collection<IAttendee>('attendees').findOne({ _id: canonicalId });
   if (!attendee) return null;
+  if (canonicalAuthorityEnabled()) {
+    const canonical = await readCanonicalScope({});
+    requireCanonicalReady(canonical.projections);
+    const resolve = canonicalResolver(canonical.attendees);
+    const history: AttendeeHistoryRecord[] = [];
+    for (const projection of canonical.projections) {
+      const event = canonical.events.find(e => String(e._id) === projection.eventId)!;
+      const checkpoint = canonical.checkpoints.find(c => String(c._id) === projection.eventId)!;
+      const roster = projection.compatibility.eventAttendees.some(r => resolve(r.attendeeId).equals(canonicalId));
+      const owned = checkpoint.earned.filter(o => !o.staff && o.ownerId && resolve(o.ownerId).equals(canonicalId));
+      if (!roster && !owned.length) continue;
+      const badges = [...new Map(owned.map(o => [o.definitionKey, o.badgeName])).values()];
+      history.push({ eventId: projection.eventId, eventName: event.name, date: event.period?.date ?? '', fiscalYear: event.period?.fiscalYear ?? '',
+        region: event.location?.region ?? '', city: event.location?.city ?? '', badgeUsage: owned.length > 0, badges,
+        participation: projection.participantIds.includes(String(canonicalId)) ? 'confirmed' : roster ? event.attendeeListSource === 'badge-derived' ? 'badge-derived' : 'unknown' : 'not-on-roster' });
+    }
+    history.sort((a, b) => b.date.localeCompare(a.date) || a.eventId.localeCompare(b.eventId));
+    return { attendee, history };
+  }
   const normalizedEmails = new Set((attendee.emails ?? []).map(normalizedEmail));
   const events = await db.collection<IEvent>('events').find({
     $or: [

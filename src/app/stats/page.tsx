@@ -90,11 +90,12 @@ async function StatsContent({ fy, quarter, presenter }: { fy: string; quarter: s
                 </svg>
               </div>
               <div>
-                <p className="text-xs text-mongodb-slate uppercase tracking-wider">Total Attendees</p>
+                <p className="text-xs text-mongodb-slate uppercase tracking-wider">Attendance occurrences</p>
                 <p className="text-3xl font-bold text-mongodb-evergreen">{stats.attendees.total.toLocaleString()}</p>
               </div>
             </div>
-            <p className="text-xs text-mongodb-slate">Attendees across matching events</p>
+            <p className="text-xs text-mongodb-slate">Attendance summed across matching events, not unique people</p>
+            {stats.canonical && <p className="text-xs text-mongodb-slate mt-1">{stats.canonical.uniqueParticipants.toLocaleString()} unique confirmed participants</p>}
           </div>
 
           <div className="bg-white rounded-xl p-6 border border-gray-100">
@@ -109,7 +110,7 @@ async function StatsContent({ fy, quarter, presenter }: { fy: string; quarter: s
                 <p className="text-3xl font-bold text-mongodb-evergreen">{stats.attendees.badgedAttendees.toLocaleString()}</p>
               </div>
             </div>
-            <p className="text-xs text-mongodb-slate">Attendees who earned badges</p>
+            <p className="text-xs text-mongodb-slate">{stats.canonical ? 'Unique confirmed participants who earned badges' : 'Badged attendance occurrences across events'}</p>
           </div>
 
           <div className="bg-white rounded-xl p-6 border border-gray-100">
@@ -124,7 +125,7 @@ async function StatsContent({ fy, quarter, presenter }: { fy: string; quarter: s
                 <p className="text-3xl font-bold text-mongodb-evergreen">{stats.attendees.totalBadges.toLocaleString()}</p>
               </div>
             </div>
-            <p className="text-xs text-mongodb-slate">Badges earned across matching sessions</p>
+            <p className="text-xs text-mongodb-slate">{stats.canonical ? 'Distinct person/badge achievements in scope' : 'Badges earned across matching sessions'}</p>
           </div>
         </div>
       </div>

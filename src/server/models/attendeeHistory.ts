@@ -89,6 +89,8 @@ export interface IAttendeeProjectionState {
   version: number;
   inputDigest: string;
   identityDigest: string;
+  /** Fingerprint of reviewed source policy at ingestion; absent before any decisions. */
+  sourceDecisionDigest?: string;
   revision: number;
   generatedAt: Date;
   mode: 'shadow';

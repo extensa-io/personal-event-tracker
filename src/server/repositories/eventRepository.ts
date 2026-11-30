@@ -2,6 +2,7 @@ import { ObjectId, WithId } from 'mongodb';
 import { getDb } from '@/lib/db';
 import { IEvent } from '@/server/models/event';
 import { assignSessionIds } from '@/lib/sessionIds';
+import { canonicalizeEvents, canonicalAuthorityEnabled } from '@/lib/attendees/authority';
 
 const COLLECTION = 'events';
 
@@ -10,12 +11,17 @@ export type UpdateEventInput = Partial<Omit<IEvent, '_id'>>;
 
 export async function findAllEvents(): Promise<WithId<IEvent>[]> {
   const db = await getDb();
-  return db.collection<IEvent>(COLLECTION).find().sort({ date: -1 }).toArray();
+  return canonicalizeEvents(await db.collection<IEvent>(COLLECTION).find().sort({ date: -1 }).toArray());
+}
+
+export async function findRawEventById(id: string): Promise<WithId<IEvent> | null> {
+  const db = await getDb();
+  return db.collection<IEvent>(COLLECTION).findOne({ _id: new ObjectId(id) });
 }
 
 export async function findEventById(id: string): Promise<WithId<IEvent> | null> {
-  const db = await getDb();
-  return db.collection<IEvent>(COLLECTION).findOne({ _id: new ObjectId(id) });
+  const event = await findRawEventById(id);
+  return event ? (await canonicalizeEvents([event]))[0] ?? null : null;
 }
 
 export async function createEvent(data: CreateEventInput): Promise<WithId<IEvent>> {
@@ -44,8 +50,18 @@ export async function updateEvent(
 
 export async function deleteEvent(id: string): Promise<boolean> {
   const db = await getDb();
-  const result = await db.collection<IEvent>(COLLECTION).deleteOne({
-    _id: new ObjectId(id),
-  });
+  if (canonicalAuthorityEnabled()) {
+    const session = db.client.startSession();
+    try {
+      return await session.withTransaction(async () => {
+        const _id = new ObjectId(id);
+        const checkpoint = await db.collection('attendeeProjectionStates').findOne({ _id }, { session });
+        const plan = await db.collection('enablementPlans').findOne({ eventIds: _id }, { session });
+        if (checkpoint || plan) throw new Error('Event has retained history or plan references; reviewed archival workflow required');
+        return (await db.collection<IEvent>(COLLECTION).deleteOne({ _id }, { session })).deletedCount === 1;
+      });
+    } finally { await session.endSession(); }
+  }
+  const result = await db.collection<IEvent>(COLLECTION).deleteOne({ _id: new ObjectId(id) });
   return result.deletedCount === 1;
 }

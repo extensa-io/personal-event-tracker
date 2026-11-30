@@ -4,6 +4,7 @@ import { IEvent } from '@/server/models/event';
 import { IAttendee } from '@/server/models/attendee';
 import { IEnablementPlan, IPlanAttendee } from '@/server/models/enablementPlan';
 import { ReportScope } from '@/server/models/report';
+import { canonicalAuthorityEnabled, canonicalizeEvents, canonicalScopeAttendees, readCanonicalScope, requireCanonicalReady, attendeesFromCanonicalSnapshot, eventsFromCanonicalSnapshot, type CanonicalScopeSnapshot } from '@/lib/attendees/authority';
 
 export async function resolveScopeToEvents(scope: ReportScope): Promise<WithId<IEvent>[]> {
   const db = await getDb();
@@ -41,7 +42,20 @@ export async function resolveScopeToEvents(scope: ReportScope): Promise<WithId<I
     .toArray();
 }
 
-export type ScopedEvent = WithId<IEvent> & { sessionCount: number };
+export type ScopedEvent = WithId<IEvent> & { sessionCount: number; canonicalProjection?: import('@/lib/attendees/projections').EventHistoryProjection; scopedPresenter?: string; canonicalSnapshot?: CanonicalScopeSnapshot };
+
+/** Captured snapshot is server-internal and must never be serialized as an API payload. */
+export function scopedEventsFromSnapshot(snapshot: CanonicalScopeSnapshot): ScopedEvent[] {
+  return eventsFromCanonicalSnapshot<WithId<IEvent>>(snapshot, true).map(e => ({ ...e,
+    sessionCount: (e.sessions ?? []).filter(s => !snapshot.presenter || s.presenter?.name === snapshot.presenter).length }));
+}
+
+function capturedSnapshot(events: IEvent[]): CanonicalScopeSnapshot | undefined {
+  const snapshots = (events as ScopedEvent[]).map(e => e.canonicalSnapshot);
+  if (!snapshots.length || !snapshots[0]) return undefined;
+  if (snapshots.some(s => s !== snapshots[0])) throw new Error('Mixed canonical scope snapshots');
+  return snapshots[0];
+}
 
 // Lowercased emails of every attendee referenced by the given events, keyed by
 // attendee _id string. One query for the whole event set.
@@ -70,6 +84,11 @@ export async function applyPresenterFilter(
   events: WithId<IEvent>[],
   presenter: string | undefined
 ): Promise<ScopedEvent[]> {
+  if (canonicalAuthorityEnabled()) {
+    const projected = await canonicalizeEvents(events, presenter, true);
+    return projected.map(e => ({ ...e, scopedPresenter: presenter,
+      sessionCount: (e.sessions ?? []).filter(s => !presenter || s.presenter?.name === presenter).length }));
+  }
   if (!presenter) {
     return events.map(e => ({ ...e, sessionCount: (e.sessions || []).length }));
   }
@@ -131,6 +150,10 @@ export async function applyPresenterFilter(
 // shows up in two events counts once.
 export async function aggregateAttendees(events: WithId<IEvent>[]): Promise<IPlanAttendee[]> {
   if (events.length === 0) return [];
+  if (canonicalAuthorityEnabled()) {
+    const snapshot = capturedSnapshot(events);
+    return snapshot ? attendeesFromCanonicalSnapshot(snapshot) : canonicalScopeAttendees(events.map(e => e._id!), (events[0] as ScopedEvent)?.scopedPresenter);
+  }
 
   const db = await getDb();
   const eventIsVirtual = new Map(events.map(e => [e._id!.toString(), e.location.virtual]));
@@ -235,6 +258,28 @@ export async function aggregateBadges(
   attendees: IPlanAttendee[],
   presenter?: string
 ): Promise<BadgeStats[]> {
+  if (canonicalAuthorityEnabled()) {
+    const scope = capturedSnapshot(events) ?? await readCanonicalScope({ _id: { $in: events.map(e => e._id!) } }, presenter);
+    if (scope.presenter !== presenter) throw new Error('Badge scope differs from captured presenter scope');
+    requireCanonicalReady(scope.projections);
+    const definitions = new Map<string, { name: string; earners: Set<string>; participants: Set<string>; byEvent: BadgeEventStats[] }>();
+    for (const projection of scope.projections) {
+      const event = scope.events.find(e => String(e._id) === projection.eventId)!;
+      const checkpoint = scope.checkpoints.find(c => String(c._id) === projection.eventId)!;
+      const sessions = new Set((event.sessions ?? []).filter(s => !presenter || s.presenter?.name === presenter).map(s => String(s._id)));
+      const keys = new Set(checkpoint.earned.filter(o => !o.staff && (!presenter || o.sessionIds.some(s => sessions.has(String(s))))).map(o => o.definitionKey));
+      for (const key of keys) {
+        const entry = definitions.get(key) ?? { name: checkpoint.earned.find(o => o.definitionKey === key)!.badgeName, earners: new Set<string>(), participants: new Set<string>(), byEvent: [] };
+        const earners = projection.achievementKeys.filter(k => k.endsWith(`|${key}`));
+        const participants = projection.attendeeAchievementKeys.filter(k => k.endsWith(`|${key}`));
+        earners.forEach(k => entry.earners.add(k)); participants.forEach(k => entry.participants.add(k));
+        entry.byEvent.push({ eventId: projection.eventId, eventName: event.name, date: event.period?.date ?? '', totalEarned: earners.length, badgedAttendees: participants.length });
+        definitions.set(key, entry);
+      }
+    }
+    return [...definitions.values()].map(d => ({ name: d.name, totalEarned: d.earners.size, badgedAttendees: d.participants.size, byEvent: d.byEvent }))
+      .sort((a, b) => b.totalEarned - a.totalEarned || a.name.localeCompare(b.name));
+  }
   const emailsById = await loadAttendeeEmails(events);
 
   // badge name -> eventId -> per-event counts
@@ -327,7 +372,7 @@ export function collectQuotes(events: WithId<IEvent>[]): EventQuote[] {
       eventName: e.name,
       date: e.period.date,
       kind,
-      name: (name || '').trim(),
+      name: publicQuoteName(name),
       company: company?.trim() || null,
       text: trimmed,
     });
@@ -345,9 +390,15 @@ export function collectQuotes(events: WithId<IEvent>[]): EventQuote[] {
   return quotes;
 }
 
-/** "Jane Doe, Acme" / "Jane Doe" / "" when nothing is on record. */
+/** Public attribution never includes email or a full surname. */
+export function publicQuoteName(name: string): string {
+  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length || parts.some(p => p.includes('@'))) return '';
+  return parts.length === 1 ? parts[0] : `${parts[0]} ${parts.at(-1)![0].toUpperCase()}.`;
+}
+
 export function quoteAttribution(q: EventQuote): string {
-  return [q.name, q.company].filter(Boolean).join(', ');
+  return [publicQuoteName(q.name), q.company].filter(Boolean).join(', ');
 }
 
 export interface ScopeStats {
@@ -396,11 +447,11 @@ export async function buildPromptContext(
   periodHint?: { fiscalYear?: string; quarter?: string; label?: string },
   presenter?: string
 ): Promise<ReportPromptContext> {
-  const rawEvents = await resolveScopeToEvents(scope);
-  const events = await applyPresenterFilter(rawEvents, presenter);
+  const snapshot = canonicalAuthorityEnabled() ? await readCanonicalScope({}, presenter, undefined, scope) : null;
+  const events = snapshot ? scopedEventsFromSnapshot(snapshot) : await applyPresenterFilter(await resolveScopeToEvents(scope), presenter);
   const attendees = await aggregateAttendees(events);
   const stats = computeScopeStats(events, attendees);
-  const planByEventId = await resolvePlansForEvents(events.map(e => e._id!));
+  const planByEventId = snapshot ? new Map(snapshot.plans.flatMap(p => p.eventIds.map(id => [String(id), p.name] as const))) : await resolvePlansForEvents(events.map(e => e._id!));
 
   const periodLabel = scope.type === 'period'
     ? [scope.fiscalYear, scope.quarter].filter(Boolean).join(' ')
@@ -452,7 +503,9 @@ export function computeScopeStats(
   events: ScopedEvent[],
   attendees: IPlanAttendee[]
 ): ScopeStats {
-  const totalBadges = events.reduce((s, e) => s + (e.report?.attendees?.totalBadges ?? 0), 0);
+  const totalBadges = canonicalAuthorityEnabled()
+    ? new Set(events.flatMap(e => e.canonicalProjection?.achievementKeys ?? [])).size
+    : events.reduce((s, e) => s + (e.report?.attendees?.totalBadges ?? 0), 0);
 
   const avg = (vals: number[]) =>
     vals.length > 0 ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : null;

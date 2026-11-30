@@ -6,11 +6,14 @@ import { getDb } from '@/lib/db';
 import { auth } from '@/auth';
 import { UserRole } from '@/server/models/user';
 import { buildReviewCases } from '@/lib/attendees/reviewCandidates';
-import { decideAttendeeReview, listAttendeeReviews, previewAttendeeReview, DENIALS, REVIEWS } from '@/server/repositories/attendeeReviewRepository';
+import { decideAttendeeReview, listAttendeeReviews, previewAttendeeReview, findEventsWithPendingDuplicateReviews, DENIALS, REVIEWS } from '@/server/repositories/attendeeReviewRepository';
 import { previewEmailOverlapMerge, mergeAttendees } from '@/server/repositories/attendeeIdentityRepository';
 import { POST, GET } from '@/app/api/attendees/reviews/route';
 import { AttendeeReviews } from '@/components/AttendeeReviews';
 import { createMockRequest, createTestApiKey, authHeader } from './helpers';
+
+const { refreshQueue } = vi.hoisted(() => ({ refreshQueue: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: refreshQueue }) }));
 
 let first: ObjectId, second: ObjectId, third: ObjectId, eventId: ObjectId;
 const actor = 'synthetic-admin';
@@ -34,7 +37,7 @@ async function preview(action: Parameters<typeof previewAttendeeReview>[2], ids:
 async function confirm(item: Awaited<ReturnType<typeof preview>>, key = 'synthetic-confirm') {
   return decideAttendeeReview({ id: item.id, revision: item.revision, inputDigest: item.inputDigest, actorId: actor, reason: 'Reviewed synthetic evidence', idempotencyKey: key });
 }
-beforeEach(async () => { cleanup(); vi.mocked(auth).mockResolvedValue(null as never); await setup(); });
+beforeEach(async () => { cleanup(); refreshQueue.mockClear(); vi.mocked(auth).mockResolvedValue(null as never); await setup(); });
 
 describe('Global review evidence and decisions', () => {
   it('discovers unresolved source histories with no invented event attendance', async () => {
@@ -45,6 +48,26 @@ describe('Global review evidence and decisions', () => {
     expect(item.candidates).toHaveLength(3);
     expect(item.candidates.every(candidate => !candidate.onRoster)).toBe(true);
     await expect(previewAttendeeReview(item.key, item.fingerprint, 'off-roster', [], actor)).rejects.toThrow('event');
+  });
+  it('excludes one-profile badge matches from duplicate review without resolving or deleting evidence', async () => {
+    const db = await getDb();
+    await db.collection('attendees').deleteMany({ _id: { $in: [second, third] } });
+    await db.collection('events').updateOne({ _id: eventId }, { $set: {
+      badgeEmailConflicts: [], possibleMatches: [],
+      unlinkedEarners: [{ name: 'Alex Rivera', emails: ['alex@first.example'], badges: ['Badge'] }],
+    } });
+    const before = await db.collection('events').findOne({ _id: eventId });
+    const all = await listAttendeeReviews(1, eventId.toHexString());
+    expect(all.rows).toHaveLength(1);
+    expect(all.rows[0].candidates).toHaveLength(1);
+    const duplicates = await listAttendeeReviews(1, eventId.toHexString(), 'duplicates');
+    expect(duplicates.rows).toHaveLength(0);
+    expect(duplicates.total).toBe(0);
+    expect(await db.collection('events').findOne({ _id: eventId })).toEqual(before);
+    expect(await db.collection(REVIEWS).countDocuments()).toBe(0);
+    await db.collection('attendees').insertOne({ _id: second, name: 'Alex Rivera', emails: ['other@example.test'], revision: 0 });
+    expect((await listAttendeeReviews(1, eventId.toHexString(), 'duplicates')).total).toBe(1);
+    expect((await findEventsWithPendingDuplicateReviews([eventId.toHexString()])).has(eventId.toHexString())).toBe(true);
   });
   it('keeps strong ownership conflicts visible with competing owners and common-name alternatives', async () => {
     const item = await eventCase();
@@ -80,6 +103,71 @@ describe('Global review evidence and decisions', () => {
     expect(await db.collection('attendees').countDocuments({ status: 'merged' })).toBe(1);
     expect((await db.collection('events').findOne({ _id: eventId }))!.report.attendees.total).toBe(777);
     expect((await db.collection('attendees').findOne({ _id: third }))!.status).toBeUndefined();
+  });
+  it('does not reopen a completed merge as one profile with two emails, but keeps new competing evidence', async () => {
+    const db = await getDb();
+    await db.collection('attendees').deleteOne({ _id: third });
+    const item = await preview('same-person', [first.toHexString(), second.toHexString()]);
+    await confirm(item, 'no-reappearing-merge');
+    // Legacy conflict observations remain, now pointing at the single survivor.
+    expect((await listAttendeeReviews(1, eventId.toHexString())).rows).toHaveLength(0);
+    expect((await findEventsWithPendingDuplicateReviews([eventId.toHexString()])).has(eventId.toHexString())).toBe(false);
+    await db.collection('events').updateOne({ _id: eventId }, { $set: { 'badgeEmailConflicts.0.emails': ['alex@first.example', 'alex@second.example'] } });
+    expect((await listAttendeeReviews(1, eventId.toHexString())).rows).toHaveLength(0);
+    await db.collection('attendees').insertOne({ _id: third, name: 'Alex Rivera', emails: ['new@example.test'], revision: 0 });
+    // A same-name suggestion alone must not reopen a reviewed merge.
+    expect((await listAttendeeReviews(1, eventId.toHexString())).rows).toHaveLength(0);
+    await db.collection('events').updateOne({ _id: eventId }, { $set: { 'badgeEmailConflicts.0.conflicts': [{ email: 'alex@second.example', ownedBy: first.toHexString() }, { email: 'new@example.test', ownedBy: third.toHexString() }] } });
+    expect((await listAttendeeReviews(1, eventId.toHexString())).rows).toHaveLength(1);
+    await db.collection('events').updateOne({ _id: eventId }, { $set: { 'badgeEmailConflicts.0.conflicts': [{ email: 'alex@second.example', ownedBy: first.toHexString() }] } });
+    await db.collection('attendees').deleteOne({ _id: third });
+    await db.collection('events').updateOne({ _id: eventId }, { $set: { 'badgeEmailConflicts.0.emails': ['new-source@example.test'] } });
+    expect((await listAttendeeReviews(1, eventId.toHexString())).rows).toHaveLength(1);
+  });
+  it('honors a global merge in other events and list indicators without dismissing new conflicts', async () => {
+    const db = await getDb();
+    await db.collection('attendees').deleteOne({ _id: third });
+    const otherId = (await db.collection('events').insertOne({
+      name: 'Other event', sessions: [], location: { virtual: false },
+      eventAttendees: [{ attendeeId: second, engagement: 'meaningful' }],
+      badgedUsers: [{ name: 'Alex Rivera', emails: ['alex@first.example', 'alex@second.example'], badges: ['Badge'] }],
+      possibleMatches: [{ attendeeId: second.toHexString(), badgedUserName: 'Alex Rivera', badgedUserEmails: ['alex@first.example', 'alex@second.example'], badges: ['Badge'] }],
+    })).insertedId;
+    await confirm(await preview('same-person', [first.toHexString(), second.toHexString()]), 'cross-event-merge');
+    // Weak same-name alternatives must not revive the globally reviewed pair.
+    await db.collection('attendees').insertOne({ _id: third, name: 'Alex Rivera', emails: ['other@example.test'], revision: 0 });
+    expect((await listAttendeeReviews(1, otherId.toHexString(), 'duplicates')).total).toBe(0);
+    expect((await findEventsWithPendingDuplicateReviews([otherId.toHexString()])).has(otherId.toHexString())).toBe(false);
+    // The same source can appear in multiple legacy observation fields (and
+    // multiple checkpoint deliveries). Weak suggestions must stay weak.
+    await db.collection('events').updateOne({ _id: otherId }, { $set: {
+      unlinkedEarners: [
+        { name: 'Alex Rivera', emails: ['alex@first.example', 'alex@second.example'], badges: ['Badge'] },
+        { name: 'Alex Rivera', emails: ['alex@first.example', 'alex@second.example'], badges: ['Other badge'] },
+      ],
+    } });
+    expect((await listAttendeeReviews(1, otherId.toHexString(), 'duplicates')).total).toBe(0);
+    expect((await findEventsWithPendingDuplicateReviews([otherId.toHexString()])).has(otherId.toHexString())).toBe(false);
+    await db.collection('events').updateOne({ _id: otherId }, { $set: { 'possibleMatches.0.attendeeId': third.toHexString() } });
+    expect((await listAttendeeReviews(1, otherId.toHexString(), 'duplicates')).total).toBe(1);
+  });
+  it('confirms a merge when a survivor-only plan projection is already correct', async () => {
+    const db = await getDb();
+    const plan = { name: 'Already correct plan', eventIds: [eventId], createdAt: new Date(), planAttendees: [{
+      attendeeId: first, name: 'Alex Rivera', email: 'alex@first.example', eventIds: [eventId], badges: [], score: 2, hybrid: false,
+    }] };
+    const planId = (await db.collection('enablementPlans').insertOne(plan)).insertedId;
+    const item = await preview('same-person', [first.toHexString(), second.toHexString()]);
+    expect(item.impact.plans).toBe(1);
+    const result = await confirm(item, 'survivor-only-plan');
+    expect(result.projections).toBe('complete');
+    expect(result.canonicalId).toBe(first.toHexString());
+    expect(await db.collection('attendees').countDocuments({ status: 'merged' })).toBe(1);
+    // Reconciliation itself is a no-op; the subsequent badge cascade adds earnings.
+    expect((await db.collection('enablementPlans').findOne({ _id: planId }))!.planAttendees).toEqual([
+      { ...plan.planAttendees[0], badges: ['Badge'], score: 5 },
+    ]);
+    expect(await confirm(item, 'survivor-only-plan')).toEqual(result);
   });
   it('refuses changed event impact outside the originating review scope', async () => {
     const db = await getDb();
@@ -132,12 +220,39 @@ describe('Global review evidence and decisions', () => {
     expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
     expect(await (await getDb()).collection('attendeeIdentityChanges').countDocuments()).toBe(1);
   });
+  it('marks the whole item not duplicate without candidate selection, domain writes or identity denials', async () => {
+    const db = await getDb();
+    const profilesBefore = await db.collection('attendees').find({}).toArray();
+    const eventBefore = await db.collection('events').findOne({ _id: eventId });
+    await expect(preview('not-duplicate', [first.toHexString()])).rejects.toThrow('does not select');
+    const item = await preview('not-duplicate', []);
+    expect(item.impact.events).toBe(0);
+    await confirm(item);
+    await confirm(item);
+    expect((await listAttendeeReviews(1, eventId.toHexString())).total).toBe(0);
+    expect(await db.collection('attendees').find({}).toArray()).toEqual(profilesBefore);
+    expect(await db.collection('events').findOne({ _id: eventId })).toEqual(eventBefore);
+    expect(await db.collection(DENIALS).countDocuments()).toBe(0);
+    await db.collection('events').updateOne({ _id: eventId }, { $set: { 'badgeEmailConflicts.0.name': 'Updated name' } });
+    expect((await listAttendeeReviews(1, eventId.toHexString())).total).toBe(1);
+  });
   it('defers without mutating profiles/events and reopens changed evidence', async () => {
     const item = await preview('defer', []);
     await confirm(item);
     expect((await listAttendeeReviews(1, eventId.toHexString())).total).toBe(0);
     await (await getDb()).collection('events').updateOne({ _id: eventId }, { $set: { 'badgeEmailConflicts.0.name': 'Alex R' } });
     expect((await listAttendeeReviews(1, eventId.toHexString())).total).toBe(1);
+  });
+  it('scopes event discovery without changing case fingerprints or loading unrelated histories', async () => {
+    const scoped = await listAttendeeReviews(1, eventId.toHexString());
+    const global = await listAttendeeReviews();
+    expect(scoped.rows[0].fingerprint).toBe(global.rows.find(item => item.key === scoped.rows[0].key)?.fingerprint);
+    const db = await getDb();
+    await db.collection('attendeeIdentities').insertMany(Array.from({ length: 5001 }, () => ({ state: 'unresolved' })));
+    expect((await listAttendeeReviews(1, eventId.toHexString())).rows).toHaveLength(1);
+    // List indicators must not build historical-source/global review queues.
+    expect((await findEventsWithPendingDuplicateReviews([eventId.toHexString()])).has(eventId.toHexString())).toBe(true);
+    expect(await findEventsWithPendingDuplicateReviews([])).toEqual(new Set());
   });
   it('caps suggestions without dropping any explicit competing owner', async () => {
     const db = await getDb();
@@ -186,16 +301,106 @@ describe('Review API and UI boundaries', () => {
     render(<AttendeeReviews rows={[item]} total={1} page={1} canEdit isAdmin />);
     expect(screen.getAllByRole('checkbox').every(input => !(input as HTMLInputElement).checked)).toBe(true);
     expect(screen.queryByText('Confirm this decision')).toBeNull();
-    expect(screen.getByText(/AI is disabled by default/)).toBeTruthy();
+    expect(screen.queryByText(/Evidence is private|Suggestions never|Request advisory AI|Badge-link usage/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Same person' })).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Same person' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getAllByRole('checkbox')[0]);
     expect((screen.getAllByRole('checkbox')[0] as HTMLInputElement).checked).toBe(true);
+  });
+  it('uses the simple same-person control to preview only explicitly selected profiles', async () => {
+    const item = await eventCase();
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ error: 'Synthetic preview response' }), { status: 409 }));
+    try {
+      render(<AttendeeReviews rows={[item]} total={1} page={1} canEdit isAdmin />);
+      fireEvent.click(screen.getAllByRole('checkbox')[0]);
+      fireEvent.click(screen.getAllByRole('checkbox')[1]);
+      fireEvent.click(screen.getByRole('button', { name: 'Same person' }));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const body = JSON.parse(fetchMock.mock.calls[0][1]!.body as string);
+      expect(body.operation).toBe('preview');
+      expect(body.action).toBe('same-person');
+      expect(body.selectedAttendeeIds).toEqual(item.candidates.slice(0, 2).map(c => c.id));
+      const error = await screen.findByText('Synthetic preview response');
+      expect(error.closest('article')).toBeTruthy();
+      expect(error.closest('[role="alert"]')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Reload matches' }));
+      expect(refreshQueue).toHaveBeenCalledTimes(1);
+    } finally { fetchMock.mockRestore(); }
+  });
+  it('merges selected profiles on one click and retries the identical saved request after incomplete repair', async () => {
+    const item = await eventCase();
+    const response = await preview('same-person', item.candidates.slice(0, 2).map(c => c.id));
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify(response), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ projections: 'failed', error: 'Repair incomplete' }), { status: 202 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ projections: 'complete' }), { status: 200 }));
+    try {
+      render(<AttendeeReviews rows={[item]} total={1} page={1} canEdit isAdmin />);
+      fireEvent.click(screen.getAllByRole('checkbox')[0]);
+      fireEvent.click(screen.getAllByRole('checkbox')[1]);
+      fireEvent.click(screen.getByRole('button', { name: 'Same person' }));
+      expect(screen.getByRole('status').textContent).toBe('Saving…');
+      await screen.findByText('Repair incomplete');
+      expect(screen.queryByRole('region', { name: 'Decision impact preview' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Confirm this decision' })).toBeNull();
+      expect(screen.getAllByRole('checkbox').every(input => input.matches(':disabled'))).toBe(true);
+      const body = JSON.parse(fetchMock.mock.calls[1][1]!.body as string);
+      expect(body.operation).toBe('confirm');
+      expect(body.reason).toBe('User confirmed: Same person');
+      fireEvent.click(screen.getByRole('button', { name: 'Retry update' }));
+      await screen.findByText('Decision saved.');
+      expect(refreshQueue).toHaveBeenCalledTimes(1);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(fetchMock.mock.calls[2][1]!.body).toBe(fetchMock.mock.calls[1][1]!.body);
+      expect(screen.queryByRole('article')).toBeNull();
+    } finally { fetchMock.mockRestore(); }
+  });
+  it('marks the current item not duplicate without selections or another confirmation', async () => {
+    const item = await eventCase();
+    const dto = await preview('not-duplicate', []);
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify(dto), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ projections: 'complete' }), { status: 200 }));
+    try {
+      render(<AttendeeReviews rows={[item]} total={1} page={1} canEdit isAdmin />);
+      expect(screen.queryByText('Compare with')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Different people' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Decide later' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Not a duplicate' }));
+      await screen.findByText('Marked as not a duplicate.');
+      expect(screen.queryByRole('article')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Confirm this decision' })).toBeNull();
+      expect(JSON.parse(fetchMock.mock.calls[0][1]!.body as string)).toMatchObject({ action: 'not-duplicate', selectedAttendeeIds: [], key: item.key });
+      expect(JSON.parse(fetchMock.mock.calls[1][1]!.body as string).operation).toBe('confirm');
+    } finally { fetchMock.mockRestore(); }
+  });
+  it('uses refreshed totals without double subtraction and displays changed evidence for a saved key', async () => {
+    const item = await eventCase();
+    const dto = await preview('not-duplicate', []);
+    const another = { ...item, key: 'another-item', fingerprint: 'another-fingerprint', name: 'Another person' };
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify(dto), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ projections: 'complete' }), { status: 200 }));
+    try {
+      const view = render(<AttendeeReviews rows={[item]} total={2} page={1} canEdit isAdmin />);
+      fireEvent.click(screen.getByRole('button', { name: 'Not a duplicate' }));
+      await screen.findByText('Marked as not a duplicate.');
+      view.rerender(<AttendeeReviews rows={[another]} total={1} page={1} canEdit isAdmin />);
+      expect(screen.getByText(/^1 matches to review/)).toBeTruthy();
+      const changed = { ...item, fingerprint: 'changed-evidence' };
+      view.rerender(<AttendeeReviews rows={[changed, another]} total={2} page={1} canEdit isAdmin />);
+      expect(screen.getAllByRole('article')).toHaveLength(2);
+      expect(screen.getByText(/^2 matches to review/)).toBeTruthy();
+    } finally { fetchMock.mockRestore(); }
   });
   it('hides global controls for editors and all decisions for viewers', async () => {
     const item = await eventCase();
     const view = render(<AttendeeReviews rows={[item]} total={1} page={1} canEdit isAdmin={false} />);
-    expect(screen.queryByText('Preview Global same person')).toBeNull();
-    expect(screen.getByText('Preview Event-only badge attribution')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Same person' })).toBeNull();
+    expect(screen.queryByText('Badge assignment only')).toBeNull();
+    expect(screen.queryByText('Assign badges to selected attendee')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Not a duplicate' })).toBeTruthy();
     view.rerender(<AttendeeReviews rows={[item]} total={1} page={1} canEdit={false} isAdmin={false} />);
-    expect(screen.queryByText('Preview Event-only badge attribution')).toBeNull();
+    expect(screen.queryByText('Assign badges to selected attendee')).toBeNull();
   });
 });
