@@ -118,6 +118,7 @@ describe('canonical authority rollout safeguards', () => {
     const f = await fixture();
     await ingestEventHistory(f.event._id!, f.sources, eventHistoryDigest(f.event));
     const load = async () => auditCanonicalInvariants({
+      plans: await f.db.collection<import('@/server/models/enablementPlan').IEnablementPlan>('enablementPlans').find().toArray(),
       attendees: await f.db.collection<import('@/server/models/attendee').IAttendee>('attendees').find().toArray(),
       events: await f.db.collection<IEvent>('events').find().toArray(),
       identities: await f.db.collection<import('@/server/models/attendeeHistory').IAttendeeIdentity>('attendeeIdentities').find().toArray(),
@@ -180,6 +181,25 @@ describe('canonical authority rollout safeguards', () => {
     await expect(applyPresenterFilter([f.event as IEvent & { _id: ObjectId }], 'a')).rejects.toThrow('unavailable');
   });
 
+  it('reads profile fields and redirected identity from the same snapshot as history', async () => {
+    const f = await fixture();
+    await ingestEventHistory(f.event._id!, f.sources, eventHistoryDigest(f.event));
+    process.env.ATTENDEE_CANONICAL_AUTHORITY = 'approved';
+    const authority = await import('@/lib/attendees/authority');
+    const originalRead = authority.readCanonicalScope;
+    const read = vi.spyOn(authority, 'readCanonicalScope').mockImplementationOnce(async (...args) => {
+      // Simulate a profile edit after initial existence lookup but before the
+      // history snapshot. The returned profile must match that captured state.
+      await f.db.collection('attendees').updateOne({ _id: f.p }, { $set: { name: 'Updated profile', company: 'Updated company' } });
+      return originalRead(...args);
+    });
+    try {
+      const profile = await getAttendeeProfile(String(f.p));
+      expect(profile!.attendee.name).toBe('Updated profile');
+      expect(profile!.attendee.company).toBe('Updated company');
+      expect(profile!.history[0]).toMatchObject({ participation: 'confirmed', badgeUsage: true });
+    } finally { read.mockRestore(); }
+  });
   it('captures publication/custom-plan scopes and presenter stats from one reviewed scope', async () => {
     const f = await fixture();
     await ingestEventHistory(f.event._id!, f.sources, eventHistoryDigest(f.event));
@@ -264,6 +284,23 @@ describe('canonical authority rollout safeguards', () => {
     expect(scope.metrics).toMatchObject({ uniqueEarners: 1, uniqueParticipants: 1, totalBadges: 2 });
     expect(scope.projections.find(p => p.eventId === String(second._id))!.metrics.uniqueParticipants).toBe(0);
     expect((await f.db.collection('enablementPlans').findOne({ _id: planId }))!.planAttendees).toHaveLength(1);
+    // Check the actual consumer boundaries after repair, not only checkpoints.
+    const directory = await searchAttendeeDirectory(parseAttendeeSearch(''), 1);
+    expect(directory.rows).toHaveLength(1);
+    expect(directory.rows[0]).toMatchObject({ id: result.canonicalId, badgeCount: 2, participationCount: 1 });
+    const mergedProfile = await getAttendeeProfile(String(f.outside));
+    expect(String(mergedProfile!.attendee._id)).toBe(result.canonicalId);
+    expect(mergedProfile!.attendee.emails).toEqual(expect.arrayContaining(['one@example.com', 'alias@example.com', 'outside@example.com']));
+    expect(mergedProfile!.history).toHaveLength(2);
+    expect(mergedProfile!.history.find(h => h.eventId === String(second._id))!.participation).toBe('not-on-roster');
+    const plan = await getCanonicalPlanView(String(planId));
+    expect(plan.plan.planAttendees).toHaveLength(1);
+    const stats = await getEventStats('FY27');
+    expect(stats.attendees).toMatchObject({ total: 1554, totalBadges: 2, badgedAttendees: 1 });
+    expect(stats.canonical!.uniqueParticipants).toBe(1);
+    const publication = await captureReportSnapshot({ scope: { type: 'period', fiscalYear: 'FY27' } });
+    expect(publication!.stats).toMatchObject({ totalBadges: 2, uniqueAttendees: 1 });
+    expect(publication!.badges).toHaveLength(2);
     const record = await f.db.collection('attendeeIdentityReviews').findOne({ _id: new ObjectId(preview.id) });
     expect(record!.projectionEventIds.sort()).toEqual([String(f.event._id), String(second._id)].sort());
     expect(record!.pendingProjectionEventIds).toEqual([]);

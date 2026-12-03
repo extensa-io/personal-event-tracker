@@ -1,5 +1,7 @@
+import { ObjectId } from 'mongodb';
 import type { IAttendee } from '@/server/models/attendee';
 import type { IEvent } from '@/server/models/event';
+import type { IEnablementPlan } from '@/server/models/enablementPlan';
 import type { IAttendeeIdentity, IAttendeeParticipation, IAttendeeAchievement, IBadgeDelivery, IAttendeeProjectionState } from '@/server/models/attendeeHistory';
 import { canonicalResolver, emailKey, projectCanonicalEvent } from './projections';
 import type { SourceIdentityDecision } from './sourceIdentityReview';
@@ -10,6 +12,7 @@ export function auditCanonicalInvariants(input: {
   attendees: IAttendee[]; events: IEvent[]; identities: IAttendeeIdentity[]; deliveries: IBadgeDelivery[];
   participations: IAttendeeParticipation[]; achievements: IAttendeeAchievement[]; checkpoints: IAttendeeProjectionState[];
   sourceDecisions?: SourceIdentityDecision[];
+  plans?: IEnablementPlan[];
 }) {
   const failures: { code: string; count: number }[] = [];
   const record = (code: string, count: number) => { if (count) failures.push({ code, count }); };
@@ -18,12 +21,22 @@ export function auditCanonicalInvariants(input: {
   let invalidReferences = 0;
   for (const person of input.attendees) { try { resolve(person._id!); } catch { invalidReferences++; } }
   const refs = [
-    ...input.events.flatMap(e => (e.eventAttendees ?? []).map(r => r.attendeeId)),
+    ...input.events.flatMap(e => [
+      ...(e.eventAttendees ?? []).map(r => r.attendeeId),
+      ...(e.possibleMatches ?? []).map(r => r.attendeeId),
+      ...(e.badgeEmailConflicts ?? []).flatMap(r => [r.attendeeId, ...r.conflicts.map(c => c.ownedBy)]),
+      ...(e.badgeDuplicateReviewGroups ?? []).flatMap(g => [g.attendeeId, ...g.earners.flatMap(r => r.assignedAttendeeId ? [r.assignedAttendeeId] : [])]),
+      ...(e.rejectedMatches ?? []).map(r => r.attendeeId),
+      ...(e.badgeEarnerAssignments ?? []).flatMap(r => r.attendeeId ? [r.attendeeId] : []),
+    ]),
+    ...(input.plans ?? []).flatMap(p => (p.planAttendees ?? []).map(r => r.attendeeId)),
+    ...input.participations.flatMap(p => p.evidence.map(e => e.sourceAttendeeId)),
+    ...input.achievements.flatMap(a => a.observations.map(o => o.sourceAttendeeId)),
     ...input.identities.flatMap(i => i.attendeeId ? [i.attendeeId] : []),
     ...input.participations.map(p => p.attendeeId), ...input.achievements.map(a => a.attendeeId),
     ...input.checkpoints.flatMap(c => c.earned.flatMap(o => [o.ownerId, o.attributedAttendeeId].filter((id): id is NonNullable<typeof id> => !!id))),
   ];
-  for (const id of refs) { try { resolve(id); } catch { invalidReferences++; } }
+  for (const id of refs) { try { resolve(typeof id === 'string' ? new ObjectId(id) : id); } catch { invalidReferences++; } }
   record('invalid-canonical-reference', invalidReferences);
   const aliases = input.attendees.filter(a => a.status !== 'merged').flatMap(a => [...new Set((a.emails ?? []).map(emailKey).filter(Boolean))]);
   record('duplicate-active-alias', duplicates(aliases));
@@ -34,6 +47,17 @@ export function auditCanonicalInvariants(input: {
   const eventIds = new Set(input.events.map(e => String(e._id)));
   const identityIds = new Set(input.identities.map(i => String(i._id)));
   const deliveryIds = new Set(input.deliveries.map(d => String(d._id)));
+  record('dangling-plan-event', (input.plans ?? []).flatMap(p => p.eventIds).filter(id => !eventIds.has(String(id))).length);
+  record('invalid-plan-attendee-event', (input.plans ?? []).flatMap(p => {
+    const membership = new Set(p.eventIds.map(String));
+    return (p.planAttendees ?? []).flatMap(r => r.eventIds).filter(id => !eventIds.has(String(id)) || !membership.has(String(id)));
+  }).length);
+  record('dangling-checkpoint-event', input.checkpoints.filter(c => !eventIds.has(String(c._id))).length);
+  record('dangling-checkpoint-delivery', input.checkpoints.flatMap(c => c.earned).filter(o => !deliveryIds.has(String(o.deliveryId))).length);
+  const sessionsByEvent = new Map(input.events.map(e => [String(e._id), new Set((e.sessions ?? []).map(s => String(s._id)))]));
+  const invalidSessions = (eventId: unknown, ids: unknown[]) => ids.filter(id => !sessionsByEvent.get(String(eventId))?.has(String(id))).length;
+  record('dangling-history-session', input.achievements.flatMap(a => a.observations).reduce((sum, o) => sum + invalidSessions(o.eventId, o.sessionIds), 0) +
+    input.checkpoints.reduce((sum, c) => sum + c.earned.reduce((count, o) => count + invalidSessions(c._id, o.sessionIds), 0), 0));
   record('dangling-history-event', input.participations.filter(p => !eventIds.has(String(p.eventId))).length + input.achievements.flatMap(a => a.observations).filter(o => !eventIds.has(String(o.eventId))).length);
   record('dangling-delivery-identity', input.deliveries.filter(d => !identityIds.has(String(d.identityId))).length);
   record('dangling-achievement-delivery', input.achievements.flatMap(a => a.observations).filter(o => !deliveryIds.has(String(o.deliveryId))).length);

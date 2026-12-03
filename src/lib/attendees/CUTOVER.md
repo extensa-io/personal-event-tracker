@@ -72,6 +72,10 @@ reports remain live reports, not immutable authored report publications.
 2. Run a read-only all-event invariant audit using `auditCanonicalInvariants` on a
    consistent reviewed snapshot; validate aliases, redirects, history references,
    source uniqueness, one-definition equality, manual totals and checkpoint readiness.
+   Include plans in the audit input: validate plan event membership and attendee references,
+   event review/assignment references, immutable provenance references, and checkpoint/
+   achievement delivery and event-specific session references. A partial snapshot without
+   plans cannot claim all-plan reference verification.
 3. Reconcile event/presenter/plan/FY/quarter scopes. Review every changed aggregate;
    do not overwrite historical no-source badges or infer unknown-source attendance.
 4. Verify unresolved-source AND event-attribution queue coverage. Existing 184 retained

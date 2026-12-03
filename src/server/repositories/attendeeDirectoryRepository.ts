@@ -240,13 +240,13 @@ export async function getAttendeeProfile(id: string): Promise<{ attendee: WithId
   const db = await getDb();
   const requested = await db.collection<IAttendee>('attendees').findOne({ _id: new ObjectId(id) });
   if (!requested) return null;
-  const canonicalId = await resolveCanonicalAttendeeId(requested._id);
-  const attendee = await db.collection<IAttendee>('attendees').findOne({ _id: canonicalId });
-  if (!attendee) return null;
   if (canonicalAuthorityEnabled()) {
     const canonical = await readCanonicalScope({});
     requireCanonicalReady(canonical.projections);
+    if (!canonical.attendees.some(person => person._id!.equals(requested._id))) return null;
     const resolve = canonicalResolver(canonical.attendees);
+    const canonicalId = resolve(requested._id);
+    const attendee = canonical.attendees.find(person => person._id!.equals(canonicalId))!;
     const history: AttendeeHistoryRecord[] = [];
     for (const projection of canonical.projections) {
       const event = canonical.events.find(e => String(e._id) === projection.eventId)!;
@@ -260,8 +260,11 @@ export async function getAttendeeProfile(id: string): Promise<{ attendee: WithId
         participation: projection.participantIds.includes(String(canonicalId)) ? 'confirmed' : roster ? event.attendeeListSource === 'badge-derived' ? 'badge-derived' : 'unknown' : 'not-on-roster' });
     }
     history.sort((a, b) => b.date.localeCompare(a.date) || a.eventId.localeCompare(b.eventId));
-    return { attendee, history };
+    return { attendee: attendee as WithId<IAttendee>, history };
   }
+  const canonicalId = await resolveCanonicalAttendeeId(requested._id);
+  const attendee = await db.collection<IAttendee>('attendees').findOne({ _id: canonicalId });
+  if (!attendee) return null;
   const normalizedEmails = new Set((attendee.emails ?? []).map(normalizedEmail));
   const events = await db.collection<IEvent>('events').find({
     $or: [
