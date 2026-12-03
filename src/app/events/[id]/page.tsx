@@ -37,6 +37,14 @@ export default async function EventDetailPage({ params }: PageProps) {
   // Count the same pending duplicate cases that the destination page shows,
   // not retained legacy badge observations or already-decided matches.
   const reviewCount = (await listAttendeeReviews(1, id, 'duplicates')).total;
+  const attendeeListSource = event.attendeeListSource ??
+    (event.attendeeListImported === true || event.zoomStats ? 'imported' :
+      event.attendeeListImported === false ? 'badge-derived' : event.eventAttendees?.length ? 'unknown' : 'no-roster');
+  const sourceTag = attendeeListSource === 'imported' ? null : {
+    'no-roster': { label: 'No roster', explanation: 'No attendee list exists for this event.' },
+    'badge-derived': { label: 'Badges only', explanation: 'Badge earners are not a confirmed attendee roster.' },
+    unknown: { label: 'Source unknown', explanation: 'Legacy attendee roster provenance cannot be verified.' },
+  }[attendeeListSource];
 
   return (
     <>
@@ -79,6 +87,17 @@ export default async function EventDetailPage({ params }: PageProps) {
               <span className="inline-flex items-center px-3 py-1 bg-white/90 text-mongodb-evergreen rounded-full font-medium">
                 {event.status}
               </span>
+              {sourceTag && (
+                <span className="inline-flex items-center px-3 py-1 bg-white/90 text-mongodb-evergreen rounded-full font-medium" title={sourceTag.explanation}>
+                  {sourceTag.label}
+                </span>
+              )}
+              {reviewCount > 0 && (
+                <Link href={`/attendees/reviews?eventId=${id}`} prefetch={false}
+                  className="inline-flex items-center px-3 py-1 bg-orange-100 text-orange-800 rounded-full font-medium">
+                  Duplicate review
+                </Link>
+              )}
             </div>
           </div>
 

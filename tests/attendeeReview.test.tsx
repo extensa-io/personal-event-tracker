@@ -6,7 +6,7 @@ import { getDb } from '@/lib/db';
 import { auth } from '@/auth';
 import { UserRole } from '@/server/models/user';
 import { buildReviewCases } from '@/lib/attendees/reviewCandidates';
-import { decideAttendeeReview, listAttendeeReviews, previewAttendeeReview, findEventsWithPendingDuplicateReviews, DENIALS, REVIEWS } from '@/server/repositories/attendeeReviewRepository';
+import { decideAttendeeReview, listAttendeeReviews, previewAttendeeReview, currentReviewCases, DENIALS, REVIEWS } from '@/server/repositories/attendeeReviewRepository';
 import { previewEmailOverlapMerge, mergeAttendees } from '@/server/repositories/attendeeIdentityRepository';
 import { POST, GET } from '@/app/api/attendees/reviews/route';
 import { AttendeeReviews } from '@/components/AttendeeReviews';
@@ -40,6 +40,26 @@ async function confirm(item: Awaited<ReturnType<typeof preview>>, key = 'synthet
 beforeEach(async () => { cleanup(); refreshQueue.mockClear(); vi.mocked(auth).mockResolvedValue(null as never); await setup(); });
 
 describe('Global review evidence and decisions', () => {
+  it('skips global profiles and decisions for a single event with no review observations', async () => {
+    const db = await getDb();
+    const emptyId = (await db.collection('events').insertOne({ name: 'No review evidence', eventAttendees: [], sessions: [] })).insertedId;
+    const collection = db.collection.bind(db);
+    const lookup = vi.spyOn(db, 'collection').mockImplementation((name, options) => {
+      if (['attendees', REVIEWS, 'attendeeIdentities'].includes(name)) throw new Error(`Unexpected global lookup: ${name}`);
+      return collection(name, options);
+    });
+    try {
+      expect(await currentReviewCases(undefined, emptyId.toHexString())).toEqual([]);
+      expect((await listAttendeeReviews(1, emptyId.toHexString(), 'duplicates')).total).toBe(0);
+    } finally { lookup.mockRestore(); }
+  });
+  it('does not discover other events or global duplicate-profile groups from an individual event', async () => {
+    const otherId = (await (await getDb()).collection('events').insertOne({ name: 'Unrelated event', sessions: [], unlinkedEarners: [{ name: 'Alex Rivera', emails: ['unrelated@example.test'], badges: ['Other badge'] }] })).insertedId;
+    const scoped = await currentReviewCases(undefined, eventId.toHexString());
+    expect(scoped.length).toBeGreaterThan(0);
+    expect(scoped.every(item => item.eventId === eventId.toHexString())).toBe(true);
+    expect(scoped.some(item => item.eventId === otherId.toHexString() || item.key.startsWith('profiles:'))).toBe(false);
+  });
   it('discovers unresolved source histories with no invented event attendance', async () => {
     await (await getDb()).collection('attendeeIdentities').insertOne({ state: 'unresolved', observedName: 'Alex Rivera', observedEmail: 'source@unowned.example', provider: 'skills', sourceKey: 'synthetic-history' });
     const item = (await listAttendeeReviews()).rows.find(item => item.key.startsWith('source:'))!;
@@ -67,7 +87,6 @@ describe('Global review evidence and decisions', () => {
     expect(await db.collection(REVIEWS).countDocuments()).toBe(0);
     await db.collection('attendees').insertOne({ _id: second, name: 'Alex Rivera', emails: ['other@example.test'], revision: 0 });
     expect((await listAttendeeReviews(1, eventId.toHexString(), 'duplicates')).total).toBe(1);
-    expect((await findEventsWithPendingDuplicateReviews([eventId.toHexString()])).has(eventId.toHexString())).toBe(true);
   });
   it('keeps strong ownership conflicts visible with competing owners and common-name alternatives', async () => {
     const item = await eventCase();
@@ -111,7 +130,7 @@ describe('Global review evidence and decisions', () => {
     await confirm(item, 'no-reappearing-merge');
     // Legacy conflict observations remain, now pointing at the single survivor.
     expect((await listAttendeeReviews(1, eventId.toHexString())).rows).toHaveLength(0);
-    expect((await findEventsWithPendingDuplicateReviews([eventId.toHexString()])).has(eventId.toHexString())).toBe(false);
+    expect((await listAttendeeReviews(1, eventId.toHexString(), 'duplicates')).total).toBe(0);
     await db.collection('events').updateOne({ _id: eventId }, { $set: { 'badgeEmailConflicts.0.emails': ['alex@first.example', 'alex@second.example'] } });
     expect((await listAttendeeReviews(1, eventId.toHexString())).rows).toHaveLength(0);
     await db.collection('attendees').insertOne({ _id: third, name: 'Alex Rivera', emails: ['new@example.test'], revision: 0 });
@@ -124,7 +143,7 @@ describe('Global review evidence and decisions', () => {
     await db.collection('events').updateOne({ _id: eventId }, { $set: { 'badgeEmailConflicts.0.emails': ['new-source@example.test'] } });
     expect((await listAttendeeReviews(1, eventId.toHexString())).rows).toHaveLength(1);
   });
-  it('honors a global merge in other events and list indicators without dismissing new conflicts', async () => {
+  it('honors a global merge in other event queues without dismissing new conflicts', async () => {
     const db = await getDb();
     await db.collection('attendees').deleteOne({ _id: third });
     const otherId = (await db.collection('events').insertOne({
@@ -137,7 +156,6 @@ describe('Global review evidence and decisions', () => {
     // Weak same-name alternatives must not revive the globally reviewed pair.
     await db.collection('attendees').insertOne({ _id: third, name: 'Alex Rivera', emails: ['other@example.test'], revision: 0 });
     expect((await listAttendeeReviews(1, otherId.toHexString(), 'duplicates')).total).toBe(0);
-    expect((await findEventsWithPendingDuplicateReviews([otherId.toHexString()])).has(otherId.toHexString())).toBe(false);
     // The same source can appear in multiple legacy observation fields (and
     // multiple checkpoint deliveries). Weak suggestions must stay weak.
     await db.collection('events').updateOne({ _id: otherId }, { $set: {
@@ -147,7 +165,6 @@ describe('Global review evidence and decisions', () => {
       ],
     } });
     expect((await listAttendeeReviews(1, otherId.toHexString(), 'duplicates')).total).toBe(0);
-    expect((await findEventsWithPendingDuplicateReviews([otherId.toHexString()])).has(otherId.toHexString())).toBe(false);
     await db.collection('events').updateOne({ _id: otherId }, { $set: { 'possibleMatches.0.attendeeId': third.toHexString() } });
     expect((await listAttendeeReviews(1, otherId.toHexString(), 'duplicates')).total).toBe(1);
   });
@@ -250,9 +267,22 @@ describe('Global review evidence and decisions', () => {
     const db = await getDb();
     await db.collection('attendeeIdentities').insertMany(Array.from({ length: 5001 }, () => ({ state: 'unresolved' })));
     expect((await listAttendeeReviews(1, eventId.toHexString())).rows).toHaveLength(1);
-    // List indicators must not build historical-source/global review queues.
-    expect((await findEventsWithPendingDuplicateReviews([eventId.toHexString()])).has(eventId.toHexString())).toBe(true);
-    expect(await findEventsWithPendingDuplicateReviews([])).toEqual(new Set());
+    // Individual event tags must not build historical-source/global review queues.
+    expect((await listAttendeeReviews(1, eventId.toHexString(), 'duplicates')).total).toBe(1);
+  });
+  it('indexes only relevant candidates while preserving normalized names, variants and shared-token suggestions', () => {
+    const ids = Array.from({ length: 5 }, () => new ObjectId());
+    const profiles = [
+      { _id: ids[0], name: 'Maria Jose Perez', emails: [], company: '', jobTitle: '' },
+      { _id: ids[1], name: 'José Pérez Other', emails: [], company: '', jobTitle: '' },
+      { _id: ids[2], name: 'Perez Stranger', emails: [], company: '', jobTitle: '' },
+      { _id: ids[3], name: 'Different Primary', nameVariants: ['MARÍA José Pérez'], emails: [], company: '', jobTitle: '' },
+      { _id: ids[4], name: 'Maria Jose Perez', emails: [], company: '', jobTitle: '', status: 'merged' as const },
+    ];
+    const event = { _id: eventId, name: 'Relevant event', unlinkedEarners: [{ name: 'María Jose Pérez', emails: ['unowned@example.test'], badges: ['Badge'] }] };
+    const cases = buildReviewCases([event as unknown as import('@/server/models/event').IEvent], profiles, { includeProfileDuplicates: false });
+    expect(cases[0].candidates.map(candidate => candidate.id).sort()).toEqual([ids[0], ids[1], ids[3]].map(String).sort());
+    expect(cases[0].candidates.find(candidate => candidate.id === String(ids[1]))!.evidence).toContain('At least two shared name tokens — not proof of identity');
   });
   it('caps suggestions without dropping any explicit competing owner', async () => {
     const db = await getDb();

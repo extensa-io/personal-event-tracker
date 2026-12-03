@@ -5,7 +5,6 @@ import { getEventsByFiscalYear } from '@/lib/events';
 import { getCurrentFiscalYear, getFiscalYearOptions } from '@/lib/fiscal-year';
 import { FiltersDropdown } from '@/components/FiltersDropdown';
 import { EventsList } from '@/components/EventsList';
-import { findEventsWithPendingDuplicateReviews } from '@/server/repositories/attendeeReviewRepository';
 import { AppHeader } from '@/components/AppHeader';
 import { canCreateContent } from '@/lib/client/permissions';
 
@@ -16,8 +15,7 @@ interface PageProps {
 async function EventsContent({ fy, quarter }: { fy: string; quarter: string }) {
   const session = await auth();
   const events = await getEventsByFiscalYear(fy, quarter);
-  const eventsNeedingBadgeDuplicateReview = events.length ? await findEventsWithPendingDuplicateReviews(events.map(event => event._id.toHexString())) : new Set<string>();
-  return <EventsList events={events} eventsNeedingBadgeDuplicateReview={eventsNeedingBadgeDuplicateReview} userRole={session?.user?.role} />;
+  return <EventsList events={events} userRole={session?.user?.role} />;
 }
 
 export default async function HomePage({ searchParams }: PageProps) {

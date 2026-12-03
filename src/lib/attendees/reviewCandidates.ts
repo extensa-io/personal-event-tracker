@@ -8,6 +8,15 @@ export const reviewEmails = (emails: string[]) => [...new Set(emails.map(email =
 const tokens = (name: string): string[] => name.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 const normalizedName = (name: string) => tokens(name).join(' ');
 
+export function reviewEventObservations(event: IEvent) {
+  return [
+    ...(event.badgeEmailConflicts ?? []).map(row => ({ ...row, kind: 'ownership-conflict' as const, explicit: [row.attendeeId, ...row.conflicts.map(conflict => conflict.ownedBy)] })),
+    ...(event.possibleMatches ?? []).map(row => ({ name: row.badgedUserName, emails: row.badgedUserEmails, badges: row.badges, kind: 'uncertain-identity' as const, explicit: [row.attendeeId] })),
+    ...(event.unlinkedEarners ?? []).map(row => ({ ...row, kind: 'uncertain-identity' as const, explicit: [] as string[] })),
+    ...(event.badgeDuplicateReviewGroups ?? []).flatMap(group => group.earners.map(earner => ({ ...earner, kind: 'ownership-conflict' as const, explicit: [group.attendeeId, ...(earner.assignedAttendeeId ? [earner.assignedAttendeeId] : [])] }))),
+  ];
+}
+
 /** Suggestions only. No fuzzy alias ownership or inferred attendance. */
 export function buildReviewCases(events: IEvent[], profiles: IAttendee[], options: { includeProfileDuplicates?: boolean } = {}): ReviewCase[] {
   const active = profiles.filter(profile => profile.status !== 'merged');
@@ -18,15 +27,22 @@ export function buildReviewCases(events: IEvent[], profiles: IAttendee[], option
     normalized: new Set([profile.name, ...(profile.nameVariants ?? [])].map(normalizedName)),
     tokens: tokens(profile.name), emails: reviewEmails(profile.emails),
   }]));
+  // Candidate indexes avoid an all-profile scan for every event observation.
+  const byEmail = new Map<string, Set<string>>(), byName = new Map<string, Set<string>>(), byToken = new Map<string, Set<string>>();
+  const index = (map: Map<string, Set<string>>, key: string, id: string) => {
+    if (!key) return;
+    if (!map.has(key)) map.set(key, new Set());
+    map.get(key)!.add(id);
+  };
+  for (const [id, names] of profileNames) {
+    for (const email of names.emails) index(byEmail, email, id);
+    for (const name of names.normalized) index(byName, name, id);
+    for (const token of names.tokens) index(byToken, token, id);
+  }
   for (const event of events) {
     const eventId = event._id!.toHexString();
     const roster = new Set((event.eventAttendees ?? []).map(row => row.attendeeId.toString()));
-    const observations = [
-      ...(event.badgeEmailConflicts ?? []).map(row => ({ ...row, kind: 'ownership-conflict' as const, explicit: [row.attendeeId, ...row.conflicts.map(conflict => conflict.ownedBy)] })),
-      ...(event.possibleMatches ?? []).map(row => ({ name: row.badgedUserName, emails: row.badgedUserEmails, badges: row.badges, kind: 'uncertain-identity' as const, explicit: [row.attendeeId] })),
-      ...(event.unlinkedEarners ?? []).map(row => ({ ...row, kind: 'uncertain-identity' as const, explicit: [] as string[] })),
-      ...(event.badgeDuplicateReviewGroups ?? []).flatMap(group => group.earners.map(earner => ({ ...earner, kind: 'ownership-conflict' as const, explicit: [group.attendeeId, ...(earner.assignedAttendeeId ? [earner.assignedAttendeeId] : [])] }))),
-    ];
+    const observations = reviewEventObservations(event);
     for (const row of observations) {
       const emails: string[] = reviewEmails(row.emails);
       const key = `event:${eventId}:${reviewDigest(emails.length ? emails : [row.name, row.badges])}`;
@@ -39,8 +55,15 @@ export function buildReviewCases(events: IEvent[], profiles: IAttendee[], option
       const ranked: { profile: IAttendee; evidence: string[]; rank: number }[] = [];
       const observedName = normalizedName(row.name);
       const observedTokens = new Set(tokens(row.name));
-      for (const profile of active) {
-        const id = profile._id!.toHexString();
+      const candidateIds = new Set(explicit);
+      for (const email of emails) for (const id of byEmail.get(email) ?? []) candidateIds.add(id);
+      for (const id of byName.get(observedName) ?? []) candidateIds.add(id);
+      const sharedTokens = new Map<string, number>();
+      for (const token of observedTokens) for (const id of byToken.get(token) ?? []) sharedTokens.set(id, (sharedTokens.get(id) ?? 0) + 1);
+      for (const [id, count] of sharedTokens) if (count >= 2) candidateIds.add(id);
+      for (const id of candidateIds) {
+        const profile = byId.get(id);
+        if (!profile) continue;
         const evidence: string[] = [];
         if (explicit.has(id)) evidence.push('Recorded review candidate/competing owner');
         const names = profileNames.get(id)!;

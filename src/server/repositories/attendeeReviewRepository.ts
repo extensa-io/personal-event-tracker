@@ -1,6 +1,6 @@
 import { ObjectId, type ClientSession } from 'mongodb';
 import { getDb } from '@/lib/db';
-import { buildReviewCases, reviewDigest, reviewEmails } from '@/lib/attendees/reviewCandidates';
+import { buildReviewCases, reviewDigest, reviewEmails, reviewEventObservations } from '@/lib/attendees/reviewCandidates';
 import type { IAttendee } from '@/server/models/attendee';
 import type { IEvent } from '@/server/models/event';
 import type { IAttendeeReview, IGlobalIdentityDenial, ReviewAction, ReviewCase, ReviewPreviewDTO } from '@/server/models/attendeeReview';
@@ -14,21 +14,18 @@ export const DENIALS = 'attendeeIdentityDenials';
 const fail = (code: 'INVALID' | 'STALE' | 'NOT_FOUND' | 'CONFLICT' | 'ALREADY_APPLIED', message: string): never => { throw new IdentityReconciliationError(code, message); };
 export const REVIEW_ACTIONS: ReviewAction[] = ['same-person', 'event-attribution', 'different-people', 'off-roster', 'defer', 'not-duplicate'];
 
-export async function currentReviewCases(session?: ClientSession, eventId?: string, eventIds?: string[]): Promise<ReviewCase[]> {
+export async function currentReviewCases(session?: ClientSession, eventId?: string): Promise<ReviewCase[]> {
   const db = await getDb();
   // Explicit limits fail closed rather than silently omitting strong conflicts.
-  const events = await db.collection<IEvent>('events').find(eventId ? { _id: new ObjectId(eventId) } : eventIds ? { _id: { $in: eventIds.map(id => new ObjectId(id)) } } : {}, { session, maxTimeMS: 5000, projection: {
+  const events = await db.collection<IEvent>('events').find(eventId ? { _id: new ObjectId(eventId) } : {}, { session, maxTimeMS: 5000, projection: {
     name: 1, eventAttendees: 1, badgeEmailConflicts: 1, possibleMatches: 1, unlinkedEarners: 1,
     badgeDuplicateReviewGroups: 1, badgeEarnerAssignments: 1, rejectedMatches: 1, attendeeIdentityRevision: 1,
   } }).limit(1001).toArray();
-  const profiles = await db.collection<IAttendee>('attendees').find({}, { session, maxTimeMS: 5000, projection: {
-    name: 1, emails: 1, company: 1, nameVariants: 1, status: 1, revision: 1,
-  } }).limit(20001).toArray();
-  if (events.length > 1000 || profiles.length > 20000) fail('CONFLICT', 'Review discovery capacity exceeded; indexed discovery is required. No complete queue can be claimed.');
-  const histories = eventId || eventIds ? [] : await db.collection('attendeeIdentities').find({ state: { $in: ['unresolved', 'conflict'] } }, { session, maxTimeMS: 5000 }).limit(5001).toArray();
+  if (events.length > 1000) fail('CONFLICT', 'Review discovery capacity exceeded; indexed discovery is required. No complete queue can be claimed.');
+  const histories = eventId ? [] : await db.collection('attendeeIdentities').find({ state: { $in: ['unresolved', 'conflict'] } }, { session, maxTimeMS: 5000 }).limit(5001).toArray();
   if (histories.length > 5000) fail('CONFLICT', 'Source identity review capacity exceeded; no complete queue can be claimed');
   if (canonicalAuthorityEnabled()) {
-    const checkpoints = await db.collection<IAttendeeProjectionState>('attendeeProjectionStates').find(eventId ? { _id: new ObjectId(eventId) } : eventIds ? { _id: { $in: eventIds.map(id => new ObjectId(id)) } } : {}, { session, maxTimeMS: 5000 }).limit(1001).toArray();
+    const checkpoints = await db.collection<IAttendeeProjectionState>('attendeeProjectionStates').find(eventId ? { _id: new ObjectId(eventId) } : {}, { session, maxTimeMS: 5000 }).limit(1001).toArray();
     if (checkpoints.length > 1000) fail('CONFLICT', 'Checkpoint review capacity exceeded');
     const neededDeliveries = checkpoints.flatMap(c => c.earned.filter(o => !o.staff && !o.notOnRoster && !o.attributedAttendeeId).map(o => o.deliveryId));
     const deliveries = await db.collection('badgeDeliveries').find({ _id: { $in: neededDeliveries } }, { session, projection: { source: 1 }, maxTimeMS: 5000 }).toArray();
@@ -45,6 +42,13 @@ export async function currentReviewCases(session?: ClientSession, eventId?: stri
       }
     }
   }
+  // A single-event page with no review evidence needs no global profile lookup.
+  // Other events and global profile-duplicate discovery are never included in it.
+  if (eventId && !events.some(event => reviewEventObservations(event).length)) return [];
+  const profiles = await db.collection<IAttendee>('attendees').find({}, { session, maxTimeMS: 5000, projection: {
+    name: 1, emails: 1, company: 1, nameVariants: 1, status: 1, revision: 1,
+  } }).limit(20001).toArray();
+  if (profiles.length > 20000) fail('CONFLICT', 'Review discovery capacity exceeded; indexed discovery is required. No complete queue can be claimed.');
   const sourceCases: ReviewCase[] = [];
   for (const identity of histories) {
     // Use the same conservative candidate generator; never manufacture event attendance.
@@ -55,13 +59,14 @@ export async function currentReviewCases(session?: ClientSession, eventId?: stri
       sourceCases.push({ ...value, key: `source:${identity._id}`, fingerprint: reviewDigest({ identity, candidateFingerprint: item.fingerprint }), warnings: [...item.warnings, 'Unresolved historical source account. Global owner assignment requires reviewed provenance; no event-only decision is available.'] });
     }
   }
-  return [...buildReviewCases(events, profiles, { includeProfileDuplicates: !eventId && !eventIds }), ...sourceCases].sort((a, b) => b.priority - a.priority || a.key.localeCompare(b.key));
+  return [...buildReviewCases(events, profiles, { includeProfileDuplicates: !eventId }), ...sourceCases].sort((a, b) => b.priority - a.priority || a.key.localeCompare(b.key));
 }
 
-async function pendingAttendeeReviews(eventId?: string, view: 'all' | 'duplicates' = 'all', eventIds?: string[]) {
+async function pendingAttendeeReviews(eventId?: string, view: 'all' | 'duplicates' = 'all') {
   const db = await getDb();
-  const cases = await currentReviewCases(undefined, eventId, eventIds);
-  const scope = eventId ? { 'case.eventId': eventId } : eventIds ? { 'case.eventId': { $in: eventIds } } : null;
+  const cases = await currentReviewCases(undefined, eventId);
+  if (!cases.length) return [];
+  const scope = eventId ? { 'case.eventId': eventId } : null;
   // Same-person merges are global, even when reviewed from one event. Other
   // decisions (dismissal/attribution) remain scoped to their original cases.
   const decisions = await db.collection<IAttendeeReview>(REVIEWS).find({ status: 'decided',
@@ -106,13 +111,6 @@ export async function listAttendeeReviews(page = 1, eventId?: string, view: 'all
   if (!Number.isInteger(page) || page < 1 || page > 400 || eventId && !/^[a-f\d]{24}$/i.test(eventId)) fail('INVALID', 'Invalid queue page or event scope');
   const pending = await pendingAttendeeReviews(eventId, view);
   return { rows: pending.slice((page - 1) * 25, page * 25), total: pending.length, page, pageSize: 25 };
-}
-
-/** One discovery pass for list indicators, using the same decision filtering as detail/reviews. */
-export async function findEventsWithPendingDuplicateReviews(eventIds: string[]): Promise<Set<string>> {
-  if (!eventIds.length) return new Set();
-  const pending = await pendingAttendeeReviews(undefined, 'duplicates', eventIds);
-  return new Set(pending.flatMap(item => item.eventId ? [item.eventId] : []));
 }
 
 function explanation(action: ReviewAction) {

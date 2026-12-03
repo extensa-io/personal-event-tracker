@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 
-const { listReviews } = vi.hoisted(() => ({ listReviews: vi.fn(async () => ({ total: 2 })) }));
+const { listReviews, rosterSource } = vi.hoisted(() => ({ listReviews: vi.fn(async () => ({ total: 2 })), rosterSource: { value: 'imported' as 'imported' | 'badge-derived' | 'no-roster' | 'unknown' } }));
 vi.mock('@/server/repositories/attendeeReviewRepository', () => ({ listAttendeeReviews: listReviews }));
 
 vi.mock('@/auth', () => ({ auth: async () => ({ user: { role: 'viewer' } }) }));
@@ -13,7 +13,7 @@ vi.mock('@/lib/events', () => ({ getEventById: async () => ({
   name: 'Layout fixture', type: 'Workshop', status: 'Completed', language: 'English',
   location: { virtual: true, region: 'EMEA' }, period: { date: '2026-01-01', fiscalYear: 'FY26', quarter: 'Q1' },
   zoomStats: { effectiveWindow: { start: '10:00', end: '11:00' }, totalParticipants: 4 },
-  eventAttendees: [{ attendeeId: 'one' }],
+  eventAttendees: [{ attendeeId: 'one' }], attendeeListSource: rosterSource.value,
   unlinkedEarners: [{ name: 'One', emails: ['one@example.test'], badges: ['Badge'] }, { name: 'Two', emails: ['two@example.test'], badges: ['Badge'] }],
   possibleMatches: [{ badgedUserEmails: ['ONE@example.test'] }],
   report: { nps: 80, csat: 90, betterEquipped: 95, attendees: { totalBadges: 2, badgedAttendees: 1, badgesByAttendees: 1 } },
@@ -24,9 +24,17 @@ vi.mock('@/server/repositories/attendeeRepository', () => ({
 }));
 import EventDetailPage from '@/app/events/[id]/page';
 
+beforeEach(() => { rosterSource.value = 'imported'; listReviews.mockClear(); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('event detail layout', () => {
+  it.each([['badge-derived', 'Badges only'], ['no-roster', 'No roster'], ['unknown', 'Source unknown']] as const)('shows %s provenance only on detail with an event-scoped review tag', async (source, label) => {
+    rosterSource.value = source;
+    render(await EventDetailPage({ params: Promise.resolve({ id: 'fixture' }) }));
+    expect(screen.getByText(label, { exact: true })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Duplicate review' }).getAttribute('href')).toBe('/attendees/reviews?eventId=fixture');
+    expect(listReviews).toHaveBeenCalledExactlyOnceWith(1, 'fixture', 'duplicates');
+  });
   it('groups metadata, attendance and reports and replaces inline match panels', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     render(await EventDetailPage({ params: Promise.resolve({ id: 'fixture' }) }));
@@ -75,6 +83,7 @@ describe('event detail layout', () => {
     listReviews.mockResolvedValueOnce({ total: 0 });
     render(await EventDetailPage({ params: Promise.resolve({ id: 'fixture' }) }));
     expect(screen.queryByRole('link', { name: 'Review' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Duplicate review' })).toBeNull();
     expect(screen.queryByText(/duplicates to review/)).toBeNull();
   });
 });

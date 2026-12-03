@@ -18,10 +18,6 @@ interface EventCardProps {
       attendees?: { total?: number; badgedAttendees?: number; totalBadges?: number };
     };
     sessionsCount?: number;
-    noAttendeeList?: boolean;
-    attendeeListSource?: 'imported' | 'badge-derived' | 'no-roster' | 'unknown';
-    needsMatchReview?: boolean;
-    needsBadgeDuplicateReview?: boolean;
   };
   userRole?: UserRole;
 }
@@ -35,36 +31,11 @@ export function EventCard({ event, userRole }: EventCardProps) {
         <div className="flex justify-between items-start gap-3">
           <div className="flex-1 min-w-0">
             <div className="flex items-start gap-2 mb-1 flex-wrap">
-              <Link href={`/events/${event._id}`}>
+              <Link href={`/events/${event._id}`} prefetch={false}>
                 <h3 className="text-base sm:text-lg font-semibold text-mongodb-evergreen hover:text-mongodb-forest transition-colors cursor-pointer">
                   {event.name}
                 </h3>
               </Link>
-              {event.attendeeListSource === 'no-roster' && (
-                <span className="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full shrink-0 bg-gray-100 text-gray-700" title="No attendee list exists for this event">
-                  No roster
-                </span>
-              )}
-              {event.attendeeListSource === 'badge-derived' && (
-                <span className="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full shrink-0 bg-gray-100 text-gray-700" title="No attendee roster was imported; attendee data is derived from badge earners">
-                  Badges only
-                </span>
-              )}
-              {event.attendeeListSource === 'unknown' && (
-                <span className="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full shrink-0 bg-gray-100 text-gray-700" title="Legacy event: attendee roster provenance cannot be verified">
-                  Source unknown
-                </span>
-              )}
-              {event.needsMatchReview && (
-                <span className="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full shrink-0 bg-amber-100 text-amber-800" title="Possible badge-earner matches need review">
-                  Match review
-                </span>
-              )}
-              {event.needsBadgeDuplicateReview && (
-                <span className="inline-flex items-center px-2.5 py-0.5 text-xs font-medium rounded-full shrink-0 bg-orange-100 text-orange-800" title="Possible duplicate attendee profiles need review">
-                  Duplicate review
-                </span>
-              )}
             </div>
             {/* Period info: shown below title on mobile, hidden on sm (shown in the right column) */}
             <div className="flex items-center gap-2 sm:hidden mb-1">
@@ -91,6 +62,7 @@ export function EventCard({ event, userRole }: EventCardProps) {
                   <>
                     <Link
                       href={`/events/${event._id}/edit`}
+                      prefetch={false}
                       className="p-2 text-mongodb-slate hover:text-mongodb-forest hover:bg-mongodb-mint rounded-lg transition-colors"
                       title="Edit event"
                     >
@@ -100,6 +72,7 @@ export function EventCard({ event, userRole }: EventCardProps) {
                     </Link>
                     <Link
                       href={`/events/new?duplicate=${event._id}`}
+                      prefetch={false}
                       className="p-2 text-mongodb-slate hover:text-mongodb-forest hover:bg-mongodb-mint rounded-lg transition-colors"
                       title="Duplicate event"
                     >
