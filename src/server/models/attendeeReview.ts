@@ -44,6 +44,8 @@ export interface IAttendeeReview {
   /** Immutable repair scope captured with the decision, retained for idempotent retries. */
   projectionEventIds?: string[];
   pendingProjectionEventIds?: string[];
+  projectionPlanIds?: string[];
+  pendingProjectionPlanIds?: string[];
   /** Scope is explicit: a global identity denial never asserts event attendance. */
   scope: 'global' | 'event' | 'review';
 }

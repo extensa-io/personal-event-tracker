@@ -33,6 +33,24 @@ export function identityDigest(attendees: IAttendee[]): string {
     .map(a => [a._id, a.status, a.mergedInto, [...(a.emails ?? [])].map(emailKey).sort()]));
 }
 
+export function checkpointIdentityDigest(snapshot: IAttendeeProjectionState, attendees: IAttendee[]): string {
+  const dependencies = snapshot.identityDependencies;
+  if (!dependencies) return identityDigest(attendees);
+  const ids = new Set(dependencies.attendeeIds.map(String));
+  const emails = new Set(dependencies.emails.map(emailKey));
+  const byId = new Map(attendees.map(person => [String(person._id), person]));
+  for (const person of attendees) if (person.status !== 'merged' && person.emails.some(email => emails.has(emailKey(email)))) ids.add(String(person._id));
+  // Include every redirect hop, including missing targets (encoded below).
+  for (const id of ids) {
+    const target = byId.get(id)?.mergedInto;
+    if (target) ids.add(String(target));
+  }
+  return digest([...ids].sort().map(id => {
+    const person = byId.get(id);
+    return person ? [id, person.status, person.mergedInto, [...person.emails].map(emailKey).sort()] : [id, 'missing'];
+  }));
+}
+
 export function eventHistoryDigest(event: IEvent): string {
   return digest({ roster: event.eventAttendees, source: event.attendeeListSource, imported: event.attendeeListImported,
     zoom: event.zoomStats, sessions: event.sessions, assignments: event.badgeEarnerAssignments,
@@ -124,7 +142,7 @@ export function projectCanonicalEvent(
   const total = resolveAttendeeTotal({ virtual: event.location?.virtual === true, hasZoomStats: !!event.zoomStats,
     eventAttendees: roster, badgedAttendees: fullEventBadged.size, currentTotal: event.report?.attendees?.total,
     totalIsManual: event.report?.attendees?.totalIsManual });
-  const current = !!snapshot && snapshot.version === HISTORY_PROJECTION_VERSION && snapshot.inputDigest === eventHistoryDigest(event) && snapshot.identityDigest === identityDigest(attendees);
+  const current = !!snapshot && snapshot.version === HISTORY_PROJECTION_VERSION && snapshot.inputDigest === eventHistoryDigest(event) && snapshot.identityDigest === checkpointIdentityDigest(snapshot, attendees);
   const metrics: CanonicalMetrics = { attendanceOccurrences: total, uniqueParticipants: confirmed.size,
     uniqueEarners: earners.size, badgedAttendees: badged.size, totalBadges: achievements.size,
     badgesByAttendees: attendeeAchievements.size, unresolvedIdentities: unresolved.size };

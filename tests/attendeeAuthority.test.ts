@@ -277,8 +277,12 @@ describe('canonical authority rollout safeguards', () => {
     const item = (await listAttendeeReviews()).rows.find(c => c.kind === 'duplicate-profile')!;
     const preview = await previewAttendeeReview(item.key, item.fingerprint, 'same-person', [String(f.p), String(f.outside)], 'fixture-admin');
     const input = { id: preview.id, revision: preview.revision, inputDigest: preview.inputDigest, reason: 'Reviewed synthetic same-person evidence', idempotencyKey: 'canonical-merge-repair', actorId: 'fixture-admin' };
+    const plansModule = await import('@/lib/plans');
+    const cascade = vi.spyOn(plansModule, 'recalculatePlanAttendees');
     const result = await decideAttendeeReview(input);
     expect(result.projections).toBe('complete');
+    expect(cascade).toHaveBeenCalledExactlyOnceWith(String(planId));
+    cascade.mockRestore();
     const scope = await readCanonicalScope({ _id: { $in: [f.event._id!, second._id!] } });
     expect(scope.projections.every(p => p.state === 'ready')).toBe(true);
     expect(scope.metrics).toMatchObject({ uniqueEarners: 1, uniqueParticipants: 1, totalBadges: 2 });
@@ -309,6 +313,76 @@ describe('canonical authority rollout safeguards', () => {
     expect(await f.db.collection('attendeeProjectionStates').findOne({ _id: second._id })).toEqual(checkpoint);
   });
 
+  it('retries a failed plan without rebuilding completed event history', async () => {
+    const f = await fixture();
+    await ingestEventHistory(f.event._id!, f.sources, eventHistoryDigest(f.event));
+    const planId = (await f.db.collection('enablementPlans').insertOne({ name: 'Retry plan', eventIds: [f.event._id] })).insertedId;
+    process.env.ATTENDEE_CANONICAL_AUTHORITY = 'approved';
+    const item = (await listAttendeeReviews()).rows.find(row => row.kind === 'duplicate-profile')!;
+    const preview = await previewAttendeeReview(item.key, item.fingerprint, 'same-person', [String(f.p), String(f.outside)], 'fixture-admin');
+    const input = { id: preview.id, revision: preview.revision, inputDigest: preview.inputDigest, actorId: 'fixture-admin', reason: 'Reviewed plan retry', idempotencyKey: 'plan-only-retry-test' };
+    const plansModule = await import('@/lib/plans');
+    const failure = vi.spyOn(plansModule, 'recalculatePlanAttendees').mockRejectedValueOnce(new Error('Synthetic plan failure'));
+    try {
+      expect((await decideAttendeeReview(input)).projections).toBe('failed');
+      const record = await f.db.collection('attendeeIdentityReviews').findOne({ _id: new ObjectId(preview.id) });
+      expect(record!.pendingProjectionEventIds).toEqual([]);
+      expect(record!.pendingProjectionPlanIds).toEqual([String(planId)]);
+      const checkpoint = await f.db.collection('attendeeProjectionStates').findOne({ _id: f.event._id });
+      expect((await decideAttendeeReview(input)).projections).toBe('complete');
+      expect(await f.db.collection('attendeeProjectionStates').findOne({ _id: f.event._id })).toEqual(checkpoint);
+      expect(failure).toHaveBeenCalledTimes(2);
+    } finally { failure.mockRestore(); }
+  });
+  it('keeps 100 unrelated scoped checkpoints unchanged while merging a dependent pair', async () => {
+    const f = await fixture();
+    await ingestEventHistory(f.event._id!, f.sources, eventHistoryDigest(f.event));
+    const unrelatedPerson = new ObjectId();
+    await f.db.collection('attendees').insertOne({ _id: unrelatedPerson, name: 'Unrelated Person', emails: ['unrelated@example.test'], company: '', jobTitle: '' });
+    const unrelated = { ...f.event, _id: new ObjectId(), eventAttendees: [{ attendeeId: unrelatedPerson, engagement: 'meaningful' as const }], report: { ...f.event.report, attendees: { ...f.event.report.attendees, totalBadges: 0 } } };
+    await f.db.collection<IEvent>('events').insertOne(unrelated);
+    await ingestEventHistory(unrelated._id!, [], eventHistoryDigest(unrelated));
+    const template = await f.db.collection('attendeeProjectionStates').findOne({ _id: unrelated._id });
+    const ids = Array.from({ length: 99 }, () => new ObjectId());
+    await f.db.collection('events').insertMany(ids.map(_id => ({ ...unrelated, _id })));
+    await f.db.collection('attendeeProjectionStates').insertMany(ids.map(_id => ({ ...template, _id })));
+    const before = await f.db.collection('attendeeProjectionStates').find({ _id: { $ne: f.event._id } }).sort({ _id: 1 }).toArray();
+    process.env.ATTENDEE_CANONICAL_AUTHORITY = 'approved';
+    const item = (await listAttendeeReviews()).rows.find(row => row.kind === 'duplicate-profile')!;
+    const preview = await previewAttendeeReview(item.key, item.fingerprint, 'same-person', [String(f.p), String(f.outside)], 'fixture-admin');
+    const result = await decideAttendeeReview({ id: preview.id, revision: preview.revision, inputDigest: preview.inputDigest, actorId: 'fixture-admin', reason: 'Reviewed dependency test', idempotencyKey: 'scoped-100-event-merge' });
+    expect(result.projections).toBe('complete');
+    const record = await f.db.collection('attendeeIdentityReviews').findOne({ _id: new ObjectId(preview.id) });
+    expect(record!.projectionEventIds).toEqual([String(f.event._id)]);
+    expect(await f.db.collection('attendeeProjectionStates').find({ _id: { $ne: f.event._id } }).sort({ _id: 1 }).toArray()).toEqual(before);
+    expect((await readCanonicalScope({})).projections.every(row => row.state === 'ready')).toBe(true);
+  });
+  it('keeps legacy global fingerprints fail-closed until retained-evidence rebuilding', async () => {
+    const f = await fixture();
+    await ingestEventHistory(f.event._id!, f.sources, eventHistoryDigest(f.event));
+    const { identityDigest } = await import('@/lib/attendees/projections');
+    const people = await f.db.collection<import('@/server/models/attendee').IAttendee>('attendees').find().toArray();
+    await f.db.collection('attendeeProjectionStates').updateOne({ _id: f.event._id }, { $unset: { identityDependencies: '' }, $set: { identityDigest: identityDigest(people) } });
+    process.env.ATTENDEE_CANONICAL_AUTHORITY = 'approved';
+    expect((await readCanonicalScope({})).projections[0].state).toBe('ready');
+    await f.db.collection('attendees').insertOne({ name: 'Unrelated new person', emails: ['new@example.test'], company: '', jobTitle: '' });
+    expect((await readCanonicalScope({})).projections[0].state).toBe('stale');
+    const event = await f.db.collection<IEvent>('events').findOne({ _id: f.event._id });
+    await ingestEventHistory(f.event._id!, f.sources, eventHistoryDigest(event!));
+    const checkpoint = await f.db.collection('attendeeProjectionStates').findOne({ _id: f.event._id });
+    expect(checkpoint!.identityDependencies.version).toBe(1);
+    expect((await readCanonicalScope({})).projections[0].state).toBe('ready');
+  });
+  it('invalidates unresolved alias dependencies when a new owner appears, not unrelated metadata', async () => {
+    const f = await fixture();
+    const source = { ...f.sources[0], sourceId: 'unowned-dependency', email: 'unowned@example.test', accountId: 'unowned-dependency' };
+    await ingestEventHistory(f.event._id!, [source], eventHistoryDigest(f.event));
+    process.env.ATTENDEE_CANONICAL_AUTHORITY = 'approved';
+    await f.db.collection('attendees').updateOne({ _id: f.outside }, { $set: { company: 'Metadata edit', name: 'Unrelated name' } });
+    expect((await readCanonicalScope({})).projections[0].state).toBe('ready');
+    await f.db.collection('attendees').insertOne({ name: 'New Owner', emails: ['unowned@example.test'], company: '', jobTitle: '' });
+    expect((await readCanonicalScope({})).projections[0].state).toBe('stale');
+  });
   it('checkpoints bounded multi-event merge repair instead of claiming background completion', async () => {
     const f = await fixture();
     const ids = [f.event._id!];

@@ -5,6 +5,8 @@ import type { IAttendee } from '@/server/models/attendee';
 import type { IEvent } from '@/server/models/event';
 import type { IAttendeeReview, IGlobalIdentityDenial, ReviewAction, ReviewCase, ReviewPreviewDTO } from '@/server/models/attendeeReview';
 import { IdentityReconciliationError, mergeAttendees, previewEmailOverlapMerge } from './attendeeIdentityRepository';
+import { recalculatePlanAttendees } from '@/lib/plans';
+import { checkpointIdentityDigest } from '@/lib/attendees/projections';
 import { recalculateEventBadgeAttribution } from '@/lib/badgeSync';
 import { canonicalAuthorityEnabled } from '@/lib/attendees/authority';
 import type { IAttendeeProjectionState } from '@/server/models/attendeeHistory';
@@ -86,7 +88,7 @@ async function pendingAttendeeReviews(eventId?: string, view: 'all' | 'duplicate
     // changed. Only suppress evidence already covered by the saved merge;
     // new addresses, competing profiles and incomplete repairs remain visible.
     if (item.emails.length && decisions.some(decision => {
-      if (decision.action !== 'same-person' || !decision.canonicalId || decision.pendingProjectionEventIds?.length) return false;
+      if (decision.action !== 'same-person' || !decision.canonicalId || (decision.pendingProjectionEventIds?.length || decision.pendingProjectionPlanIds?.length)) return false;
       const owner = item.candidates.find(candidate => candidate.id === String(decision.canonicalId));
       if (!owner) return false;
       // Weak name suggestions are not new ownership conflicts. Preserve real
@@ -166,12 +168,22 @@ export async function previewAttendeeReview(key: string, fingerprint: string, ac
 
 /** Canonical identity policy fingerprints are global, so all checkpoints need refresh
  * after a merge; roster-only discovery misses off-roster earned histories. */
-async function mergeProjectionEventIds(canonicalId: ObjectId | undefined, session: ClientSession): Promise<string[]> {
+async function mergeProjectionEventIds(canonicalId: ObjectId | undefined, session: ClientSession, selectedIds: string[] = [], aliases: string[] = []): Promise<string[]> {
   const db = await getDb();
   const rosterEvents = await db.collection<IEvent>('events').find({ 'eventAttendees.attendeeId': canonicalId }, { session, projection: { _id: 1 } }).toArray();
   if (!canonicalAuthorityEnabled()) return rosterEvents.map(e => String(e._id));
-  const checkpoints = await db.collection('attendeeProjectionStates').find({}, { session, projection: { _id: 1 } }).toArray();
-  return [...new Set([...rosterEvents, ...checkpoints].map(e => String(e._id)))];
+  const checkpoints = await db.collection<IAttendeeProjectionState>('attendeeProjectionStates').find({ $or: [
+    { identityDependencies: { $exists: false } },
+    { 'identityDependencies.attendeeIds': { $in: [...selectedIds.map(id => new ObjectId(id)), ...(canonicalId ? [canonicalId] : [])] } },
+    { 'identityDependencies.emails': { $in: reviewEmails(aliases) } },
+    { 'earned.ownerId': { $in: selectedIds.map(id => new ObjectId(id)) } },
+    { 'earned.attributedAttendeeId': { $in: selectedIds.map(id => new ObjectId(id)) } },
+  ] }, { session }).toArray();
+  const attendees = await db.collection<IAttendee>('attendees').find({}, { session }).toArray();
+  // Legacy checkpoints retain global freshness until rebuilt. Scoped
+  // checkpoints need repair only when their actual identity dependencies changed.
+  const changed = checkpoints.filter(checkpoint => checkpoint.identityDigest !== checkpointIdentityDigest(checkpoint, attendees));
+  return [...new Set([...rosterEvents, ...changed].map(e => String(e._id)))];
 }
 
 export async function decideAttendeeReview(input: { id: string; revision: number; inputDigest: string; idempotencyKey: string; reason: string; actorId: string }) {
@@ -180,6 +192,7 @@ export async function decideAttendeeReview(input: { id: string; revision: number
   const session = db.client.startSession();
   let eventIds: string[] = [];
   let canonicalId: ObjectId | undefined;
+  let planIds: string[] = [];
   try {
     await session.withTransaction(async () => {
       eventIds = [];
@@ -191,7 +204,9 @@ export async function decideAttendeeReview(input: { id: string; revision: number
         if (record.idempotencyKey !== input.idempotencyKey || record.reason !== input.reason.trim()) fail('ALREADY_APPLIED', 'Review already decided');
         canonicalId = record.canonicalId;
         // Re-running an idempotent decision repairs an interrupted projection cascade.
-        eventIds = record.pendingProjectionEventIds ?? record.projectionEventIds ?? (record.mergePreview ? await mergeProjectionEventIds(canonicalId, session) : record.case.eventId && ['event-attribution', 'off-roster'].includes(record.action) ? [record.case.eventId] : []);
+        eventIds = record.pendingProjectionEventIds ?? record.projectionEventIds ?? (record.mergePreview ? await mergeProjectionEventIds(canonicalId, session, record.selectedAttendeeIds, record.mergePreview?.aliases) : record.case.eventId && ['event-attribution', 'off-roster'].includes(record.action) ? [record.case.eventId] : []);
+        planIds = record.pendingProjectionPlanIds ?? (eventIds.length ? (await db.collection('enablementPlans').find({ eventIds: { $in: eventIds.map(id => new ObjectId(id)) } }, { session, projection: { _id: 1 } }).toArray()).map(plan => String(plan._id)) : []);
+        if (!record.pendingProjectionPlanIds) await reviews.updateOne({ _id: record._id }, { $set: { projectionPlanIds: planIds, pendingProjectionPlanIds: planIds } }, { session });
         return;
       }
       if (record.revision !== input.revision) fail('STALE', 'Preview revision changed');
@@ -206,7 +221,7 @@ export async function decideAttendeeReview(input: { id: string; revision: number
       }
       if (record.action === 'same-person') {
         canonicalId = await mergeAttendees({ attendeeIds: record.selectedAttendeeIds, expectedRevisions: record.mergePreview!.revisionById, idempotencyKey: `review-${input.idempotencyKey}`, actorId: input.actorId, reason: input.reason.trim(), reviewId: input.id, session });
-        eventIds = await mergeProjectionEventIds(canonicalId, session);
+        eventIds = await mergeProjectionEventIds(canonicalId, session, record.selectedAttendeeIds, record.mergePreview?.aliases);
       } else if (record.action === 'different-people') {
         await db.collection<IGlobalIdentityDenial>(DENIALS).insertOne({ attendeeIds: record.selectedAttendeeIds.map(id => new ObjectId(id)), emails: record.case.emails,
           reviewId: record._id!, actorId: input.actorId, reason: input.reason.trim(), createdAt: new Date() }, { session });
@@ -221,7 +236,8 @@ export async function decideAttendeeReview(input: { id: string; revision: number
         if (patch.modifiedCount !== 1) fail('STALE', 'Event changed during review');
         eventIds = [record.case.eventId!];
       }
-      const applied = await reviews.updateOne({ _id: record._id, revision: input.revision, status: 'pending' }, { $set: { status: 'decided', decidedAt: new Date(), reason: input.reason.trim(), idempotencyKey: input.idempotencyKey, projectionEventIds: eventIds, pendingProjectionEventIds: eventIds, ...(canonicalId ? { canonicalId } : {}) }, $inc: { revision: 1 } }, { session });
+      planIds = eventIds.length ? (await db.collection('enablementPlans').find({ eventIds: { $in: eventIds.map(id => new ObjectId(id)) } }, { session, projection: { _id: 1 } }).toArray()).map(plan => String(plan._id)) : [];
+      const applied = await reviews.updateOne({ _id: record._id, revision: input.revision, status: 'pending' }, { $set: { status: 'decided', decidedAt: new Date(), reason: input.reason.trim(), idempotencyKey: input.idempotencyKey, projectionEventIds: eventIds, pendingProjectionEventIds: eventIds, projectionPlanIds: planIds, pendingProjectionPlanIds: planIds, ...(canonicalId ? { canonicalId } : {}) }, $inc: { revision: 1 } }, { session });
       if (applied.modifiedCount !== 1) fail('STALE', 'Review changed during approval');
     });
   } finally { await session.endSession(); }
@@ -232,30 +248,27 @@ export async function decideAttendeeReview(input: { id: string; revision: number
     // Bound synchronous repair; remaining IDs stay durable for explicit retry.
     // This is not a background executor and never claims a queued repair.
     const selectedRepairIds = eventIds.slice(0, 5);
-    let failed: string[] = eventIds.slice(5);
+    const failed: string[] = eventIds.slice(5);
     for (const eventId of selectedRepairIds) {
       try {
-        await recalculateEventBadgeAttribution(eventId);
+        await recalculateEventBadgeAttribution(eventId, { deferPlans: true });
         await db.collection<IAttendeeReview>(REVIEWS).updateOne({ _id: new ObjectId(input.id) }, { $pull: { pendingProjectionEventIds: eventId } });
       } catch { failed.push(eventId); }
     }
-    if (canonicalAuthorityEnabled() && failed.length) {
-      const remaining: string[] = failed.filter(id => !selectedRepairIds.includes(id));
-      for (const eventId of failed.filter(id => selectedRepairIds.includes(id))) {
-        try {
-          await recalculateEventBadgeAttribution(eventId);
-          await db.collection<IAttendeeReview>(REVIEWS).updateOne({ _id: new ObjectId(input.id) }, { $pull: { pendingProjectionEventIds: eventId } });
-        } catch { remaining.push(eventId); }
-      }
-      failed = remaining;
-    }
+    // Plans wait for ready histories. Plan-only retries never rewrite events.
     if (failed.length) throw new Error('Projection repair incomplete');
+    for (const planId of planIds.slice(0, 5)) {
+      await recalculatePlanAttendees(planId);
+      await db.collection<IAttendeeReview>(REVIEWS).updateOne({ _id: new ObjectId(input.id) }, { $pull: { pendingProjectionPlanIds: planId } });
+    }
+    if (planIds.length > 5) throw new Error('Plan repair needs another batch');
     return { ok: true, canonicalId: canonicalId?.toHexString(), projections: 'complete' as const };
   } catch {
-    const record = await db.collection<IAttendeeReview>(REVIEWS).findOne({ _id: new ObjectId(input.id) }, { projection: { pendingProjectionEventIds: 1 } });
+    const record = await db.collection<IAttendeeReview>(REVIEWS).findOne({ _id: new ObjectId(input.id) }, { projection: { pendingProjectionEventIds: 1, pendingProjectionPlanIds: 1 } });
     const remaining = record?.pendingProjectionEventIds?.length ?? eventIds.length;
     return { ok: true, canonicalId: canonicalId?.toHexString(), projections: 'failed' as const,
-      remainingRepairs: remaining, repairProgress: Math.max(0, eventIds.length - remaining),
-      error: 'Profiles merged; some event updates are still pending. Retry update to continue without merging again.' };
+      remainingRepairs: remaining, repairProgress: Math.max(0, eventIds.length - remaining) + Math.max(0, planIds.length - (record?.pendingProjectionPlanIds?.length ?? planIds.length)),
+      remainingPlanRepairs: record?.pendingProjectionPlanIds?.length ?? 0,
+      error: 'Profiles merged; some event or plan updates are still pending. Retry update to continue without merging again.' };
   }
 }

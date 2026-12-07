@@ -331,7 +331,7 @@ async function runFuzzyMatch(
 }
 
 /** Event-local reviewed attribution uses the same rules and plan cascade, without refetching deliveries. */
-export async function recalculateEventBadgeAttribution(eventId: string): Promise<void> {
+export async function recalculateEventBadgeAttribution(eventId: string, options: { deferPlans?: boolean } = {}): Promise<void> {
   const event = await findEventById(eventId);
   if (!event) throw new Error('Event not found');
   if (canonicalAuthorityEnabled()) {
@@ -344,7 +344,7 @@ export async function recalculateEventBadgeAttribution(eventId: string): Promise
     const deliveries = await db.collection<import('@/server/models/attendeeHistory').IBadgeDelivery>('badgeDeliveries').find({ _id: { $in: ids } }).toArray();
     if (deliveries.length !== ids.length) throw new Error('Retained earned source missing; reviewed recovery required');
     await ingestEventHistory(new ObjectId(eventId), deliveries.map(d => d.source), eventHistoryDigest(event), undefined, {});
-    await recalculatePlansForEvent(eventId);
+    if (!options.deferPlans) await recalculatePlansForEvent(eventId);
     return;
   }
   const attribution = await recalculateBadgeAttribution(event.eventAttendees ?? [], event.badgedUsers ?? [], event.badgeEarnerAssignments ?? [], !!event.zoomStats);
@@ -357,5 +357,5 @@ export async function recalculateEventBadgeAttribution(eventId: string): Promise
     report: { ...event.report, attendees: { ...event.report?.attendees, total, badgedAttendees: attribution.badgedAttendees, badgesByAttendees: attribution.badgesByAttendees } },
   }, $inc: { attendeeIdentityRevision: 1 } });
   if (result.modifiedCount !== 1) throw new Error('Event changed during attribution recalculation');
-  await recalculatePlansForEvent(eventId);
+  if (!options.deferPlans) await recalculatePlansForEvent(eventId);
 }

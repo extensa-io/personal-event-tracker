@@ -5,7 +5,7 @@ import type { IEnablementPlan } from '@/server/models/enablementPlan';
 import type { IAttendeeIdentity, IAttendeeParticipation, IAttendeeAchievement, IBadgeDelivery, IAttendeeProjectionState } from '@/server/models/attendeeHistory';
 import { canonicalResolver, emailKey, projectCanonicalEvent } from './projections';
 import type { SourceIdentityDecision } from './sourceIdentityReview';
-import { sourceDecisionDigest } from './sourceDecisionDigest';
+import { checkpointSourceDecisionDigest } from './sourceDecisionDigest';
 
 /** Pure audit: accepts a reviewed snapshot, performs no database or identity writes. */
 export function auditCanonicalInvariants(input: {
@@ -63,12 +63,12 @@ export function auditCanonicalInvariants(input: {
   record('dangling-achievement-delivery', input.achievements.flatMap(a => a.observations).filter(o => !deliveryIds.has(String(o.deliveryId))).length);
   let unavailable = 0, manualFailures = 0, oneDefinitionFailures = 0;
   const retainedIssues: Record<string, number> = {};
-  const policyDigest = sourceDecisionDigest(input.sourceDecisions ?? []);
+
   for (const event of input.events) {
     try {
       const snapshot = input.checkpoints.find(c => String(c._id) === String(event._id)) ?? null;
       const projection = projectCanonicalEvent(event, input.participations.filter(p => p.eventId.equals(event._id!)), snapshot, input.attendees);
-      if (projection.state !== 'ready' || snapshot?.sourceDecisionDigest !== policyDigest || !projection.sourceCounts.retainedEarnedRecords && (event.report?.attendees?.totalBadges ?? 0) > 0) unavailable++;
+      if (projection.state !== 'ready' || !!snapshot && snapshot.sourceDecisionDigest !== checkpointSourceDecisionDigest(snapshot, input.sourceDecisions ?? []) || !projection.sourceCounts.retainedEarnedRecords && (event.report?.attendees?.totalBadges ?? 0) > 0) unavailable++;
       for (const issue of snapshot?.issues ?? []) retainedIssues[issue.code] = (retainedIssues[issue.code] ?? 0) + 1;
       if (event.report?.attendees?.totalIsManual && projection.compatibility.attendees.total !== event.report.attendees.total) manualFailures++;
       if (new Set(snapshot?.earned.filter(o => !o.staff).map(o => o.definitionKey)).size === 1 && projection.metrics.badgedAttendees !== projection.metrics.badgesByAttendees) oneDefinitionFailures++;

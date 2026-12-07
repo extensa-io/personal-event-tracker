@@ -5,11 +5,11 @@ import type { IEvent } from '@/server/models/event';
 import type { IAttendee } from '@/server/models/attendee';
 import type { IEnablementPlan } from '@/server/models/enablementPlan';
 import type { IEarnedBadgeSource, IAttendeeIdentity, IBadgeDelivery, IAttendeeParticipation, IAttendeeAchievement, IAttendeeProjectionState } from '@/server/models/attendeeHistory';
-import { canonicalResolver, digest, emailKey, eventHistoryDigest, identityDigest, HISTORY_PROJECTION_VERSION, projectCanonicalEvent } from '@/lib/attendees/projections';
+import { canonicalResolver, digest, emailKey, eventHistoryDigest, checkpointIdentityDigest, HISTORY_PROJECTION_VERSION, projectCanonicalEvent } from '@/lib/attendees/projections';
 import { extractCourseSlug } from '@/server/repositories/skillsRepository';
 import { isMongoDBEmail } from '@/server/repositories/attendeeRepository';
 import { readCanonicalScope } from '@/lib/attendees/authority';
-import { sourceDecisionDigest } from '@/lib/attendees/sourceDecisionDigest';
+import { checkpointSourceDecisionDigest } from '@/lib/attendees/sourceDecisionDigest';
 
 export const HISTORY_COLLECTIONS = ['attendeeIdentities', 'badgeDeliveries', 'attendeeParticipations', 'attendeeAchievements', 'attendeeProjectionStates'] as const;
 
@@ -113,6 +113,7 @@ export async function ingestEventHistory(eventId: ObjectId, sources: IEarnedBadg
       const deliveries = await db.collection<IBadgeDelivery>('badgeDeliveries').find({ sourceKey: { $in: [...sourceById.keys()].map(id => `skills:${id}`) } }, { session }).toArray();
       const deliveriesByKey = new Map(deliveries.map(delivery => [delivery.sourceKey, delivery]));
       const sourceByDeliveryId = new Map<string, IEarnedBadgeSource>();
+      const dependencySourceIds = new Map<string, ObjectId>();
       for (const source of sourceById.values()) {
         if (source.passed !== true) continue; // runtime protection as well as the adapter's DB predicate
         const slug = extractCourseSlug(source.coursePath);
@@ -139,6 +140,7 @@ export async function ingestEventHistory(eventId: ObjectId, sources: IEarnedBadg
           throw new Error('Historical source ownership changed; reviewed resolution required');
         }
         const identityId = existingIdentity?._id ?? new ObjectId();
+        dependencySourceIds.set(String(identityId), identityId);
         const identity: IAttendeeIdentity = { provider: 'skills', sourceKey: identityKey, accountId: source.accountId,
           observedName: source.name, observedEmail: email, attendeeId: ownerId, state };
         queueWrite('attendeeIdentities', { updateOne: { filter: { _id: identityId }, update: { $set: identity }, upsert: true } });
@@ -205,9 +207,20 @@ export async function ingestEventHistory(eventId: ObjectId, sources: IEarnedBadg
         const result = await db.collection(collection).bulkWrite(operations, { session, ordered: true });
         if (collection === 'attendees' && result.modifiedCount !== claimed.size) throw new Error('Stale attendee history input');
       }
-      snapshot.identityDigest = identityDigest(attendees);
+      snapshot.identityDependencies = {
+        version: 1,
+        attendeeIds: [...new Map([
+          ...(event.eventAttendees ?? []).map(row => row.attendeeId),
+          ...previous.flatMap(row => [row.attendeeId, ...row.evidence.map(evidence => evidence.sourceAttendeeId)]),
+          ...snapshot.earned.flatMap(row => [row.ownerId, row.attributedAttendeeId].filter((id): id is ObjectId => !!id)),
+          ...(event.badgeEarnerAssignments ?? []).flatMap(row => row.attendeeId ? [new ObjectId(row.attendeeId)] : []),
+        ].map(id => [String(id), id])).values()],
+        emails: [...new Set(sources.map(source => emailKey(source.email)).filter(Boolean))],
+        sourceIdentityIds: [...dependencySourceIds.values()],
+      };
+      snapshot.identityDigest = checkpointIdentityDigest(snapshot, attendees);
       const allSourceDecisions = await db.collection<SourceIdentityDecision>(SOURCE_DECISIONS).find({}, { session }).toArray();
-      const policyDigest = sourceDecisionDigest(allSourceDecisions);
+      const policyDigest = checkpointSourceDecisionDigest(snapshot, allSourceDecisions);
       if (policyDigest) snapshot.sourceDecisionDigest = policyDigest;
       const checkpoint = await db.collection<IAttendeeProjectionState>('attendeeProjectionStates').findOne({ _id: eventId }, { session });
       snapshot.revision = (checkpoint?.revision ?? 0) + 1;
@@ -300,7 +313,7 @@ export async function getCanonicalAttendeeHistory(id: ObjectId) {
   const timeline = events.map(event => {
     const participation = participations.filter(p => p.active && p.eventId.equals(event._id!));
     const snapshot = snapshots.find(s => s._id!.equals(event._id!));
-    const state = !snapshot ? 'missing' : snapshot.inputDigest !== eventHistoryDigest(event) || snapshot.identityDigest !== identityDigest(attendees) ? 'stale' : snapshot.issues.length ? 'issues' : 'ready';
+    const state = !snapshot ? 'missing' : snapshot.inputDigest !== eventHistoryDigest(event) || snapshot.identityDigest !== checkpointIdentityDigest(snapshot, attendees) ? 'stale' : snapshot.issues.length ? 'issues' : 'ready';
     return { eventId: event._id!.toHexString(), name: event.name, date: event.period?.date ?? null,
       participation: participation.some(p => p.confirmed) ? 'confirmed' : participation.length ? 'unconfirmed-roster' : 'not-on-roster',
       badges: [...definitions.values()].filter(d => d.eventIds.includes(event._id!.toHexString())).map(d => d.name), state };

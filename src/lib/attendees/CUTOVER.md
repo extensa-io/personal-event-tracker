@@ -1,5 +1,23 @@
 # Canonical authority — controlled rollout (Phase 6, in progress)
 
+## Dependency-scoped merge repair
+
+New checkpoint writes include `identityDependencies.version = 1`: referenced attendee
+IDs/redirect chains, observed alias-owner lookup keys (including unowned emails), and
+retained source identity IDs. Freshness uses scoped identity and reviewed-source-policy
+fingerprints. Old checkpoints without this metadata retain global invalidation until
+rebuilt from retained evidence; do not relabel their digests. Older deployed readers
+will fail closed on the new fingerprint, so rollback requires restoring compatible
+readers/data under reviewed recovery, not bypassing freshness. No bulk production
+conversion is performed automatically.
+
+Merge repair queries dependent checkpoint references/alias keys plus legacy checkpoints
+and affected rosters. Events repair first without plan cascades; pending plans persist
+separately and recalculate once after ready histories. Plan-only retries do not rewrite
+completed history. Event and plan batches remain bounded and idempotent. Global profile
+reads are still used to resolve alias ownership; no database-index migration is implied.
+Existing installations with many old checkpoints may still require broad first repairs.
+
 ## Disabled by default
 
 `ATTENDEE_CANONICAL_AUTHORITY=approved` is an operator-only deployment switch. No

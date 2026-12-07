@@ -89,6 +89,8 @@ export interface IAttendeeProjectionState {
   version: number;
   inputDigest: string;
   identityDigest: string;
+  /** Version 1 scopes identity freshness to referenced IDs and observed alias owners. */
+  identityDependencies?: { version: 1; attendeeIds: ObjectId[]; emails: string[]; sourceIdentityIds: ObjectId[] };
   /** Fingerprint of reviewed source policy at ingestion; absent before any decisions. */
   sourceDecisionDigest?: string;
   revision: number;

@@ -6,7 +6,7 @@ import type { IAttendeeParticipation, IAttendeeProjectionState } from '@/server/
 import type { IPlanAttendee, IEnablementPlan } from '@/server/models/enablementPlan';
 import type { ReportScope } from '@/server/models/report';
 import type { SourceIdentityDecision } from './sourceIdentityReview';
-import { sourceDecisionDigest } from './sourceDecisionDigest';
+import { sourceDecisionDigest, checkpointSourceDecisionDigest } from './sourceDecisionDigest';
 import { canonicalResolver, projectCanonicalEvent, projectCanonicalScope, type EventHistoryProjection } from './projections';
 
 /** Operator-only rollout switch. Never enable from a request or browser input. */
@@ -50,9 +50,9 @@ export async function readCanonicalScope(filter: Filter<IEvent>, presenter?: str
         projectCanonicalEvent(event, participations.filter(p => p.eventId.equals(event._id!)), checkpointById.get(String(event._id)) ?? null, attendees, presenter));
       for (const projection of projections) {
         const checkpoint = checkpointById.get(projection.eventId);
-        if (checkpoint && checkpoint.sourceDecisionDigest !== policyDigest) projection.state = 'stale';
+        if (checkpoint && checkpoint.sourceDecisionDigest !== checkpointSourceDecisionDigest(checkpoint, decisions)) projection.state = 'stale';
       }
-      return { events, attendees, participations, checkpoints, plans, presenter, sourceDecisionDigest: policyDigest, projections, metrics: projectCanonicalScope(projections) };
+      return { events, attendees, participations, checkpoints, plans, presenter, sourceDecisionDigest: policyDigest, sourceDecisions: decisions, projections, metrics: projectCanonicalScope(projections) };
     }, { readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' }, readPreference: 'primary' });
   } finally { await session.endSession(); }
 }
@@ -94,7 +94,7 @@ export function rescopeCanonicalSnapshot(snapshot: CanonicalScopeSnapshot, prese
     projectCanonicalEvent(event, snapshot.participations.filter(p => p.eventId.equals(event._id!)), checkpoints.get(String(event._id)) ?? null, snapshot.attendees, presenter));
   for (const projection of projections) {
     const checkpoint = checkpoints.get(projection.eventId);
-    if (checkpoint && checkpoint.sourceDecisionDigest !== snapshot.sourceDecisionDigest) projection.state = 'stale';
+    if (checkpoint && checkpoint.sourceDecisionDigest !== checkpointSourceDecisionDigest(checkpoint, snapshot.sourceDecisions)) projection.state = 'stale';
   }
   return { ...snapshot, presenter, projections, metrics: projectCanonicalScope(projections) };
 }
