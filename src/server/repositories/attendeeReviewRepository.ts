@@ -252,6 +252,10 @@ export async function decideAttendeeReview(input: { id: string; revision: number
     if (failed.length) throw new Error('Projection repair incomplete');
     return { ok: true, canonicalId: canonicalId?.toHexString(), projections: 'complete' as const };
   } catch {
-    return { ok: true, canonicalId: canonicalId?.toHexString(), projections: 'failed' as const, error: 'Decision saved; event/plan repair is incomplete or needs another bounded batch. Retry this same confirmation to continue; no background repair is queued.' };
+    const record = await db.collection<IAttendeeReview>(REVIEWS).findOne({ _id: new ObjectId(input.id) }, { projection: { pendingProjectionEventIds: 1 } });
+    const remaining = record?.pendingProjectionEventIds?.length ?? eventIds.length;
+    return { ok: true, canonicalId: canonicalId?.toHexString(), projections: 'failed' as const,
+      remainingRepairs: remaining, repairProgress: Math.max(0, eventIds.length - remaining),
+      error: 'Profiles merged; some event updates are still pending. Retry update to continue without merging again.' };
   }
 }

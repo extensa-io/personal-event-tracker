@@ -40,8 +40,15 @@ export function AttendeeReviews({ rows, total, page, eventId, canEdit, isAdmin }
         pendingDecisions.current.set(item.key, pending);
         setRetryItem(item.key);
       }
-      const result = await request({ operation: 'confirm', id: pending.preview.id, revision: pending.preview.revision, inputDigest: pending.preview.inputDigest, idempotencyKey: pending.idempotencyKey, reason: pending.reason });
-      if (result.projections === 'failed') throw new Error(result.error || 'Decision saved; updates incomplete. Retry to finish.');
+      const confirmation = { operation: 'confirm', id: pending.preview.id, revision: pending.preview.revision, inputDigest: pending.preview.inputDigest, idempotencyKey: pending.idempotencyKey, reason: pending.reason };
+      let result = await request(confirmation);
+      // Continue bounded batches automatically while they make progress. Stop
+      // on a real failure/no progress; keep the identical durable retry intact.
+      for (let batch = 1; batch < 5 && result.projections === 'failed' && result.repairProgress > 0; batch++) {
+        setNotice(`Profiles merged. Updating remaining events (${result.remainingRepairs})…`);
+        result = await request(confirmation);
+      }
+      if (result.projections === 'failed') throw new Error(result.error || 'Profiles merged; some event updates are pending. Retry update to continue.');
       setSaved(previous => ({ ...previous, [item.key]: pending.preview.case.fingerprint }));
       setNotice(pending.preview.action === 'same-person' ? 'Decision saved.' : 'Marked as not a duplicate.');
       pendingDecisions.current.delete(item.key); setRetryItem(undefined);

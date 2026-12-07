@@ -424,6 +424,24 @@ describe('Review API and UI boundaries', () => {
       expect(refreshQueue).toHaveBeenCalledTimes(2);
     } finally { fetchMock.mockRestore(); }
   });
+  it('automatically continues progressing repair batches with the identical confirmation', async () => {
+    const item = await eventCase();
+    const dto = await preview('same-person', item.candidates.slice(0, 2).map(candidate => candidate.id));
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify(dto)))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ projections: 'failed', repairProgress: 5, remainingRepairs: 2 }), { status: 202 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ projections: 'complete' })));
+    try {
+      render(<AttendeeReviews rows={[item]} total={1} page={1} canEdit isAdmin />);
+      fireEvent.click(screen.getAllByRole('checkbox')[0]);
+      fireEvent.click(screen.getAllByRole('checkbox')[1]);
+      fireEvent.click(screen.getByRole('button', { name: 'Same person' }));
+      await screen.findByText('Decision saved.');
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(fetchMock.mock.calls[2][1]!.body).toBe(fetchMock.mock.calls[1][1]!.body);
+      expect(screen.queryByRole('button', { name: 'Retry update' })).toBeNull();
+    } finally { fetchMock.mockRestore(); }
+  });
   it('merges selected profiles on one click and retries the identical saved request after incomplete repair', async () => {
     const item = await eventCase();
     const response = await preview('same-person', item.candidates.slice(0, 2).map(c => c.id));
