@@ -348,6 +348,32 @@ describe('Review API and UI boundaries', () => {
     expect((await post({ operation: 'analysis' }, { origin: 'https://evil.example' })).status).toBe(403);
     expect(await (await getDb()).collection('attendeeIdentityChanges').countDocuments()).toBe(0);
   });
+  it('shows a pair directly with provenance and merges both without checkboxes', async () => {
+    const original = await eventCase();
+    const item = { ...original, candidates: original.candidates.filter(candidate => [String(first), String(second)].includes(candidate.id)) };
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ error: 'Synthetic stop' }), { status: 409 }));
+    try {
+      render(<AttendeeReviews rows={[item]} total={1} page={1} canEdit isAdmin />);
+      expect(screen.queryByRole('checkbox')).toBeNull();
+      expect(screen.queryByText('Badge record — profiles are listed below')).toBeNull();
+      expect(screen.queryByText('Not on event attendee list')).toBeNull();
+      expect(screen.getByText('Event attendee list', { exact: true })).toBeTruthy();
+      expect(screen.getByText('Badge record', { exact: true })).toBeTruthy();
+      expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(2);
+      const button = screen.getByRole('button', { name: 'Same person' });
+      expect((button as HTMLButtonElement).disabled).toBe(false);
+      fireEvent.click(button);
+      await screen.findByText('Synthetic stop');
+      expect(JSON.parse(fetchMock.mock.calls[0][1]!.body as string).selectedAttendeeIds).toEqual(item.candidates.map(candidate => candidate.id));
+    } finally { fetchMock.mockRestore(); }
+  });
+  it('does not label an off-roster name suggestion as a badge source', async () => {
+    const original = await eventCase();
+    const item = { ...original, candidates: original.candidates.filter(candidate => [String(first), String(third)].includes(candidate.id)) };
+    render(<AttendeeReviews rows={[item]} total={1} page={1} canEdit isAdmin />);
+    expect(screen.queryByText('Badge record', { exact: true })).toBeNull();
+    expect(screen.getByText('Attendee profile', { exact: true })).toBeTruthy();
+  });
   it('does not preselect candidates or show confirmation without preview', async () => {
     const item = await eventCase();
     render(<AttendeeReviews rows={[item]} total={1} page={1} canEdit isAdmin />);
@@ -375,8 +401,27 @@ describe('Review API and UI boundaries', () => {
       const error = await screen.findByText('Synthetic preview response');
       expect(error.closest('article')).toBeTruthy();
       expect(error.closest('[role="alert"]')).toBeTruthy();
-      fireEvent.click(screen.getByRole('button', { name: 'Reload matches' }));
+      fireEvent.click(screen.getAllByRole('button', { name: 'Reload matches' })[0]);
       expect(refreshQueue).toHaveBeenCalledTimes(1);
+    } finally { fetchMock.mockRestore(); }
+  });
+  it.each(['preview', 'confirm'])('automatically reloads stale %s evidence without applying a changed decision or trapping retries', async stage => {
+    const item = await eventCase();
+    const dto = await preview('not-duplicate', []);
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+    if (stage === 'confirm') fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(dto)));
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ code: 'STALE', error: 'Review evidence changed; reload the queue' }), { status: 409 }));
+    try {
+      render(<AttendeeReviews rows={[item]} total={1} page={1} canEdit isAdmin />);
+      fireEvent.click(screen.getByRole('button', { name: 'Not a duplicate' }));
+      await screen.findByText(/Reloading them now/);
+      expect(refreshQueue).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('button', { name: 'Retry update' })).toBeNull();
+      expect(screen.getAllByRole('checkbox').every(input => !input.matches(':disabled'))).toBe(true);
+      expect(fetchMock).toHaveBeenCalledTimes(stage === 'confirm' ? 2 : 1);
+      expect(screen.getByRole('article')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Reload matches' }));
+      expect(refreshQueue).toHaveBeenCalledTimes(2);
     } finally { fetchMock.mockRestore(); }
   });
   it('merges selected profiles on one click and retries the identical saved request after incomplete repair', async () => {

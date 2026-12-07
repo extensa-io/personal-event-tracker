@@ -15,7 +15,7 @@ import { previewReviewBatch, confirmReviewBatch } from '@/lib/attendees/reviewBa
 
 function errorResponse(error: unknown) {
   if (error instanceof AnalysisJobError) return NextResponse.json({ error: error.message }, { status: error.code === 'INVALID' ? 400 : error.code === 'RATE_LIMIT' ? 429 : error.code === 'STALE' ? 409 : 503 });
-  if (error instanceof IdentityReconciliationError) return NextResponse.json({ error: error.message }, { status: error.code === 'INVALID' ? 400 : error.code === 'NOT_FOUND' ? 404 : 409 });
+  if (error instanceof IdentityReconciliationError) return NextResponse.json({ error: error.message, code: error.code }, { status: error.code === 'INVALID' ? 400 : error.code === 'NOT_FOUND' ? 404 : 409 });
   return NextResponse.json({ error: 'Review could not be processed. No provider or private diagnostics are exposed.' }, { status: 500 });
 }
 export async function GET(request: NextRequest) {

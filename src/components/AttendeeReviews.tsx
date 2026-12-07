@@ -4,6 +4,10 @@ import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { ReviewCase, ReviewPreviewDTO } from '@/server/models/attendeeReview';
 
+class ReviewRequestError extends Error {
+  constructor(message: string, readonly code?: string) { super(message); }
+}
+
 export function AttendeeReviews({ rows, total, page, eventId, canEdit, isAdmin }: { rows: ReviewCase[]; total: number; page: number; eventId?: string; canEdit: boolean; isAdmin: boolean }) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
@@ -30,7 +34,7 @@ export function AttendeeReviews({ rows, total, page, eventId, canEdit, isAdmin }
     try {
       let pending = pendingDecisions.current.get(item.key);
       if (!pending) {
-        const result: ReviewPreviewDTO = await request({ operation: 'preview', key: item.key, fingerprint: item.fingerprint, action, selectedAttendeeIds: action === 'same-person' ? selected[item.key] ?? [] : [] });
+        const result: ReviewPreviewDTO = await request({ operation: 'preview', key: item.key, fingerprint: item.fingerprint, action, selectedAttendeeIds: action === 'same-person' ? item.candidates.length === 2 ? item.candidates.map(candidate => candidate.id) : selected[item.key] ?? [] : [] });
         if (result.impact.blockers.length) throw new Error(result.impact.blockers.join('; '));
         pending = { preview: result, idempotencyKey: crypto.randomUUID(), reason: action === 'same-person' ? 'User confirmed: Same person' : 'User marked this review item as not a duplicate' };
         pendingDecisions.current.set(item.key, pending);
@@ -46,7 +50,17 @@ export function AttendeeReviews({ rows, total, page, eventId, canEdit, isAdmin }
       // Refresh an event queue only when this was its last visible item so the
       // server can navigate back to the event. Global queues stay interactive.
       if (pending.preview.action === 'same-person' || eventId && remainingTotal <= 1) refreshQueue();
-    } catch (error) { setNotice(error instanceof Error ? error.message : 'Unable to save. Please retry.'); }
+    } catch (error) {
+      if (error instanceof ReviewRequestError && error.code === 'STALE') {
+        // A rejected stale confirmation did not apply this decision. Do not
+        // keep retrying its obsolete preview or auto-approve changed evidence.
+        pendingDecisions.current.delete(item.key);
+        setRetryItem(undefined);
+        setActiveKey(undefined);
+        setNotice('Matches changed after an update. Reloading them now; check the updated records before choosing again.');
+        refreshQueue();
+      } else setNotice(error instanceof Error ? error.message : 'Unable to save. Please retry.');
+    }
     finally { setBusy(false); inFlight.current = false; }
   }
   async function request(body: object) {
@@ -55,7 +69,7 @@ export function AttendeeReviews({ rows, total, page, eventId, canEdit, isAdmin }
     try {
       const response = await fetch('/api/attendees/reviews', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: controller.signal });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? 'Unable to save. Please try again.');
+      if (!response.ok) throw new ReviewRequestError(result.error ?? 'Unable to save. Please try again.', result.code);
       return result;
     } catch (error) {
       if (controller.signal.aborted) throw new Error('The request timed out. Its save status is unknown. Retry this update or reload matches before deciding again.');
@@ -68,32 +82,43 @@ export function AttendeeReviews({ rows, total, page, eventId, canEdit, isAdmin }
     <header>
       <Link href={eventId ? `/events/${eventId}` : '/attendees'} className="text-sm text-mongodb-forest underline">← {eventId ? 'Back to event' : 'Attendees'}</Link>
       <h1 className="mt-4 text-2xl font-bold">Are these the same person?</h1>
-      <p className="mt-2 text-mongodb-slate">{remainingTotal} matches to review. Compare the names and emails, select the records, then choose your answer.</p>
+      <p className="mt-2 text-mongodb-slate">{remainingTotal} matches to review. Compare the profiles, then choose your answer. For groups larger than two, select the profiles to merge.</p>
       {!isAdmin && canEdit && <p className="mt-2 text-sm text-mongodb-slate">An administrator is needed to merge profiles.</p>}
     </header>
     {refreshing && <p role="status">Updating remaining matches…</p>}
     {notice && (!activeKey || saved[activeKey]) && <p role="status" className="rounded-lg border bg-white p-3">{notice}</p>}
     {visibleRows.map(item => {
-      const ids = selected[item.key] ?? [];
+      const pair = item.candidates.length === 2;
+      const ids = pair ? item.candidates.map(candidate => candidate.id) : selected[item.key] ?? [];
       return <article key={item.key} className="rounded-xl border border-gray-200 bg-white p-5 sm:p-6 shadow-sm space-y-4">
-        <div className="rounded-lg bg-mongodb-mint/20 p-4">
-          <p className="text-xs text-mongodb-slate mb-1">{item.eventId ? 'Badge record — profiles are listed below' : 'Review item'}</p>
-          <h2 className="text-lg font-semibold">{item.name || 'Unnamed badge record'}</h2>
-          <p className="break-all text-sm mt-1">{item.emails.join(', ') || 'No email recorded'}</p>
-          {!!item.badges.length && <p className="mt-2 text-sm text-mongodb-slate">{item.badges.join(' · ')}</p>}
-          {item.eventId && <Link href={`/events/${item.eventId}`} className="inline-block mt-2 text-sm text-mongodb-forest underline">{item.eventName}</Link>}
-        </div>
+        {item.eventId && <Link href={`/events/${item.eventId}`} prefetch={false} className="text-sm text-mongodb-forest underline">{item.eventName}</Link>}
         <fieldset disabled={busy || !canEdit || retryItem === item.key}>
           <legend className="sr-only">Possible duplicate profiles for {item.name}</legend>
           <div className="grid sm:grid-cols-2 gap-3">
-            {item.candidates.map(candidate => <label key={candidate.id} className={`flex items-start gap-3 rounded-lg border p-4 cursor-pointer ${ids.includes(candidate.id) ? 'border-mongodb-forest bg-mongodb-green/10' : 'border-gray-200'}`}>
-              <input type="checkbox" className="mt-1" aria-label={`Select ${candidate.name} ${candidate.emails[0] ?? candidate.id}`} checked={ids.includes(candidate.id)} onChange={event => setSelected(previous => ({ ...previous, [item.key]: event.target.checked ? [...(previous[item.key] ?? []), candidate.id] : (previous[item.key] ?? []).filter(id => id !== candidate.id) }))} />
-              <span className="min-w-0"><Link href={`/attendees/${candidate.id}`} className="font-semibold underline">{candidate.name}</Link><span className="block break-all text-sm mt-1">{candidate.emails.join(', ') || 'No email recorded'}</span>{candidate.company && <span className="block text-sm text-mongodb-slate mt-1">{candidate.company}</span>}{item.eventId && <span className="block text-xs text-mongodb-slate mt-2">{candidate.onRoster ? 'On event attendee list' : 'Not on event attendee list'}</span>}</span>
-            </label>)}
+            {item.candidates.map(candidate => {
+              // Off-roster alone does not establish badge provenance. Only
+              // label a badge record when its observed email belongs here.
+              const badgeRecord = candidate.emails.some(email => item.emails.includes(email));
+              const provenance = [
+                ...(candidate.onRoster ? ['Event attendee list'] : []),
+                ...(badgeRecord ? ['Badge record'] : []),
+              ];
+              const Wrapper = pair ? 'div' : 'label';
+              return <Wrapper key={candidate.id} className={`flex items-start gap-3 rounded-lg border p-4 ${!pair ? 'cursor-pointer' : ''} ${!pair && ids.includes(candidate.id) ? 'border-mongodb-forest bg-mongodb-green/10' : 'border-gray-200'}`}>
+                {!pair && <input type="checkbox" className="mt-1" aria-label={`Select ${candidate.name} ${candidate.emails[0] ?? candidate.id}`} checked={ids.includes(candidate.id)} onChange={event => setSelected(previous => ({ ...previous, [item.key]: event.target.checked ? [...(previous[item.key] ?? []), candidate.id] : (previous[item.key] ?? []).filter(id => id !== candidate.id) }))} />}
+                <div className="min-w-0">
+                  <h2 className="font-semibold"><Link href={`/attendees/${candidate.id}`} prefetch={false} className="underline">{candidate.name}</Link></h2>
+                  <p className="break-all text-sm mt-1">{candidate.emails.join(', ') || 'No email recorded'}</p>
+                  {candidate.company && <p className="text-sm text-mongodb-slate mt-1">{candidate.company}</p>}
+                  <div className="flex flex-wrap gap-2 mt-2">{(provenance.length ? provenance : ['Attendee profile']).map(label => <span key={label} className="rounded-full bg-mongodb-mint/30 px-2 py-1 text-xs text-mongodb-forest">{label}</span>)}</div>
+                  {badgeRecord && !!item.badges.length && <p className="mt-2 text-sm text-mongodb-slate">{item.badges.join(' · ')}</p>}
+                </div>
+              </Wrapper>;
+            })}
           </div>
           {!item.candidates.length && <p className="text-sm text-mongodb-slate">No matching profiles found.</p>}
         </fieldset>
-        {isAdmin && canEdit && item.candidates.length >= 2 && <p className="text-sm text-mongodb-slate">Select at least two profiles. Same person merges them immediately.</p>}
+        {isAdmin && canEdit && item.candidates.length > 2 && <p className="text-sm text-mongodb-slate">Select at least two profiles. Same person merges them immediately.</p>}
         {item.candidateLimitReached && <p className="text-sm text-mongodb-slate">More possible matches exist. Open a profile to check before deciding.</p>}
         {activeKey === item.key && busy && <p role="status" className="rounded-lg bg-mongodb-mint/20 p-3">Saving…</p>}
         {activeKey === item.key && notice && <div role="alert" className="rounded-lg border border-orange-300 bg-orange-50 p-3">
@@ -111,6 +136,6 @@ export function AttendeeReviews({ rows, total, page, eventId, canEdit, isAdmin }
       </article>;
     })}
     {!visibleRows.length && <p role="status" className="rounded-lg bg-white p-5">{eventId ? 'Checking remaining matches…' : 'No more matches on this page.'}</p>}
-    <nav aria-label="Review pages" className="flex gap-4 text-sm text-mongodb-forest">{page > 1 && <Link href={href(page - 1)}>Previous</Link>}{page * 25 < total && <Link href={href(page + 1)}>Next</Link>}<Link href={href(page)}>Reload matches</Link></nav>
+    <nav aria-label="Review pages" className="flex gap-4 text-sm text-mongodb-forest">{page > 1 && <Link href={href(page - 1)}>Previous</Link>}{page * 25 < total && <Link href={href(page + 1)}>Next</Link>}<button type="button" disabled={busy} onClick={refreshQueue} className="underline">Reload matches</button></nav>
   </section>;
 }
