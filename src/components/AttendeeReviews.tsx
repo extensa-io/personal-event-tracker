@@ -8,8 +8,8 @@ export function AttendeeReviews({ rows, total, page, eventId, canEdit, isAdmin }
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
   const [selected, setSelected] = useState<Record<string, string[]>>({});
-  // A merge rewrites event references/revisions, invalidating other visible
-  // cases. Refresh their server-owned fingerprints before another decision.
+  // Refresh after merges to update changed fingerprints. Refreshing must not
+  // lock the page: the server still rejects stale previews before any writes.
   const refreshQueue = () => {
     setSelected({});
     startRefresh(() => router.refresh());
@@ -41,15 +41,26 @@ export function AttendeeReviews({ rows, total, page, eventId, canEdit, isAdmin }
       setSaved(previous => ({ ...previous, [item.key]: pending.preview.case.fingerprint }));
       setNotice(pending.preview.action === 'same-person' ? 'Decision saved.' : 'Marked as not a duplicate.');
       pendingDecisions.current.delete(item.key); setRetryItem(undefined);
-      setSelected({}); refreshQueue();
+      setSelected({});
+      // Dismissal changes only this item, not other profiles/fingerprints.
+      // Refresh an event queue only when this was its last visible item so the
+      // server can navigate back to the event. Global queues stay interactive.
+      if (pending.preview.action === 'same-person' || eventId && remainingTotal <= 1) refreshQueue();
     } catch (error) { setNotice(error instanceof Error ? error.message : 'Unable to save. Please retry.'); }
     finally { setBusy(false); inFlight.current = false; }
   }
   async function request(body: object) {
-    const response = await fetch('/api/attendees/reviews', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error ?? 'Unable to save. Please try again.');
-    return result;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30000);
+    try {
+      const response = await fetch('/api/attendees/reviews', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: controller.signal });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? 'Unable to save. Please try again.');
+      return result;
+    } catch (error) {
+      if (controller.signal.aborted) throw new Error('The request timed out. Its save status is unknown. Retry this update or reload matches before deciding again.');
+      throw error;
+    } finally { clearTimeout(timeout); }
   }
   const href = (number: number) => `/attendees/reviews?${new URLSearchParams({ page: String(number), ...(eventId ? { eventId } : {}) })}`;
   const buttonClass = 'rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50 disabled:opacity-40';
@@ -72,7 +83,7 @@ export function AttendeeReviews({ rows, total, page, eventId, canEdit, isAdmin }
           {!!item.badges.length && <p className="mt-2 text-sm text-mongodb-slate">{item.badges.join(' · ')}</p>}
           {item.eventId && <Link href={`/events/${item.eventId}`} className="inline-block mt-2 text-sm text-mongodb-forest underline">{item.eventName}</Link>}
         </div>
-        <fieldset disabled={busy || refreshing || !canEdit || retryItem === item.key}>
+        <fieldset disabled={busy || !canEdit || retryItem === item.key}>
           <legend className="sr-only">Possible duplicate profiles for {item.name}</legend>
           <div className="grid sm:grid-cols-2 gap-3">
             {item.candidates.map(candidate => <label key={candidate.id} className={`flex items-start gap-3 rounded-lg border p-4 cursor-pointer ${ids.includes(candidate.id) ? 'border-mongodb-forest bg-mongodb-green/10' : 'border-gray-200'}`}>
@@ -87,14 +98,14 @@ export function AttendeeReviews({ rows, total, page, eventId, canEdit, isAdmin }
         {activeKey === item.key && busy && <p role="status" className="rounded-lg bg-mongodb-mint/20 p-3">Saving…</p>}
         {activeKey === item.key && notice && <div role="alert" className="rounded-lg border border-orange-300 bg-orange-50 p-3">
           <p>{notice}</p>
-          {!retryItem && <button disabled={busy || refreshing} onClick={refreshQueue} className="mt-2 underline">Reload matches</button>}
+          {!retryItem && <button disabled={busy} onClick={refreshQueue} className="mt-2 underline">Reload matches</button>}
         </div>}
         {canEdit && <div className="flex flex-wrap gap-2">
-          {retryItem === item.key ? <button disabled={busy || refreshing} onClick={() => decide(item, 'same-person')} className={buttonClass}>Retry update</button> : <>
+          {retryItem === item.key ? <button disabled={busy} onClick={() => decide(item, 'same-person')} className={buttonClass}>Retry update</button> : <>
           {isAdmin && item.candidates.length >= 2 && <>
-            <button disabled={busy || refreshing || ids.length < 2} onClick={() => decide(item, 'same-person')} className={`${buttonClass} bg-mongodb-green/20`}>Same person</button>
+            <button disabled={busy || ids.length < 2} onClick={() => decide(item, 'same-person')} className={`${buttonClass} bg-mongodb-green/20`}>Same person</button>
           </>}
-          <button disabled={busy || refreshing} onClick={() => decide(item, 'not-duplicate')} className={buttonClass}>Not a duplicate</button>
+          <button disabled={busy} onClick={() => decide(item, 'not-duplicate')} className={buttonClass}>Not a duplicate</button>
           </>}
         </div>}
       </article>;

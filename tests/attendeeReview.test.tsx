@@ -166,6 +166,10 @@ describe('Global review evidence and decisions', () => {
     } });
     expect((await listAttendeeReviews(1, otherId.toHexString(), 'duplicates')).total).toBe(0);
     await db.collection('events').updateOne({ _id: otherId }, { $set: { 'possibleMatches.0.attendeeId': third.toHexString() } });
+    // Changing a legacy fuzzy target is not a new identity conflict.
+    expect((await listAttendeeReviews(1, otherId.toHexString(), 'duplicates')).total).toBe(0);
+    await db.collection('attendees').updateOne({ _id: third }, { $set: { emails: ['other@example.test', 'alex@second.example'] } });
+    // A genuinely competing exact email owner must remain visible.
     expect((await listAttendeeReviews(1, otherId.toHexString(), 'duplicates')).total).toBe(1);
   });
   it('confirms a merge when a survivor-only plan projection is already correct', async () => {
@@ -270,7 +274,7 @@ describe('Global review evidence and decisions', () => {
     // Individual event tags must not build historical-source/global review queues.
     expect((await listAttendeeReviews(1, eventId.toHexString(), 'duplicates')).total).toBe(1);
   });
-  it('indexes only relevant candidates while preserving normalized names, variants and shared-token suggestions', () => {
+  it('requires complete normalized names or variants, not shared-token suggestions', () => {
     const ids = Array.from({ length: 5 }, () => new ObjectId());
     const profiles = [
       { _id: ids[0], name: 'Maria Jose Perez', emails: [], company: '', jobTitle: '' },
@@ -281,8 +285,26 @@ describe('Global review evidence and decisions', () => {
     ];
     const event = { _id: eventId, name: 'Relevant event', unlinkedEarners: [{ name: 'María Jose Pérez', emails: ['unowned@example.test'], badges: ['Badge'] }] };
     const cases = buildReviewCases([event as unknown as import('@/server/models/event').IEvent], profiles, { includeProfileDuplicates: false });
-    expect(cases[0].candidates.map(candidate => candidate.id).sort()).toEqual([ids[0], ids[1], ids[3]].map(String).sort());
-    expect(cases[0].candidates.find(candidate => candidate.id === String(ids[1]))!.evidence).toContain('At least two shared name tokens — not proof of identity');
+    expect(cases[0].candidates.map(candidate => candidate.id).sort()).toEqual([ids[0], ids[3]].map(String).sort());
+  });
+  it.each([
+    ['Carlos Rivera', 'Carlos Vasquez'],
+    ['Rafael Degante Lopez', 'Rafael Hurtado Lopez'],
+    ['Juan Ramon Robledo Aguilar', 'Juan Alberto Felix Aguilar'],
+    ['Juan Ramon Robledo Aguilar', 'Juan Armando Aguilar Avila'],
+  ])('rejects legacy fuzzy suggestions between %s and %s', (observed, unrelated) => {
+    const owner = new ObjectId(), target = new ObjectId();
+    const profiles = [
+      { _id: owner, name: observed, emails: ['earner@example.test'], company: '', jobTitle: '' },
+      { _id: target, name: unrelated, emails: ['roster@other.test'], company: '', jobTitle: '' },
+    ];
+    const event = { _id: eventId, name: 'Strict suggestions', eventAttendees: [{ attendeeId: target }],
+      possibleMatches: [{ attendeeId: String(target), badgedUserName: observed, badgedUserEmails: ['earner@example.test'], badges: ['Badge'] }],
+      badgeDuplicateReviewGroups: [{ attendeeId: String(target), earners: [{ name: observed, emails: ['earner@example.test'], badges: ['Badge'] }] }],
+    };
+    const cases = buildReviewCases([event as unknown as import('@/server/models/event').IEvent], profiles, { includeProfileDuplicates: false });
+    expect(cases).toHaveLength(1);
+    expect(cases[0].candidates.map(candidate => candidate.id)).toEqual([String(owner)]);
   });
   it('caps suggestions without dropping any explicit competing owner', async () => {
     const db = await getDb();
@@ -402,6 +424,22 @@ describe('Review API and UI boundaries', () => {
       expect(screen.queryByRole('button', { name: 'Confirm this decision' })).toBeNull();
       expect(JSON.parse(fetchMock.mock.calls[0][1]!.body as string)).toMatchObject({ action: 'not-duplicate', selectedAttendeeIds: [], key: item.key });
       expect(JSON.parse(fetchMock.mock.calls[1][1]!.body as string).operation).toBe('confirm');
+    } finally { fetchMock.mockRestore(); }
+  });
+  it('keeps other decisions enabled after dismissal without refreshing the global queue', async () => {
+    const item = await eventCase();
+    const dto = await preview('not-duplicate', []);
+    const another = { ...item, key: 'other-case', fingerprint: 'other-fingerprint' };
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify(dto)))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ projections: 'complete' })));
+    try {
+      render(<AttendeeReviews rows={[item, another]} total={2} page={1} canEdit isAdmin />);
+      fireEvent.click(screen.getAllByRole('button', { name: 'Not a duplicate' })[0]);
+      await screen.findByText('Marked as not a duplicate.');
+      expect(refreshQueue).not.toHaveBeenCalled();
+      expect((screen.getByRole('button', { name: 'Not a duplicate' }) as HTMLButtonElement).disabled).toBe(false);
+      expect(screen.getAllByRole('checkbox').every(input => !input.matches(':disabled'))).toBe(true);
     } finally { fetchMock.mockRestore(); }
   });
   it('uses refreshed totals without double subtraction and displays changed evidence for a saved key', async () => {

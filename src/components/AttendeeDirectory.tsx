@@ -32,8 +32,8 @@ export function AttendeeDirectory({ result, rawQuery, parsed, searchNotice, spec
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-mongodb-slate">{searchNotice ? 'Search not executed · ' : ''}{result.total.toLocaleString()} matching {result.total === 1 ? 'person' : 'people'}</p>
         <nav aria-label="Attendee directory sections" className="flex gap-3 text-sm">
-          <Link href="/attendees/reviews" className="text-mongodb-forest underline">Reviews <span className="text-xs text-mongodb-slate">(read-only in this phase)</span></Link>
-          <Link href="/attendees/jobs" className="text-mongodb-forest underline">Jobs <span className="text-xs text-mongodb-slate">(read-only in this phase)</span></Link>
+          <Link href="/attendees/reviews" className="text-mongodb-forest underline">Reviews</Link>
+          <Link href="/attendees/jobs" className="text-mongodb-forest underline">Jobs</Link>
         </nav>
       </div>
       <div className="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm">

@@ -10,10 +10,10 @@ const normalizedName = (name: string) => tokens(name).join(' ');
 
 export function reviewEventObservations(event: IEvent) {
   return [
-    ...(event.badgeEmailConflicts ?? []).map(row => ({ ...row, kind: 'ownership-conflict' as const, explicit: [row.attendeeId, ...row.conflicts.map(conflict => conflict.ownedBy)] })),
-    ...(event.possibleMatches ?? []).map(row => ({ name: row.badgedUserName, emails: row.badgedUserEmails, badges: row.badges, kind: 'uncertain-identity' as const, explicit: [row.attendeeId] })),
+    ...(event.badgeEmailConflicts ?? []).map(row => ({ ...row, kind: 'ownership-conflict' as const, explicit: row.conflicts.map(conflict => conflict.ownedBy) })),
+    ...(event.possibleMatches ?? []).map(row => ({ name: row.badgedUserName, emails: row.badgedUserEmails, badges: row.badges, kind: 'uncertain-identity' as const, explicit: [] as string[] })),
     ...(event.unlinkedEarners ?? []).map(row => ({ ...row, kind: 'uncertain-identity' as const, explicit: [] as string[] })),
-    ...(event.badgeDuplicateReviewGroups ?? []).flatMap(group => group.earners.map(earner => ({ ...earner, kind: 'ownership-conflict' as const, explicit: [group.attendeeId, ...(earner.assignedAttendeeId ? [earner.assignedAttendeeId] : [])] }))),
+    ...(event.badgeDuplicateReviewGroups ?? []).flatMap(group => group.earners.map(earner => ({ ...earner, kind: 'ownership-conflict' as const, explicit: [] as string[] }))),
   ];
 }
 
@@ -25,10 +25,10 @@ export function buildReviewCases(events: IEvent[], profiles: IAttendee[], option
   // Normalize profile names once, not once per badge observation × profile.
   const profileNames = new Map(active.map(profile => [profile._id!.toHexString(), {
     normalized: new Set([profile.name, ...(profile.nameVariants ?? [])].map(normalizedName)),
-    tokens: tokens(profile.name), emails: reviewEmails(profile.emails),
+    emails: reviewEmails(profile.emails),
   }]));
   // Candidate indexes avoid an all-profile scan for every event observation.
-  const byEmail = new Map<string, Set<string>>(), byName = new Map<string, Set<string>>(), byToken = new Map<string, Set<string>>();
+  const byEmail = new Map<string, Set<string>>(), byName = new Map<string, Set<string>>();
   const index = (map: Map<string, Set<string>>, key: string, id: string) => {
     if (!key) return;
     if (!map.has(key)) map.set(key, new Set());
@@ -37,7 +37,6 @@ export function buildReviewCases(events: IEvent[], profiles: IAttendee[], option
   for (const [id, names] of profileNames) {
     for (const email of names.emails) index(byEmail, email, id);
     for (const name of names.normalized) index(byName, name, id);
-    for (const token of names.tokens) index(byToken, token, id);
   }
   for (const event of events) {
     const eventId = event._id!.toHexString();
@@ -54,13 +53,9 @@ export function buildReviewCases(events: IEvent[], profiles: IAttendee[], option
         .map(candidate => candidate.id) ?? [])]);
       const ranked: { profile: IAttendee; evidence: string[]; rank: number }[] = [];
       const observedName = normalizedName(row.name);
-      const observedTokens = new Set(tokens(row.name));
       const candidateIds = new Set(explicit);
       for (const email of emails) for (const id of byEmail.get(email) ?? []) candidateIds.add(id);
-      for (const id of byName.get(observedName) ?? []) candidateIds.add(id);
-      const sharedTokens = new Map<string, number>();
-      for (const token of observedTokens) for (const id of byToken.get(token) ?? []) sharedTokens.set(id, (sharedTokens.get(id) ?? 0) + 1);
-      for (const [id, count] of sharedTokens) if (count >= 2) candidateIds.add(id);
+      if (tokens(row.name).length >= 2) for (const id of byName.get(observedName) ?? []) candidateIds.add(id);
       for (const id of candidateIds) {
         const profile = byId.get(id);
         if (!profile) continue;
@@ -69,11 +64,11 @@ export function buildReviewCases(events: IEvent[], profiles: IAttendee[], option
         const names = profileNames.get(id)!;
         if (names.emails.some(email => emails.includes(email))) evidence.push('Exact observed email owner (identity evidence, not attendance)');
         const exactName = !!observedName && names.normalized.has(observedName);
-        const shared = new Set(names.tokens.filter(token => observedTokens.has(token))).size;
-        if (exactName) evidence.push('Exact normalized name — not proof of identity');
-        else if (shared >= 2) evidence.push('At least two shared name tokens — not proof of identity');
+        // A full name is a suggestion only; shared first names or surname
+        // fragments and legacy fuzzy roster targets are not identity evidence.
+        if (exactName && tokens(row.name).length >= 2) evidence.push('Exact normalized name — not proof of identity');
         if (!evidence.length) continue;
-        ranked.push({ profile, evidence, rank: (explicit.has(id) ? 100 : 0) + (evidence.some(item => item.startsWith('Exact observed')) ? 90 : 0) + (exactName ? 20 : shared) });
+        ranked.push({ profile, evidence, rank: (explicit.has(id) ? 100 : 0) + (evidence.some(item => item.startsWith('Exact observed')) ? 90 : 0) + (exactName ? 20 : 0) });
       }
       ranked.sort((a, b) => b.rank - a.rank || a.profile._id!.toHexString().localeCompare(b.profile._id!.toHexString()));
       // Explicit competing owners are never dropped by the suggestion cap.
