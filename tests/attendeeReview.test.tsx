@@ -37,7 +37,10 @@ async function preview(action: Parameters<typeof previewAttendeeReview>[2], ids:
 async function confirm(item: Awaited<ReturnType<typeof preview>>, key = 'synthetic-confirm') {
   return decideAttendeeReview({ id: item.id, revision: item.revision, inputDigest: item.inputDigest, actorId: actor, reason: 'Reviewed synthetic evidence', idempotencyKey: key });
 }
-beforeEach(async () => { cleanup(); refreshQueue.mockClear(); vi.mocked(auth).mockResolvedValue(null as never); await setup(); });
+beforeEach(async () => {
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+  HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
+  cleanup(); refreshQueue.mockClear(); vi.mocked(auth).mockResolvedValue(null as never); await setup(); });
 
 describe('Global review evidence and decisions', () => {
   it('skips global profiles and decisions for a single event with no review observations', async () => {
@@ -362,6 +365,23 @@ describe('Review API and UI boundaries', () => {
     expect((await post({ operation: 'analysis' }, { origin: 'https://evil.example' })).status).toBe(403);
     expect(await (await getDb()).collection('attendeeIdentityChanges').countDocuments()).toBe(0);
   });
+  it('uses one local modal for errors, closes with Escape and restores focus', async () => {
+    const item = await eventCase();
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ error: 'Synthetic modal failure' }), { status: 409 }));
+    try {
+      render(<AttendeeReviews rows={[item]} total={1} page={1} canEdit isAdmin />);
+      const trigger = screen.getByRole('button', { name: 'Not a duplicate' });
+      trigger.focus(); fireEvent.click(trigger);
+      const error = await screen.findByText('Synthetic modal failure');
+      expect(error.closest('dialog')).toBeTruthy();
+      expect(screen.queryByText('Updating remaining matches…')).toBeNull();
+      expect(document.body.style.overflow).toBe('hidden');
+      fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+      expect(document.body.style.overflow).not.toBe('hidden');
+    } finally { fetchMock.mockRestore(); }
+  });
   it('shows a pair directly with provenance and merges both without checkboxes', async () => {
     const original = await eventCase();
     const item = { ...original, candidates: original.candidates.filter(candidate => [String(first), String(second)].includes(candidate.id)) };
@@ -413,7 +433,7 @@ describe('Review API and UI boundaries', () => {
       expect(body.action).toBe('same-person');
       expect(body.selectedAttendeeIds).toEqual(item.candidates.slice(0, 2).map(c => c.id));
       const error = await screen.findByText('Synthetic preview response');
-      expect(error.closest('article')).toBeTruthy();
+      expect(error.closest('dialog')).toBeTruthy();
       expect(error.closest('[role="alert"]')).toBeTruthy();
       fireEvent.click(screen.getAllByRole('button', { name: 'Reload matches' })[0]);
       expect(refreshQueue).toHaveBeenCalledTimes(1);
@@ -468,11 +488,11 @@ describe('Review API and UI boundaries', () => {
       fireEvent.click(screen.getAllByRole('checkbox')[0]);
       fireEvent.click(screen.getAllByRole('checkbox')[1]);
       fireEvent.click(screen.getByRole('button', { name: 'Same person' }));
-      expect(screen.getByRole('status').textContent).toBe('Saving…');
+      expect(screen.getByRole('dialog').textContent).toContain('Saving your decision…');
       await screen.findByText('Repair incomplete');
       expect(screen.queryByRole('region', { name: 'Decision impact preview' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Confirm this decision' })).toBeNull();
-      expect(screen.getAllByRole('checkbox').every(input => input.matches(':disabled'))).toBe(true);
+      expect(screen.getAllByRole('checkbox', { hidden: true }).every(input => input.matches(':disabled'))).toBe(true);
       const body = JSON.parse(fetchMock.mock.calls[1][1]!.body as string);
       expect(body.operation).toBe('confirm');
       expect(body.reason).toBe('User confirmed: Same person');

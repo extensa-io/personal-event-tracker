@@ -1,8 +1,48 @@
 'use client';
 import Link from 'next/link';
-import { useRef, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { ReviewCase, ReviewPreviewDTO } from '@/server/models/attendeeReview';
+
+// Deliberately local to duplicate reviews; no app-wide modal behavior.
+function ReviewProgressModal({ open, working, error, message, onClose, onRetry, onReload }: {
+  open: boolean; working: boolean; error: boolean; message: string;
+  onClose: () => void; onRetry?: () => void; onReload: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    if (open) {
+      const previous = document.activeElement as HTMLElement | null;
+      element.showModal();
+      const overflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      return () => {
+        element.close(); document.body.style.overflow = overflow;
+        if (previous?.isConnected) previous.focus();
+        else document.querySelector<HTMLElement>('button:not(:disabled)')?.focus();
+      };
+    }
+  }, [open]);
+  return <dialog ref={dialog} aria-labelledby="review-progress-title" aria-describedby="review-progress-message"
+    onCancel={event => { event.preventDefault(); if (!working) onClose(); }}
+    className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-gray-200 bg-white p-6 text-mongodb-evergreen shadow-2xl backdrop:bg-mongodb-evergreen/60 backdrop:backdrop-blur-sm">
+    <div className="flex items-center gap-3 mb-4">
+      {working ? <span aria-hidden="true" className="h-6 w-6 shrink-0 animate-spin rounded-full border-2 border-mongodb-green/30 border-t-mongodb-forest" /> :
+        <span aria-hidden="true" className={`flex h-8 w-8 items-center justify-center rounded-full ${error ? 'bg-orange-100 text-orange-800' : 'bg-mongodb-mint text-mongodb-forest'}`}>{error ? '!' : '✓'}</span>}
+      <h2 id="review-progress-title" className="text-lg font-semibold">{error ? 'Update needs attention' : working ? 'Updating review' : 'Done'}</h2>
+    </div>
+    <p id="review-progress-message" role={error ? 'alert' : 'status'} aria-live="polite" className="text-sm leading-6 text-mongodb-slate">{message}</p>
+    <div className="mt-6 flex flex-wrap justify-end gap-2">
+      {error && !working && <>
+        <button type="button" onClick={onReload} className="rounded-lg border px-4 py-2 text-sm">Reload matches</button>
+        {onRetry && <button type="button" onClick={onRetry} className="rounded-lg bg-mongodb-green px-4 py-2 text-sm font-medium">Retry update</button>}
+      </>}
+      <button type="button" onClick={onClose} className="rounded-lg border px-4 py-2 text-sm">{working ? 'Hide progress' : 'Close'}</button>
+    </div>
+  </dialog>;
+}
 
 class ReviewRequestError extends Error {
   constructor(message: string, readonly code?: string) { super(message); }
@@ -11,11 +51,14 @@ class ReviewRequestError extends Error {
 export function AttendeeReviews({ rows, total, page, eventId, canEdit, isAdmin }: { rows: ReviewCase[]; total: number; page: number; eventId?: string; canEdit: boolean; isAdmin: boolean }) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalError, setModalError] = useState(false);
   const [selected, setSelected] = useState<Record<string, string[]>>({});
   // Refresh after merges to update changed fingerprints. Refreshing must not
   // lock the page: the server still rejects stale previews before any writes.
   const refreshQueue = () => {
     setSelected({});
+    setModalOpen(true);
     startRefresh(() => router.refresh());
   };
   const [busy, setBusy] = useState(false);
@@ -27,10 +70,12 @@ export function AttendeeReviews({ rows, total, page, eventId, canEdit, isAdmin }
   const [activeKey, setActiveKey] = useState<string>();
   const pendingDecisions = useRef(new Map<string, { preview: ReviewPreviewDTO; idempotencyKey: string; reason: string }>());
   const inFlight = useRef(false);
+  const lastAction = useRef<'same-person' | 'not-duplicate'>('same-person');
   async function decide(item: ReviewCase, action: 'same-person' | 'not-duplicate') {
     if (inFlight.current) return;
     inFlight.current = true;
-    setActiveKey(item.key); setBusy(true); setNotice('');
+    lastAction.current = action;
+    setActiveKey(item.key); setBusy(true); setNotice(''); setModalError(false); setModalOpen(true);
     try {
       let pending = pendingDecisions.current.get(item.key);
       if (!pending) {
@@ -66,7 +111,10 @@ export function AttendeeReviews({ rows, total, page, eventId, canEdit, isAdmin }
         setActiveKey(undefined);
         setNotice('Matches changed after an update. Reloading them now; check the updated records before choosing again.');
         refreshQueue();
-      } else setNotice(error instanceof Error ? error.message : 'Unable to save. Please retry.');
+      } else {
+        setModalError(true);
+        setNotice(error instanceof Error ? error.message : 'Unable to save. Please retry.');
+      }
     }
     finally { setBusy(false); inFlight.current = false; }
   }
@@ -83,6 +131,11 @@ export function AttendeeReviews({ rows, total, page, eventId, canEdit, isAdmin }
       throw error;
     } finally { clearTimeout(timeout); }
   }
+  useEffect(() => {
+    if (!modalOpen || busy || refreshing || modalError) return;
+    const timer = setTimeout(() => setModalOpen(false), 900);
+    return () => clearTimeout(timer);
+  }, [modalOpen, busy, refreshing, modalError, notice]);
   const href = (number: number) => `/attendees/reviews?${new URLSearchParams({ page: String(number), ...(eventId ? { eventId } : {}) })}`;
   const buttonClass = 'rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50 disabled:opacity-40';
   return <section className="space-y-6 text-mongodb-evergreen">
@@ -92,8 +145,14 @@ export function AttendeeReviews({ rows, total, page, eventId, canEdit, isAdmin }
       <p className="mt-2 text-mongodb-slate">{remainingTotal} matches to review. Compare the profiles, then choose your answer. For groups larger than two, select the profiles to merge.</p>
       {!isAdmin && canEdit && <p className="mt-2 text-sm text-mongodb-slate">An administrator is needed to merge profiles.</p>}
     </header>
-    {refreshing && <p role="status">Updating remaining matches…</p>}
-    {notice && (!activeKey || saved[activeKey]) && <p role="status" className="rounded-lg border bg-white p-3">{notice}</p>}
+    <ReviewProgressModal open={modalOpen} working={busy || refreshing} error={modalError}
+      message={busy ? notice || 'Saving your decision…' : refreshing ? 'Refreshing review list…' : notice || 'Review list refreshed.'}
+      onClose={() => setModalOpen(false)}
+      onRetry={modalError && activeKey && retryItem ? () => {
+        const item = rows.find(row => row.key === activeKey);
+        if (item) void decide(item, lastAction.current);
+      } : undefined}
+      onReload={() => { setModalError(false); setNotice(''); refreshQueue(); }} />
     {visibleRows.map(item => {
       const pair = item.candidates.length === 2;
       const ids = pair ? item.candidates.map(candidate => candidate.id) : selected[item.key] ?? [];
@@ -127,13 +186,8 @@ export function AttendeeReviews({ rows, total, page, eventId, canEdit, isAdmin }
         </fieldset>
         {isAdmin && canEdit && item.candidates.length > 2 && <p className="text-sm text-mongodb-slate">Select at least two profiles. Same person merges them immediately.</p>}
         {item.candidateLimitReached && <p className="text-sm text-mongodb-slate">More possible matches exist. Open a profile to check before deciding.</p>}
-        {activeKey === item.key && busy && <p role="status" className="rounded-lg bg-mongodb-mint/20 p-3">Saving…</p>}
-        {activeKey === item.key && notice && <div role="alert" className="rounded-lg border border-orange-300 bg-orange-50 p-3">
-          <p>{notice}</p>
-          {!retryItem && <button disabled={busy} onClick={refreshQueue} className="mt-2 underline">Reload matches</button>}
-        </div>}
         {canEdit && <div className="flex flex-wrap gap-2">
-          {retryItem === item.key ? <button disabled={busy} onClick={() => decide(item, 'same-person')} className={buttonClass}>Retry update</button> : <>
+          {retryItem === item.key ? !modalOpen && <button disabled={busy} onClick={() => { setModalOpen(true); setModalError(true); }} className={buttonClass}>Retry update</button> : <>
           {isAdmin && item.candidates.length >= 2 && <>
             <button disabled={busy || ids.length < 2} onClick={() => decide(item, 'same-person')} className={`${buttonClass} bg-mongodb-green/20`}>Same person</button>
           </>}
@@ -142,7 +196,7 @@ export function AttendeeReviews({ rows, total, page, eventId, canEdit, isAdmin }
         </div>}
       </article>;
     })}
-    {!visibleRows.length && <p role="status" className="rounded-lg bg-white p-5">{eventId ? 'Checking remaining matches…' : 'No more matches on this page.'}</p>}
-    <nav aria-label="Review pages" className="flex gap-4 text-sm text-mongodb-forest">{page > 1 && <Link href={href(page - 1)}>Previous</Link>}{page * 25 < total && <Link href={href(page + 1)}>Next</Link>}<button type="button" disabled={busy} onClick={refreshQueue} className="underline">Reload matches</button></nav>
+    {!visibleRows.length && <p role="status" className="rounded-lg bg-white p-5">{eventId ? 'No more matches for this event.' : 'No more matches on this page.'}</p>}
+    <nav aria-label="Review pages" className="flex gap-4 text-sm text-mongodb-forest">{page > 1 && <Link href={href(page - 1)}>Previous</Link>}{page * 25 < total && <Link href={href(page + 1)}>Next</Link>}<button type="button" disabled={busy} onClick={() => { setModalError(false); setNotice(''); refreshQueue(); }} className="underline">Reload matches</button></nav>
   </section>;
 }
