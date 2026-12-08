@@ -28,7 +28,7 @@ function ReviewProgressModal({ open, working, error, message, onClose, onRetry, 
   return <dialog ref={dialog} aria-labelledby="review-progress-title" aria-describedby="review-progress-message"
     onCancel={event => { event.preventDefault(); if (!working) onClose(); }}
     style={{ position: 'fixed', top: '50%', left: '50%', right: 'auto', bottom: 'auto', margin: 0, transform: 'translate(-50%, -50%)' }}
-    className="h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 text-mongodb-evergreen shadow-2xl backdrop:bg-mongodb-evergreen/35 backdrop:backdrop-blur-sm">
+    className="h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 text-mongodb-evergreen shadow-2xl backdrop:bg-black/10">
     <div className="flex items-center gap-3 mb-4">
       {working ? <span aria-hidden="true" className="h-6 w-6 shrink-0 animate-spin rounded-full border-2 border-mongodb-green/30 border-t-mongodb-forest" /> :
         <span aria-hidden="true" className={`flex h-8 w-8 items-center justify-center rounded-full ${error ? 'bg-orange-100 text-orange-800' : 'bg-mongodb-mint text-mongodb-forest'}`}>{error ? '!' : '✓'}</span>}
