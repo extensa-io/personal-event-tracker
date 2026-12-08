@@ -8,6 +8,20 @@ export const reviewEmails = (emails: string[]) => [...new Set(emails.map(email =
 const tokens = (name: string): string[] => name.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 const normalizedName = (name: string) => tokens(name).join(' ');
 
+/** Dismissals concern the compared identities, not event counters/revisions.
+ * Derivable from old saved cases too, so existing dismissals remain effective. */
+export function duplicateDismissalDigest(item: ReviewCase): string {
+  return reviewDigest({
+    name: normalizedName(item.name), emails: reviewEmails(item.emails),
+    candidates: item.candidates.map(candidate => ({
+      id: candidate.id, name: normalizedName(candidate.name), emails: reviewEmails(candidate.emails),
+      // Genuine ownership conflicts can reopen a dismissal; roster membership,
+      // display metadata, badge counts and revision bumps cannot.
+      ownership: candidate.evidence.filter(value => value === 'Recorded review candidate/competing owner' || value.startsWith('Exact observed')).sort(),
+    })).sort((a, b) => a.id.localeCompare(b.id)),
+  });
+}
+
 export function reviewEventObservations(event: IEvent) {
   return [
     ...(event.badgeEmailConflicts ?? []).map(row => ({ ...row, kind: 'ownership-conflict' as const, explicit: row.conflicts.map(conflict => conflict.ownedBy) })),

@@ -257,6 +257,20 @@ describe('Global review evidence and decisions', () => {
     await db.collection('events').updateOne({ _id: eventId }, { $set: { 'badgeEmailConflicts.0.name': 'Updated name' } });
     expect((await listAttendeeReviews(1, eventId.toHexString())).total).toBe(1);
   });
+  it('keeps dismissed identity comparisons hidden after unrelated event and profile revision changes', async () => {
+    const db = await getDb();
+    await confirm(await preview('not-duplicate', []), 'stable-dismissal-test');
+    await db.collection('events').updateOne({ _id: eventId }, { $inc: { attendeeIdentityRevision: 1 }, $set: {
+      'badgeEmailConflicts.0.badges': ['Badge', 'New badge'],
+      eventAttendees: [{ attendeeId: first, engagement: 'premium' }, { attendeeId: third, engagement: 'meaningful' }],
+    } });
+    await db.collection('attendees').updateOne({ _id: first }, { $inc: { revision: 1 }, $set: { company: 'Metadata changed' } });
+    expect((await listAttendeeReviews(1, eventId.toHexString(), 'duplicates')).total).toBe(0);
+    expect((await listAttendeeReviews(1, undefined, 'duplicates')).rows.some(item => item.eventId === String(eventId))).toBe(false);
+    // Truly changed identity evidence must still be reviewable.
+    await db.collection('attendees').updateOne({ _id: first }, { $set: { emails: ['alex@first.example', 'new-alias@example.test'] } });
+    expect((await listAttendeeReviews(1, eventId.toHexString(), 'duplicates')).total).toBe(1);
+  });
   it('defers without mutating profiles/events and reopens changed evidence', async () => {
     const item = await preview('defer', []);
     await confirm(item);

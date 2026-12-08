@@ -1,6 +1,6 @@
 import { ObjectId, type ClientSession } from 'mongodb';
 import { getDb } from '@/lib/db';
-import { buildReviewCases, reviewDigest, reviewEmails, reviewEventObservations } from '@/lib/attendees/reviewCandidates';
+import { buildReviewCases, reviewDigest, reviewEmails, reviewEventObservations, duplicateDismissalDigest } from '@/lib/attendees/reviewCandidates';
 import type { IAttendee } from '@/server/models/attendee';
 import type { IEvent } from '@/server/models/event';
 import type { IAttendeeReview, IGlobalIdentityDenial, ReviewAction, ReviewCase, ReviewPreviewDTO } from '@/server/models/attendeeReview';
@@ -75,6 +75,8 @@ async function pendingAttendeeReviews(eventId?: string, view: 'all' | 'duplicate
     ...(scope ? { $or: [scope, { action: 'same-person' }] } : {}),
   }, { maxTimeMS: 5000 }).toArray();
   const resolved = new Set(decisions.map(item => `${item.key}:${item.case.fingerprint}`));
+  const dismissed = new Set(decisions.filter(item => item.action === 'not-duplicate')
+    .map(item => `${item.key}:${duplicateDismissalDigest(item.case)}`));
   const events = await db.collection<IEvent>('events').find({ _id: { $in: cases.flatMap(item => item.eventId ? [new ObjectId(item.eventId)] : []) } }, { projection: { badgeEarnerAssignments: 1 } }).toArray();
   const eventById = new Map(events.map(event => [event._id!.toHexString(), event]));
   const pending = cases.filter(item => {
@@ -82,7 +84,7 @@ async function pendingAttendeeReviews(eventId?: string, view: 'all' | 'duplicate
     // observation plus its single owner is not two identities to merge.
     // Keep attribution/source cases in the underlying queue, not this view.
     if (view === 'duplicates' && new Set(item.candidates.map(candidate => candidate.id)).size < 2) return false;
-    if (resolved.has(`${item.key}:${item.fingerprint}`)) return false;
+    if (resolved.has(`${item.key}:${item.fingerprint}`) || dismissed.has(`${item.key}:${duplicateDismissalDigest(item)}`)) return false;
     // A merge intentionally changes candidate revisions, IDs and email lists.
     // Do not reopen its now-single-owner case just because that fingerprint
     // changed. Only suppress evidence already covered by the saved merge;
