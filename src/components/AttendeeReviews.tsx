@@ -27,11 +27,12 @@ function ReviewProgressModal({ open, working, error, message, onClose, onRetry, 
   }, [open]);
   return <dialog ref={dialog} aria-labelledby="review-progress-title" aria-describedby="review-progress-message"
     onCancel={event => { event.preventDefault(); if (!working) onClose(); }}
-    className="fixed inset-0 m-auto h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 text-mongodb-evergreen shadow-2xl backdrop:bg-mongodb-evergreen/35 backdrop:backdrop-blur-sm">
+    style={{ position: 'fixed', top: '50%', left: '50%', right: 'auto', bottom: 'auto', margin: 0, transform: 'translate(-50%, -50%)' }}
+    className="h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-gray-200 bg-white p-6 text-mongodb-evergreen shadow-2xl backdrop:bg-mongodb-evergreen/35 backdrop:backdrop-blur-sm">
     <div className="flex items-center gap-3 mb-4">
       {working ? <span aria-hidden="true" className="h-6 w-6 shrink-0 animate-spin rounded-full border-2 border-mongodb-green/30 border-t-mongodb-forest" /> :
         <span aria-hidden="true" className={`flex h-8 w-8 items-center justify-center rounded-full ${error ? 'bg-orange-100 text-orange-800' : 'bg-mongodb-mint text-mongodb-forest'}`}>{error ? '!' : '✓'}</span>}
-      <h2 id="review-progress-title" className="text-lg font-semibold">{error ? 'Update needs attention' : working ? 'Updating review' : 'Done'}</h2>
+      <h2 id="review-progress-title" className="text-lg font-semibold">{error ? 'Update needs attention' : 'Updating review'}</h2>
     </div>
     <p id="review-progress-message" role={error ? 'alert' : 'status'} aria-live="polite" className="text-sm leading-6 text-mongodb-slate">{message}</p>
     <div className="mt-6 flex flex-wrap justify-end gap-2">
@@ -131,11 +132,6 @@ export function AttendeeReviews({ rows, total, page, eventId, canEdit, isAdmin }
       throw error;
     } finally { clearTimeout(timeout); }
   }
-  useEffect(() => {
-    if (!modalOpen || busy || refreshing || modalError) return;
-    const timer = setTimeout(() => setModalOpen(false), 900);
-    return () => clearTimeout(timer);
-  }, [modalOpen, busy, refreshing, modalError, notice]);
   const href = (number: number) => `/attendees/reviews?${new URLSearchParams({ page: String(number), ...(eventId ? { eventId } : {}) })}`;
   const buttonClass = 'rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50 disabled:opacity-40';
   return <section className="space-y-6 text-mongodb-evergreen">
@@ -145,7 +141,7 @@ export function AttendeeReviews({ rows, total, page, eventId, canEdit, isAdmin }
       <p className="mt-2 text-mongodb-slate">{remainingTotal} matches to review. Compare the profiles, then choose your answer. For groups larger than two, select the profiles to merge.</p>
       {!isAdmin && canEdit && <p className="mt-2 text-sm text-mongodb-slate">An administrator is needed to merge profiles.</p>}
     </header>
-    <ReviewProgressModal open={modalOpen} working={busy || refreshing} error={modalError}
+    <ReviewProgressModal open={modalOpen && (busy || refreshing || modalError)} working={busy || refreshing} error={modalError}
       message={busy ? notice || 'Saving your decision…' : refreshing ? 'Refreshing review list…' : notice || 'Review list refreshed.'}
       onClose={() => setModalOpen(false)}
       onRetry={modalError && activeKey && retryItem ? () => {

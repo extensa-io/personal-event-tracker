@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ObjectId } from 'mongodb';
-import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { getDb } from '@/lib/db';
 import { auth } from '@/auth';
 import { UserRole } from '@/server/models/user';
@@ -470,7 +470,7 @@ describe('Review API and UI boundaries', () => {
       fireEvent.click(screen.getAllByRole('checkbox')[0]);
       fireEvent.click(screen.getAllByRole('checkbox')[1]);
       fireEvent.click(screen.getByRole('button', { name: 'Same person' }));
-      await screen.findByText('Decision saved.');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       expect(fetchMock).toHaveBeenCalledTimes(3);
       expect(fetchMock.mock.calls[2][1]!.body).toBe(fetchMock.mock.calls[1][1]!.body);
       expect(screen.queryByRole('button', { name: 'Retry update' })).toBeNull();
@@ -497,7 +497,7 @@ describe('Review API and UI boundaries', () => {
       expect(body.operation).toBe('confirm');
       expect(body.reason).toBe('User confirmed: Same person');
       fireEvent.click(screen.getByRole('button', { name: 'Retry update' }));
-      await screen.findByText('Decision saved.');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       expect(refreshQueue).toHaveBeenCalledTimes(1);
       expect(fetchMock).toHaveBeenCalledTimes(3);
       expect(fetchMock.mock.calls[2][1]!.body).toBe(fetchMock.mock.calls[1][1]!.body);
@@ -516,7 +516,7 @@ describe('Review API and UI boundaries', () => {
       expect(screen.queryByRole('button', { name: 'Different people' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Decide later' })).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Not a duplicate' }));
-      await screen.findByText('Marked as not a duplicate.');
+      await waitFor(() => expect(screen.queryByRole('article')).toBeNull());
       expect(screen.queryByRole('article')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Confirm this decision' })).toBeNull();
       expect(JSON.parse(fetchMock.mock.calls[0][1]!.body as string)).toMatchObject({ action: 'not-duplicate', selectedAttendeeIds: [], key: item.key });
@@ -533,7 +533,7 @@ describe('Review API and UI boundaries', () => {
     try {
       render(<AttendeeReviews rows={[item, another]} total={2} page={1} canEdit isAdmin />);
       fireEvent.click(screen.getAllByRole('button', { name: 'Not a duplicate' })[0]);
-      await screen.findByText('Marked as not a duplicate.');
+      await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(1));
       expect(refreshQueue).not.toHaveBeenCalled();
       expect((screen.getByRole('button', { name: 'Not a duplicate' }) as HTMLButtonElement).disabled).toBe(false);
       expect(screen.getAllByRole('checkbox').every(input => !input.matches(':disabled'))).toBe(true);
@@ -549,7 +549,7 @@ describe('Review API and UI boundaries', () => {
     try {
       const view = render(<AttendeeReviews rows={[item]} total={2} page={1} canEdit isAdmin />);
       fireEvent.click(screen.getByRole('button', { name: 'Not a duplicate' }));
-      await screen.findByText('Marked as not a duplicate.');
+      await waitFor(() => expect(screen.queryByRole('article')).toBeNull());
       view.rerender(<AttendeeReviews rows={[another]} total={1} page={1} canEdit isAdmin />);
       expect(screen.getByText(/^1 matches to review/)).toBeTruthy();
       const changed = { ...item, fingerprint: 'changed-evidence' };
