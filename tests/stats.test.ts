@@ -77,7 +77,7 @@ describe('Stats', () => {
         sessionCount: 1,
         presented: { timesPresented: 1, inPerson: 1, virtual: 0 },
         totalBadges: 80,
-        avgBadgesPerSession: 80,
+
         totalAttendees: 100,
         badgedAttendees: 75,
       });
@@ -349,7 +349,7 @@ describe('Stats', () => {
         sessionCount: 2,
         presented: { timesPresented: 2, inPerson: 2, virtual: 0 },
         totalBadges: 120,
-        avgBadgesPerSession: 60,
+
         totalAttendees: 0,
         badgedAttendees: 0,
       });
@@ -362,7 +362,7 @@ describe('Stats', () => {
         sessionCount: 1,
         presented: { timesPresented: 1, inPerson: 1, virtual: 0 },
         totalBadges: 60,
-        avgBadgesPerSession: 60,
+
         totalAttendees: 0,
         badgedAttendees: 0,
       });
@@ -432,7 +432,7 @@ describe('Stats', () => {
         sessionCount: 1,
         presented: { timesPresented: 1, inPerson: 1, virtual: 0 },
         totalBadges: 0,
-        avgBadgesPerSession: 0,
+
         totalAttendees: 0,
         badgedAttendees: 0,
       });
@@ -480,7 +480,7 @@ describe('Stats', () => {
         sessionCount: 2,
         presented: { timesPresented: 2, inPerson: 2, virtual: 0 },
         totalBadges: 120,
-        avgBadgesPerSession: 60,
+
         totalAttendees: 0,
         badgedAttendees: 0,
       });

@@ -158,7 +158,8 @@ export async function StatsContent({ fy, quarter, presenter }: { fy: string; qua
         <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-4">Events by Region</h2>
         <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
+            <table className="w-full min-w-[560px] table-fixed divide-y divide-gray-200">
+              <colgroup><col className="w-[55%]" /><col className="w-[15%]" /><col className="w-[15%]" /><col className="w-[15%]" /></colgroup>
               <thead className="bg-gray-50">
                 <tr>
                   {['Region', 'Events', 'In Person', 'Virtual'].map((label, index) => (
@@ -204,7 +205,8 @@ export async function StatsContent({ fy, quarter, presenter }: { fy: string; qua
           ) : (
             <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200">
+                <table className="w-full min-w-[560px] table-fixed divide-y divide-gray-200">
+                  <colgroup><col className="w-[55%]" /><col className="w-[15%]" /><col className="w-[15%]" /><col className="w-[15%]" /></colgroup>
                   <thead className="bg-gray-50">
                     <tr>
                       <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-mongodb-slate uppercase tracking-wider">
@@ -220,7 +222,7 @@ export async function StatsContent({ fy, quarter, presenter }: { fy: string; qua
                   <tbody className="bg-white divide-y divide-gray-200">
                     {stats.sessionDetails.map((s, i) => (
                       <tr key={i} className="hover:bg-gray-50 transition-colors">
-                        <td className="px-6 py-4 text-sm text-mongodb-evergreen">
+                        <td className="px-6 py-4 break-words text-sm text-mongodb-evergreen">
                           {s.presentationName}
                         </td>
                         {[s.timesPresented, s.inPerson, s.virtual].map((count, index) => (
@@ -233,7 +235,7 @@ export async function StatsContent({ fy, quarter, presenter }: { fy: string; qua
                   </tbody>
                   <tfoot className="bg-gray-50">
                     <tr>
-                      <td className="px-6 py-3 text-right text-xs font-semibold text-mongodb-slate uppercase tracking-wider">
+                      <td className="px-6 py-3 text-left text-xs font-semibold text-mongodb-slate uppercase tracking-wider">
                         Total
                       </td>
                       {[stats.presented.timesPresented, stats.presented.inPerson, stats.presented.virtual].map((count, index) => (
@@ -279,9 +281,6 @@ export async function StatsContent({ fy, quarter, presenter }: { fy: string; qua
                     <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-mongodb-slate uppercase tracking-wider">
                       Total Badges
                     </th>
-                    <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-mongodb-slate uppercase tracking-wider">
-                      Avg Badges/Session
-                    </th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
@@ -317,9 +316,6 @@ export async function StatsContent({ fy, quarter, presenter }: { fy: string; qua
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-mongodb-evergreen font-medium">
                         {presenter.totalBadges.toLocaleString()}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-mongodb-evergreen font-medium">
-                        {presenter.avgBadgesPerSession}
                       </td>
                     </tr>
                   ))}

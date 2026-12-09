@@ -33,7 +33,6 @@ export interface PresenterStats {
   sessionCount: number;
   presented: PresentedCounts;
   totalBadges: number;
-  avgBadgesPerSession: number;
   totalAttendees: number;
   badgedAttendees: number;
 }
@@ -281,9 +280,6 @@ export async function getEventStats(
       sessionCount: stats.sessionCount,
       presented: stats.presented,
       totalBadges: stats.totalBadges,
-      avgBadgesPerSession: stats.sessionCount > 0
-        ? Math.round(stats.totalBadges / stats.sessionCount)
-        : 0,
       totalAttendees: stats.totalAttendees,
       badgedAttendees: stats.badgedAttendees,
     }))

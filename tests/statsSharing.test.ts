@@ -55,7 +55,7 @@ describe('public stats sharing', () => {
   it('escapes CSV values and neutralizes spreadsheet formula injection', async () => {
     await setup();
     const stats = await getEventStats('FY27', 'Q4');
-    stats.presenterStats = [{ name: '=HYPERLINK("evil")', role: '', sessionCount: 1, totalAttendees: 1, totalBadges: 0, badgedAttendees: 0, avgBadgesPerSession: 0, presented: { timesPresented: 1, inPerson: 1, virtual: 0 } }];
+    stats.presenterStats = [{ name: '=HYPERLINK("evil")', role: '', sessionCount: 1, totalAttendees: 1, totalBadges: 0, badgedAttendees: 0, presented: { timesPresented: 1, inPerson: 1, virtual: 0 } }];
     expect(statsCsv(stats, scope)).toContain("'=HYPERLINK");
     expect(await findStatsShare('invalid')).toBeNull();
   });
