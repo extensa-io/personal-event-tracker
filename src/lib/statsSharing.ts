@@ -37,7 +37,7 @@ export async function listStatsShares(ownerId: string) {
 export function statsCsv(stats: EventStats, scope: Pick<StatsShare, 'fy' | 'quarter' | 'presenter'>, generatedAt = new Date()) {
   const rows: (string | number)[][] = [
     ['Section', 'Metric', 'Value'], ['Filters', 'Fiscal year', scope.fy], ['Filters', 'Quarter', scope.quarter], ['Filters', 'Presenter', scope.presenter], ['Report', 'Generated at', generatedAt.toISOString()],
-    ['Summary', 'Events', stats.eventCount], ['Summary', 'Enablement plans', stats.enablementPlanCount], ['Summary', 'Attendance occurrences', stats.attendees.total], ['Summary', 'Hands-on attendees', stats.attendees.handsOn], ['Summary', 'Badged attendees', stats.attendees.badgedAttendees], ['Summary', 'Total badges', stats.attendees.totalBadges],
+    ['Summary', 'Events', stats.eventCount], ['Summary', 'Enablement plans', stats.enablementPlanCount], ['Summary', 'Total Attendees', stats.attendees.total], ['Summary', 'Unique Attendees', stats.attendees.unique], ['Summary', 'Hands-on attendees', stats.attendees.handsOn], ['Summary', 'Badged attendees', stats.attendees.badgedAttendees], ['Summary', 'Total badges', stats.attendees.totalBadges],
     ['Scores', 'NPS', stats.nps], ['Scores', 'CSAT', stats.csat], ['Scores', 'Better equipped', stats.betterEquipped],
     ...stats.eventsByRegion.flatMap(r => [['Region', `${r.region}: events`, r.total], ['Region', `${r.region}: in person`, r.inPerson], ['Region', `${r.region}: virtual`, r.virtual]]),
     ...stats.presenterStats.flatMap(p => [['Presenter', `${p.name}: sessions`, p.sessionCount], ['Presenter', `${p.name}: attendance`, p.totalAttendees], ['Presenter', `${p.name}: badges`, p.totalBadges]]),

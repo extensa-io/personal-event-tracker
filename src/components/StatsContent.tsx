@@ -73,7 +73,7 @@ export async function StatsContent({ fy, quarter, presenter }: { fy: string; qua
       {/* Attendee Totals */}
       <div>
         <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-4">Total Attendance</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="bg-white rounded-xl p-6 border border-gray-100">
             <p className="text-xs text-mongodb-slate uppercase tracking-wider mb-3">Hands-on attendees</p>
             <p className="text-3xl font-bold text-mongodb-evergreen">{stats.attendees.handsOn.toLocaleString()}</p>
@@ -87,14 +87,19 @@ export async function StatsContent({ fy, quarter, presenter }: { fy: string; qua
                 </svg>
               </div>
               <div>
-                <p className="text-xs text-mongodb-slate uppercase tracking-wider">Attendance occurrences</p>
+                <p className="text-xs text-mongodb-slate uppercase tracking-wider">Total Attendees</p>
                 <p className="text-3xl font-bold text-mongodb-evergreen">{stats.attendees.total.toLocaleString()}</p>
               </div>
             </div>
             <p className="text-xs text-mongodb-slate">Attendance summed across matching events, not unique people</p>
-            {stats.canonical && <p className="text-xs text-mongodb-slate mt-1">{stats.canonical.uniqueParticipants.toLocaleString()} unique confirmed participants</p>}
           </div>
-
+          <div className="bg-white rounded-xl p-6 border border-gray-100">
+            <p className="text-xs text-mongodb-slate uppercase tracking-wider mb-3">Unique Attendees</p>
+            <p className="text-3xl font-bold text-mongodb-evergreen">{stats.attendees.unique.toLocaleString()}</p>
+            <p className="text-xs text-mongodb-slate mt-3">Distinct confirmed attendees across matching events; manual totals and badge-only records do not establish unique people.</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
           <div className="bg-white rounded-xl p-6 border border-gray-100">
             <div className="flex items-center gap-3 mb-3">
               <div className="w-12 h-12 bg-mongodb-mint/50 rounded-lg flex items-center justify-center">

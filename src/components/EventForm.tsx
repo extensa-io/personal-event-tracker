@@ -1070,11 +1070,7 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
                   </svg>
                 </button>
               </div>
-              <label className="flex items-center gap-2 mb-3 text-sm text-mongodb-evergreen">
-                <input type="checkbox" checked={session.handsOn} onChange={e => updateSession(index, 'handsOn', e.target.checked)} />
-                Hands-on — participants work through a lab or workshop
-              </label>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+              <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-3 mb-3">
                 <PresentationPicker
                   presentations={presentations}
                   presentationId={session.presentationId}
@@ -1088,6 +1084,10 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
                   placeholder="Session link"
                   className="block w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm text-mongodb-evergreen focus:outline-none focus:ring-2 focus:ring-mongodb-green focus:border-transparent"
                 />
+                <label className="flex items-center gap-2 whitespace-nowrap text-sm text-mongodb-evergreen">
+                  <input type="checkbox" checked={session.handsOn} onChange={e => updateSession(index, 'handsOn', e.target.checked)} />
+                  Hands-on
+                </label>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
                 <PresenterPicker

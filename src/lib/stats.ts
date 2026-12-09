@@ -1,3 +1,5 @@
+import type { IAttendee } from '@/server/models/attendee';
+import { canonicalResolver } from '@/lib/attendees/projections';
 import { getDb } from '@/lib/db';
 import { applyPresenterFilter, scopedEventsFromSnapshot } from '@/lib/report-scope';
 import type { IEvent } from '@/server/models/event';
@@ -47,6 +49,7 @@ export interface EventStats {
   attendees: {
     total: number;
     handsOn: number;
+    unique: number;
     badgedAttendees: number;
     totalBadges: number;
   };
@@ -95,6 +98,7 @@ export async function getEventStats(
       attendees: {
         total: 0,
         handsOn: 0,
+        unique: 0,
         badgedAttendees: 0,
         totalBadges: 0,
       },
@@ -253,6 +257,22 @@ export async function getEventStats(
     }
   }
 
+  let uniqueAttendees = snapshot?.metrics.uniqueParticipants ?? 0;
+  if (!snapshot) {
+    const profiles = await db.collection<IAttendee>('attendees').find().toArray();
+    const resolve = canonicalResolver(profiles);
+    const ids = new Set<string>();
+    for (const event of events) {
+      // Badge usage and unknown legacy provenance do not prove attendance.
+      if (!(event.zoomStats || event.attendeeListSource === 'imported' || event.attendeeListImported === true)) continue;
+      for (const row of event.eventAttendees ?? []) {
+        if (row.engagement === 'registered') continue;
+        ids.add(String(resolve(row.attendeeId)));
+      }
+    }
+    uniqueAttendees = ids.size;
+  }
+
   // Convert presenter map to array and calculate averages
   const presenterStats: PresenterStats[] = Array.from(presenterMap.entries())
     .map(([name, stats]) => ({
@@ -275,6 +295,7 @@ export async function getEventStats(
     betterEquipped: betterEquippedCount > 0 ? Math.round(totalBetterEquipped / betterEquippedCount) : 0,
     attendees: {
       total: totalAttendees,
+      unique: uniqueAttendees,
       // Event-level attendance occurrences, once per qualifying event. Do not
       // multiply by hands-on sessions or claim session-specific participation.
       handsOn: events.filter(event => event.sessions?.some(session => session.handsOn === true))
