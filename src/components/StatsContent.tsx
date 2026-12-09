@@ -72,13 +72,8 @@ export async function StatsContent({ fy, quarter, presenter }: { fy: string; qua
 
       {/* Attendee Totals */}
       <div>
-        <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-4">Total Attendance</h2>
+        <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-4">Attendees</h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-white rounded-xl p-6 border border-gray-100">
-            <p className="text-xs text-mongodb-slate uppercase tracking-wider mb-3">Hands-on attendees</p>
-            <p className="text-3xl font-bold text-mongodb-evergreen">{stats.attendees.handsOn.toLocaleString()}</p>
-            <p className="text-xs text-mongodb-slate mt-3">Attendance summed once per event with at least one hands-on session; not unique people or verified lab completion.</p>
-          </div>
           <div className="bg-white rounded-xl p-6 border border-gray-100">
             <div className="flex items-center gap-3 mb-3">
               <div className="w-12 h-12 bg-mongodb-mint/50 rounded-lg flex items-center justify-center">
@@ -87,19 +82,45 @@ export async function StatsContent({ fy, quarter, presenter }: { fy: string; qua
                 </svg>
               </div>
               <div>
-                <p className="text-xs text-mongodb-slate uppercase tracking-wider">Total Attendees</p>
+                <p className="text-xs text-mongodb-slate uppercase tracking-wider">Total</p>
                 <p className="text-3xl font-bold text-mongodb-evergreen">{stats.attendees.total.toLocaleString()}</p>
               </div>
             </div>
             <p className="text-xs text-mongodb-slate">Attendance summed across matching events, not unique people</p>
           </div>
           <div className="bg-white rounded-xl p-6 border border-gray-100">
-            <p className="text-xs text-mongodb-slate uppercase tracking-wider mb-3">Unique Attendees</p>
-            <p className="text-3xl font-bold text-mongodb-evergreen">{stats.attendees.unique.toLocaleString()}</p>
-            <p className="text-xs text-mongodb-slate mt-3">Distinct confirmed attendees across matching events; manual totals and badge-only records do not establish unique people.</p>
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-12 h-12 bg-mongodb-mint/50 rounded-lg flex items-center justify-center">
+                <svg aria-hidden="true" className="w-6 h-6 text-mongodb-forest" fill="currentColor" viewBox="0 0 20 20">
+                  <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
+                </svg>
+              </div>
+              <div>
+                <p className="text-xs text-mongodb-slate uppercase tracking-wider">Unique</p>
+                <p className="text-3xl font-bold text-mongodb-evergreen">{stats.attendees.unique.toLocaleString()}</p>
+              </div>
+            </div>
+            <p className="text-xs text-mongodb-slate">Distinct confirmed attendees across matching events; manual totals and badge-only records do not establish unique people.</p>
+          </div>
+          <div className="bg-white rounded-xl p-6 border border-gray-100">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-12 h-12 bg-mongodb-mint/50 rounded-lg flex items-center justify-center">
+                <svg aria-hidden="true" className="w-6 h-6 text-mongodb-forest" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 3h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z" />
+                </svg>
+              </div>
+              <div>
+                <p className="text-xs text-mongodb-slate uppercase tracking-wider">Hands-on</p>
+                <p className="text-3xl font-bold text-mongodb-evergreen">{stats.attendees.handsOn.toLocaleString()}</p>
+              </div>
+            </div>
+            <p className="text-xs text-mongodb-slate">Attendance summed once per event with at least one hands-on session; not unique people or verified lab completion.</p>
           </div>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+      </div>
+      <div>
+        <h2 className="text-sm font-semibold text-mongodb-slate uppercase tracking-wide mb-4">Badges</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="bg-white rounded-xl p-6 border border-gray-100">
             <div className="flex items-center gap-3 mb-3">
               <div className="w-12 h-12 bg-mongodb-mint/50 rounded-lg flex items-center justify-center">
