@@ -1,8 +1,8 @@
 'use client';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StatsReportDownloads } from './StatsReportDownloads';
 interface ShareLink { token: string; fy: string; quarter: string; presenter: string }
-export function StatsSharing({ fy, quarter, presenter }: { fy: string; quarter: string; presenter: string }) {
+export function StatsSharing({ fy, quarter, presenter, heading }: { fy: string; quarter: string; presenter: string; heading?: ReactNode }) {
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
   const [path, setPath] = useState(''), [notice, setNotice] = useState('');
   const [links, setLinks] = useState<ShareLink[]>([]);
@@ -34,9 +34,15 @@ export function StatsSharing({ fy, quarter, presenter }: { fy: string; quarter: 
     } catch (error) { setNotice(error instanceof Error ? error.message : 'Unable to revoke'); }
     finally { setBusy(false); }
   }
-  return <div className="mb-6 print:hidden">
-    <button type="button" aria-expanded={open} onClick={() => { setOpen(!open); if (!open) void loadLinks().catch(error => setNotice(error.message)); }} className="rounded-lg bg-mongodb-green px-4 py-2 font-medium text-mongodb-evergreen">Share / Export</button>
-    {open && <section aria-label="Share statistics" className="mt-3 space-y-4 rounded-xl border border-gray-200 bg-white p-5">
+  return <div className="mb-8">
+    <div className="flex items-start justify-between gap-3">
+      {heading && <div className="min-w-0">{heading}</div>}
+      <button type="button" aria-expanded={open} onClick={() => { setOpen(!open); if (!open) void loadLinks().catch(error => setNotice(error.message)); }} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-mongodb-green px-3 sm:px-4 py-2 text-sm font-medium text-mongodb-evergreen hover:bg-mongodb-green/90 print:hidden">
+        <svg className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3M3 17V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" /></svg>
+        <span className="whitespace-nowrap">Export (public)</span>
+      </button>
+    </div>
+    {open && <section aria-label="Share statistics" className="mt-3 space-y-4 rounded-xl border border-gray-200 bg-white p-5 print:hidden">
       <p className="text-sm text-mongodb-slate">Share {fy} · {quarter} · {presenter}. Anyone with the link can see live aggregate statistics, without signing in. Filters are fixed; you can revoke the link.</p>
       <div className="flex flex-wrap gap-3">
         <button type="button" disabled={busy} onClick={() => create(true)} className="rounded-lg border px-4 py-2 text-sm disabled:opacity-50">Copy public link</button>

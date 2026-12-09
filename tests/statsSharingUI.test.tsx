@@ -10,8 +10,13 @@ describe('Stats share controls', () => {
       .mockResolvedValueOnce(new Response('[]'))
       .mockResolvedValueOnce(new Response(JSON.stringify({ path: '/shared/stats/synthetic-token' })))
       .mockResolvedValueOnce(new Response('[]'));
-    render(<StatsSharing fy="FY27" quarter="Q4" presenter="Nestor Daza" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Share / Export' }));
+    render(<StatsSharing fy="FY27" quarter="Q4" presenter="Nestor Daza" heading={<h1>Event Statistics</h1>} />);
+    const exportButton = screen.getByRole('button', { name: 'Export (public)' });
+    const titleRow = screen.getByRole('heading', { name: 'Event Statistics' }).parentElement!.parentElement!;
+    expect(titleRow.contains(exportButton)).toBe(true);
+    expect(titleRow.className).toContain('justify-between');
+    expect(exportButton.className).toContain('shrink-0');
+    fireEvent.click(exportButton);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByRole('button', { name: 'Create / retrieve public report' }));
     expect((await screen.findByRole('link', { name: 'Open public report' })).getAttribute('href')).toBe('/shared/stats/synthetic-token');

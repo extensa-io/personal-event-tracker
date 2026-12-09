@@ -21,12 +21,11 @@ export default async function StatsPage({ searchParams }: PageProps) {
 
   return (
     <>
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-mongodb-evergreen mb-2">Event Statistics</h1>
-        <p className="text-mongodb-slate">Aggregated metrics for the selected filters</p>
-      </div>
-
-      <StatsSharing key={`${selectedFY}:${selectedQuarter}:${selectedPresenter}`} fy={selectedFY} quarter={selectedQuarter} presenter={selectedPresenter} />
+      <StatsSharing key={`${selectedFY}:${selectedQuarter}:${selectedPresenter}`} fy={selectedFY} quarter={selectedQuarter} presenter={selectedPresenter}
+        heading={<>
+          <h1 className="text-2xl font-bold text-mongodb-evergreen mb-2">Event Statistics</h1>
+          <p className="text-mongodb-slate">Aggregated metrics for the selected filters</p>
+        </>} />
 
       <div className="mb-6">
         <Suspense fallback={<div className="text-mongodb-slate">Loading filters...</div>}>
