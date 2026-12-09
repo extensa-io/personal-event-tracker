@@ -9,6 +9,7 @@ import { Suspense, isValidElement } from 'react';
 import type { ReactNode } from 'react';
 
 const mocks = vi.hoisted(() => ({ events: vi.fn(), reviews: vi.fn(() => { throw new Error('List must not discover reviews'); }) }));
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('@/auth', () => ({ auth: async () => ({ user: { role: 'viewer' } }) }));
 vi.mock('@/lib/events', () => ({ getEventsByFiscalYear: mocks.events }));
 vi.mock('@/server/repositories/attendeeReviewRepository', () => ({ findEventsWithPendingDuplicateReviews: mocks.reviews, listAttendeeReviews: mocks.reviews }));
@@ -40,7 +41,7 @@ describe('event list stays independent of identity review', () => {
     const content = findEventContent(page)!;
     render(await content());
     expect(screen.getByRole('heading', { name: 'Fast event' })).toBeTruthy();
-    expect(mocks.events).toHaveBeenCalledWith('FY27', 'Q1');
+    expect(mocks.events).toHaveBeenCalledWith('FY27', 'Q1', 'All');
     expect(mocks.reviews).not.toHaveBeenCalled();
   });
   it('never reads roster provenance or review evidence to render cards', () => {

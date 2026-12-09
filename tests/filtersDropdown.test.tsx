@@ -15,6 +15,12 @@ describe('responsive event filters', () => {
       expect(select.classList.contains('sm:w-36')).toBe(true);
     }
   });
+  it('stores event type and fiscal filters for return navigation', () => {
+    render(<FiltersDropdown fiscalYears={['FY27']} selectedFY="FY27" selectedQuarter="Q1" selectedType="All" />);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Event type' }), { target: { value: 'Bootcamp' } });
+    expect(navigation.push).toHaveBeenCalledWith('/?fy=FY27&q=Q1&type=Bootcamp');
+    expect(decodeURIComponent(document.cookie)).toContain('"type":"Bootcamp"');
+  });
   it('preserves fiscal scope and removes the all-quarter filter', () => {
     render(<FiltersDropdown fiscalYears={['FY27']} selectedFY="FY27" selectedQuarter="Q1" />);
     fireEvent.change(screen.getByRole('combobox', { name: 'Quarter' }), { target: { value: 'All' } });

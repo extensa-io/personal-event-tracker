@@ -1,3 +1,6 @@
+import { cookies } from 'next/headers';
+import { EventType } from '@/server/models/enums';
+import { EVENT_FILTER_COOKIE, parseEventListFilters } from '@/lib/eventListFilters';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { auth } from '@/auth';
@@ -9,12 +12,12 @@ import { AppHeader } from '@/components/AppHeader';
 import { canCreateContent } from '@/lib/client/permissions';
 
 interface PageProps {
-  searchParams: Promise<{ fy?: string; q?: string }>;
+  searchParams: Promise<{ fy?: string; q?: string; type?: string }>;
 }
 
-async function EventsContent({ fy, quarter }: { fy: string; quarter: string }) {
+async function EventsContent({ fy, quarter, type }: { fy: string; quarter: string; type: string }) {
   const session = await auth();
-  const events = await getEventsByFiscalYear(fy, quarter);
+  const events = await getEventsByFiscalYear(fy, quarter, type);
   return <EventsList events={events} userRole={session?.user?.role} />;
 }
 
@@ -24,8 +27,11 @@ export default async function HomePage({ searchParams }: PageProps) {
 
   const fiscalYears = getFiscalYearOptions();
   const defaultFY = getCurrentFiscalYear();
-  const selectedFY = params.fy || defaultFY;
-  const selectedQuarter = params.q || 'All';
+  const persisted = parseEventListFilters((await cookies()).get(EVENT_FILTER_COOKIE)?.value);
+  const selectedFY = params.fy || persisted.fy || defaultFY;
+  const selectedQuarter = params.q || persisted.q || 'All';
+  const requestedType = params.type ?? persisted.type ?? 'All';
+  const selectedType = Object.values(EventType).includes(requestedType as EventType) ? requestedType : 'All';
 
   return (
     <div className="min-h-screen bg-mongodb-mist">
@@ -38,6 +44,7 @@ export default async function HomePage({ searchParams }: PageProps) {
               fiscalYears={fiscalYears}
               selectedFY={selectedFY}
               selectedQuarter={selectedQuarter}
+              selectedType={selectedType}
             />
           </Suspense>
 
@@ -57,7 +64,7 @@ export default async function HomePage({ searchParams }: PageProps) {
         </div>
 
         <Suspense fallback={<div className="text-center py-12 text-mongodb-slate">Loading events...</div>}>
-          <EventsContent fy={selectedFY} quarter={selectedQuarter} />
+          <EventsContent fy={selectedFY} quarter={selectedQuarter} type={selectedType} />
         </Suspense>
       </main>
     </div>

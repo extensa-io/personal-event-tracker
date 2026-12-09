@@ -6,7 +6,8 @@ import { findEventById } from '@/server/repositories/eventRepository';
 
 export async function getEventsByFiscalYear(
   fiscalYear: string,
-  quarter?: string
+  quarter?: string,
+  eventType?: string
 ): Promise<WithId<IEvent>[]> {
   const db = await getDb();
 
@@ -17,6 +18,8 @@ export async function getEventsByFiscalYear(
   if (quarter && quarter !== 'All') {
     filter['period.quarter'] = quarter;
   }
+
+  if (eventType && eventType !== 'All') filter.type = eventType;
 
   if (canonicalAuthorityEnabled()) return eventsFromCanonicalSnapshot<WithId<IEvent>>(await readCanonicalScope(filter))
     .sort((a, b) => (b.period?.date ?? '').localeCompare(a.period?.date ?? ''));

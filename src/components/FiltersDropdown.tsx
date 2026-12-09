@@ -1,6 +1,8 @@
 'use client';
 
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
+import { EventType } from '@/server/models/enums';
+import { EVENT_FILTER_COOKIE } from '@/lib/eventListFilters';
 import { QUARTERS } from '@/lib/fiscal-year';
 
 interface FiltersDropdownProps {
@@ -9,6 +11,7 @@ interface FiltersDropdownProps {
   selectedQuarter: string;
   presenters?: string[];
   selectedPresenter?: string;
+  selectedType?: string;
 }
 
 export function FiltersDropdown({
@@ -17,6 +20,7 @@ export function FiltersDropdown({
   selectedQuarter,
   presenters,
   selectedPresenter = 'All',
+  selectedType,
 }: FiltersDropdownProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -24,7 +28,12 @@ export function FiltersDropdown({
 
   const updateFilter = (key: string, value: string) => {
     const params = new URLSearchParams(searchParams.toString());
-    if (value === 'All' && (key === 'q' || key === 'presenter')) {
+    if (selectedType !== undefined) {
+      params.set('fy', selectedFY); params.set('q', selectedQuarter); params.set('type', selectedType);
+      params.set(key, value);
+      const scope = { fy: params.get('fy'), q: params.get('q'), type: params.get('type') };
+      document.cookie = `${EVENT_FILTER_COOKIE}=${encodeURIComponent(JSON.stringify(scope))}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
+    } else if (value === 'All' && (key === 'q' || key === 'presenter')) {
       params.delete(key);
     } else {
       params.set(key, value);
@@ -70,6 +79,14 @@ export function FiltersDropdown({
           ))}
         </select>
       </div>
+
+      {selectedType !== undefined && <div>
+        <label htmlFor="event-type" className="block text-xs font-medium text-mongodb-slate uppercase tracking-wider mb-2">Event type</label>
+        <select id="event-type" value={selectedType} onChange={e => updateFilter('type', e.target.value)} className="block w-48 px-4 py-2.5 bg-white border border-gray-200 rounded-lg text-mongodb-evergreen font-medium focus:outline-none focus:ring-2 focus:ring-mongodb-green">
+          <option value="All">All</option>
+          {Object.values(EventType).map(type => <option key={type} value={type}>{type}</option>)}
+        </select>
+      </div>}
 
       {presenters && (
         <div>
