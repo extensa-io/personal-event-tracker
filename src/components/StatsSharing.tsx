@@ -1,10 +1,18 @@
 'use client';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { StatsReportDownloads } from './StatsReportDownloads';
 interface ShareLink { token: string; fy: string; quarter: string; presenter: string }
 export function StatsSharing({ fy, quarter, presenter, heading }: { fy: string; quarter: string; presenter: string; heading?: ReactNode }) {
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
   const [path, setPath] = useState(''), [notice, setNotice] = useState('');
+  const scopeKey = JSON.stringify([fy, quarter, presenter]);
+  const currentScope = useRef(scopeKey);
+  useEffect(() => { currentScope.current = scopeKey; }, [scopeKey]);
+  const [stateScope, setStateScope] = useState(scopeKey);
+  if (stateScope !== scopeKey) {
+    setStateScope(scopeKey);
+    setOpen(false); setPath(''); setNotice(''); setBusy(false);
+  }
   const [links, setLinks] = useState<ShareLink[]>([]);
   const filters = new URLSearchParams({ fy, quarter, presenter }).toString();
   async function loadLinks() {
@@ -13,16 +21,18 @@ export function StatsSharing({ fy, quarter, presenter, heading }: { fy: string; 
     setLinks(await response.json());
   }
   async function create(copy: boolean) {
+    const requestedScope = scopeKey;
     setBusy(true); setNotice('');
     try {
       const response = await fetch('/api/stats/shares', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fy, quarter, presenter }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Unable to create link');
+      if (currentScope.current !== requestedScope) return;
       setPath(result.path);
       if (copy) { await navigator.clipboard.writeText(new URL(result.path, location.origin).href); setNotice('Public link copied.'); }
       await loadLinks();
-    } catch (error) { setNotice(error instanceof Error ? error.message : 'Unable to share'); }
-    finally { setBusy(false); }
+    } catch (error) { if (currentScope.current === requestedScope) setNotice(error instanceof Error ? error.message : 'Unable to share'); }
+    finally { if (currentScope.current === requestedScope) setBusy(false); }
   }
   async function revoke(token: string) {
     setBusy(true); setNotice('');

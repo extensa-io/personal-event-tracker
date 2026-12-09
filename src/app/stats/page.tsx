@@ -21,7 +21,7 @@ export default async function StatsPage({ searchParams }: PageProps) {
 
   return (
     <>
-      <StatsSharing key={`${selectedFY}:${selectedQuarter}:${selectedPresenter}`} fy={selectedFY} quarter={selectedQuarter} presenter={selectedPresenter}
+      <StatsSharing fy={selectedFY} quarter={selectedQuarter} presenter={selectedPresenter}
         heading={<>
           <h1 className="text-2xl font-bold text-mongodb-evergreen mb-2">Event Statistics</h1>
           <p className="text-mongodb-slate">Aggregated metrics for the selected filters</p>

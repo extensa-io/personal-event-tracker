@@ -24,6 +24,18 @@ describe('Stats share controls', () => {
     expect(screen.getByRole('link', { name: 'Download CSV' }).getAttribute('href')).toContain('quarter=Q4');
     expect(screen.getByRole('button', { name: 'Print / Save as PDF' })).toBeTruthy();
   });
+  it('keeps one title/action row and clears export state when presenter filters change', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('[]'));
+    const view = render(<StatsSharing fy="FY27" quarter="Q4" presenter="All" heading={<h1>Event Statistics</h1>} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Export (public)' }));
+    expect(screen.getByRole('region', { name: 'Share statistics' })).toBeTruthy();
+    view.rerender(<StatsSharing fy="FY27" quarter="Q4" presenter="Nestor Daza" heading={<h1>Event Statistics</h1>} />);
+    expect(screen.getAllByRole('heading', { name: 'Event Statistics' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Export (public)' })).toHaveLength(1);
+    expect(screen.queryByRole('region', { name: 'Share statistics' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Export (public)' }));
+    expect(screen.getByRole('region', { name: 'Share statistics' }).textContent).toContain('Nestor Daza');
+  });
   it('allows only token-shaped public stats pages through page authorization', () => {
     const authorized = authConfig.callbacks!.authorized!;
     const invoke = (pathname: string) => authorized({ auth: null, request: { nextUrl: new URL(`http://localhost${pathname}`) } } as never);
