@@ -28,6 +28,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
   return withAuthorization(request, Permissions.UPDATE, async () => {
     const { id: eventId, sessionId } = await params;
     const body = await request.json();
+    if (body.handsOn !== undefined && typeof body.handsOn !== 'boolean') return NextResponse.json({ error: 'Session handsOn must be a boolean' }, { status: 400 });
     const session = await updateSession(eventId, sessionId, body);
 
     if (!session) {

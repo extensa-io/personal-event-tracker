@@ -32,6 +32,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
   return withAuthorization(request, Permissions.UPDATE, async () => {
     const { id } = await params;
     const body = await request.json();
+    if (Array.isArray(body.sessions) && body.sessions.some((session: { handsOn?: unknown }) => session.handsOn !== undefined && typeof session.handsOn !== 'boolean')) return NextResponse.json({ error: 'Session handsOn must be a boolean' }, { status: 400 });
     const current = await findRawEventById(id);
     if (!current) return NextResponse.json({ error: 'Event not found' }, { status: 404 });
     if (canonicalAuthorityEnabled()) {

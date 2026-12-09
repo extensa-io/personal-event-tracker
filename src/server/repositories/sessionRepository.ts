@@ -34,6 +34,7 @@ export async function updateSession(
 ): Promise<ISession | null> {
   const db = await getDb();
 
+  if (data.handsOn !== undefined && typeof data.handsOn !== 'boolean') throw new Error('Session handsOn must be a boolean');
   const updateFields: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(data)) {
     updateFields[`sessions.$.${key}`] = value;

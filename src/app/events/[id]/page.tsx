@@ -397,6 +397,7 @@ export default async function EventDetailPage({ params }: PageProps) {
                           <h3 className="text-base sm:text-lg font-semibold text-mongodb-evergreen mb-2">
                             {session.presentation.name}
                           </h3>
+                          {session.handsOn === true && <span className="inline-block mb-2 rounded-full bg-mongodb-mint px-3 py-1 text-xs font-medium text-mongodb-forest">Hands-on</span>}
                           <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-sm text-mongodb-slate">
                             <div className="flex items-center gap-2">
                               <svg className="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20">

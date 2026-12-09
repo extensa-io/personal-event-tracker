@@ -46,6 +46,7 @@ export interface EventStats {
   betterEquipped: number;
   attendees: {
     total: number;
+    handsOn: number;
     badgedAttendees: number;
     totalBadges: number;
   };
@@ -93,6 +94,7 @@ export async function getEventStats(
       betterEquipped: 0,
       attendees: {
         total: 0,
+        handsOn: 0,
         badgedAttendees: 0,
         totalBadges: 0,
       },
@@ -273,6 +275,10 @@ export async function getEventStats(
     betterEquipped: betterEquippedCount > 0 ? Math.round(totalBetterEquipped / betterEquippedCount) : 0,
     attendees: {
       total: totalAttendees,
+      // Event-level attendance occurrences, once per qualifying event. Do not
+      // multiply by hands-on sessions or claim session-specific participation.
+      handsOn: events.filter(event => event.sessions?.some(session => session.handsOn === true))
+        .reduce((sum, event) => sum + (event.report?.attendees?.total ?? 0), 0),
       badgedAttendees: totalBadgedAttendees,
       totalBadges,
     },

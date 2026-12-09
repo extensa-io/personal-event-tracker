@@ -218,6 +218,7 @@ describe('canonical authority rollout safeguards', () => {
     expect(JSON.stringify(context)).not.toContain('canonicalSnapshot');
     expect(JSON.stringify(context)).not.toContain('one@example.com');
     const stats = await getEventStats('FY27', 'Q1');
+    expect(stats.attendees.handsOn).toBe(0);
     expect(stats.attendees).toMatchObject({ total: 777, totalBadges: 3, badgedAttendees: 1 });
     expect(stats.enablementPlanCount).toBe(1);
     expect(stats.presenterStats.find(p => p.name === 'a')).toMatchObject({ totalBadges: 2, badgedAttendees: 1 });

@@ -116,7 +116,7 @@ describe('stats presenter filters', () => {
     const stats = await getEventStats('FY27', 'Q1', 'No matching presenter');
     expect(stats).toEqual({
       eventCount: 0, enablementPlanCount: 0, nps: 0, csat: 0, betterEquipped: 0,
-      attendees: { total: 0, badgedAttendees: 0, totalBadges: 0 },
+      attendees: { total: 0, handsOn: 0, badgedAttendees: 0, totalBadges: 0 },
       selectedPresenter: 'No matching presenter', sessionDetails: [], presenterStats: [],
       presented: { timesPresented: 0, inPerson: 0, virtual: 0 },
       eventTotals: { total: 0, inPerson: 0, virtual: 0 }, eventsByRegion: [],

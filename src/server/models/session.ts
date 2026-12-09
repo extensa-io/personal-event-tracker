@@ -4,6 +4,8 @@ import { IPresenter } from '@/server/models/presenter';
 
 export interface ISession {
   _id?: ObjectId;
+  /** Missing on legacy sessions means false. */
+  handsOn?: boolean;
   presentation: IPresentation;
   presenter: IPresenter;
   link: string;

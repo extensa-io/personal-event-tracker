@@ -88,6 +88,7 @@ export async function POST(request: NextRequest) {
     const processedSessions = [];
     for (let i = 0; i < body.sessions.length; i++) {
       const session = body.sessions[i];
+      if (session.handsOn !== undefined && typeof session.handsOn !== 'boolean') return NextResponse.json({ error: `Session ${i + 1}: handsOn must be a boolean` }, { status: 400 });
 
       if (!session.presentationName) {
         return NextResponse.json(
@@ -127,6 +128,7 @@ export async function POST(request: NextRequest) {
 
       processedSessions.push({
         _id: new ObjectId(),
+        handsOn: session.handsOn === true,
         presentation: {
           _id: presentation._id,
           name: presentation.name,

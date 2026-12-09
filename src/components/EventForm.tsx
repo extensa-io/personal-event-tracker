@@ -37,6 +37,7 @@ interface Badge {
 
 interface SessionItem {
   _id?: string;
+  handsOn: boolean;
   presentationId: string;
   presentationName: string;
   presenterId: string;
@@ -79,6 +80,7 @@ interface EventFormProps {
     files?: FileItem[];
     sessions?: {
       _id?: string;
+      handsOn?: boolean;
       presentation?: { _id?: string; name: string };
       presenter?: { _id?: string; name: string; role: string };
       link: string;
@@ -114,6 +116,7 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
   const [sessions, setSessions] = useState<SessionItem[]>(
     event?.sessions?.map(s => ({
       ...(isEditing && s._id ? { _id: s._id } : {}),
+      handsOn: s.handsOn === true,
       presentationId: s.presentation?._id || '',
       presentationName: s.presentation?.name || '',
       presenterId: s.presenter?._id || '',
@@ -226,7 +229,7 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
   };
 
   const addSession = () => {
-    setSessions([...sessions, { presentationId: '', presentationName: '', presenterId: '', presenterName: '', presenterRole: '', link: '', badges: [] }]);
+    setSessions([...sessions, { handsOn: false, presentationId: '', presentationName: '', presenterId: '', presenterName: '', presenterRole: '', link: '', badges: [] }]);
   };
 
   const updateSessionPresentation = (index: number, next: { presentationId: string; presentationName: string }) => {
@@ -248,7 +251,7 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
     setSessions(sessions.filter((_, i) => i !== index));
   };
 
-  const updateSession = (index: number, field: keyof SessionItem, value: string) => {
+  const updateSession = (index: number, field: keyof SessionItem, value: string | boolean) => {
     const updated = [...sessions];
     updated[index] = { ...updated[index], [field]: value };
     setSessions(updated);
@@ -294,6 +297,8 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
         const updatedEvent = await eventRes.json();
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const updatedSessions: SessionItem[] = (updatedEvent.sessions || []).map((ds: any) => ({
+          _id: ds._id,
+          handsOn: ds.handsOn === true,
           presentationId: ds.presentation?._id || '',
           presentationName: ds.presentation?.name || '',
           presenterName: ds.presenter?.name || '',
@@ -446,6 +451,7 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
       files: files.filter(f => f.name || f.link),
       sessions: resolvedSessions.filter(s => s.presentationName || s.link).map(s => ({
         ...(s._id ? { _id: s._id } : {}),
+        handsOn: s.handsOn,
         presentation: s.presentationId && s.presentationId !== PRESENTATION_OTHER
           ? { _id: s.presentationId, name: s.presentationName }
           : { name: s.presentationName },
@@ -1064,6 +1070,10 @@ export function EventForm({ event, isDuplicate }: EventFormProps) {
                   </svg>
                 </button>
               </div>
+              <label className="flex items-center gap-2 mb-3 text-sm text-mongodb-evergreen">
+                <input type="checkbox" checked={session.handsOn} onChange={e => updateSession(index, 'handsOn', e.target.checked)} />
+                Hands-on — participants work through a lab or workshop
+              </label>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
                 <PresentationPicker
                   presentations={presentations}
