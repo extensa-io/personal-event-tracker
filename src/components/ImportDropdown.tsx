@@ -31,7 +31,7 @@ interface ZoomPreview {
   csvContent: string;
   zoom: {
     format: string;
-    effectiveWindow: { start: string; end: string };
+    effectiveWindow: { start: string; end: string } | null;
     totalParticipants: number;
     attendanceRate: number;
     analyzedParticipants: number;
@@ -421,7 +421,7 @@ export function ImportDropdown({
         <div className="absolute right-0 top-full mt-2 z-10 w-96 bg-white border border-gray-200 rounded-xl shadow-lg p-4">
           <h4 className="text-sm font-semibold text-mongodb-evergreen mb-1">Confirm Zoom Engagement</h4>
           <p className="text-xs text-mongodb-slate mb-3">
-            {attendeePreview.zoom.format} · inferred window {attendeePreview.zoom.effectiveWindow.start}–{attendeePreview.zoom.effectiveWindow.end} (Zoom export time)
+            {attendeePreview.zoom.format}{attendeePreview.zoom.effectiveWindow ? <> · inferred window {attendeePreview.zoom.effectiveWindow.start}–{attendeePreview.zoom.effectiveWindow.end} (Zoom export time)</> : ' · duration-based engagement (no join/leave timestamps)'}
           </p>
           {attendeePreview.zoom.warnings.map(warning => (
             <p key={warning} className="text-xs text-amber-800 bg-amber-50 rounded p-2 mb-2">{warning}</p>

@@ -3,12 +3,14 @@ import {ISession} from "./session";
 import {EventStatus, EventType, Region} from "@/server/models/enums";
 
 export interface IZoomStats {
-  effectiveWindow: { start: string; end: string };
+  effectiveWindow: { start: string; end: string } | null;
+  durationMinutes?: number;
+  reportedParticipants?: number;
   /** Raw CSV connection rows, including staff and reconnects. */
   totalParticipants: number;
   /** Unique non-staff identities used for the Zoom premium rate. */
   analyzedParticipants?: number;
-  windowSource?: 'participant-arrival-wave';
+  windowSource?: 'participant-arrival-wave' | 'duration-only';
   warnings?: string[];
   meaningfulEngagement: number;
   premiumEngagement: number;

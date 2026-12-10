@@ -111,7 +111,7 @@ export default async function EventDetailPage({ params }: PageProps) {
                   <div>
                     <span className="text-mongodb-slate">Date:</span>
                     <span className="ml-2 text-mongodb-evergreen">{event.period.date}</span>
-                    {event.zoomStats && <p className="mt-1">
+                    {event.zoomStats?.effectiveWindow && <p className="mt-1">
                       <span className="text-mongodb-slate">Window:</span>
                       <span className="ml-2 text-mongodb-evergreen">{event.zoomStats.effectiveWindow.start} – {event.zoomStats.effectiveWindow.end}</span>
                     </p>}
@@ -155,7 +155,7 @@ export default async function EventDetailPage({ params }: PageProps) {
                           <p><strong>Engaged attendees</strong> — Premium + Meaningful: attended ≥50% or earned a badge. Badge earners count as Premium even with shorter Zoom attendance.</p>
                         </>}
                         {event.zoomStats ? (<>
-                          <p className="mb-1"><span className="font-semibold text-mongodb-green">Premium</span> — attended ≥66% of the session, or ≥50% and stayed until the end, or earned a badge.</p>
+                          <p className="mb-1"><span className="font-semibold text-mongodb-green">Premium</span> — {event.zoomStats.windowSource === 'duration-only' ? 'reported attendance ≥66% of the meeting, or earned a badge. Repeated emails use the longest duration; values are capped at the meeting duration.' : 'attended ≥66% of the session, or ≥50% and stayed until the end, or earned a badge.'}</p>
                           <p className="mb-1"><span className="font-semibold text-yellow-300">Meaningful</span> — attended ≥50% of the session, but did not meet the Premium rule.</p>
                           <p className="mb-1"><span className="font-semibold text-gray-300">Low</span> — attended less than half the session and earned no badge.</p>
                           <p>Engaged attendees = Premium + Meaningful. Badge earners count as Premium even if their Zoom attendance was shorter.</p>

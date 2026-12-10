@@ -19,6 +19,7 @@ import {
   ColumnMapping,
 } from '@/lib/attendee-mapping';
 import { ANTHROPIC_MODEL } from '@/lib/ai-model';
+import { isZoomDurationCsv, analyzeZoomDurationCsv } from '@/lib/zoom-duration';
 import { computeZoomAnalysis, type ZoomParticipant } from '@/lib/zoom-analysis';
 import { syncEventBadges } from '@/lib/badgeSync';
 
@@ -208,14 +209,15 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     // ── Zoom branch (QoS report OR simple participants report) ───────────────
     const isQos = isZoomQosCsv(sample);
     const isParticipants = !isQos && isZoomParticipantsCsv(sample);
-    if (isQos || isParticipants) {
-      let participants: ZoomParticipant[];
+    const isDuration = !isQos && !isParticipants && isZoomDurationCsv(csvContent);
+    if (isQos || isParticipants || isDuration) {
+      let participants: ZoomParticipant[] = [];
       if (isQos) {
         console.log(`[import-attendees] Detected: Zoom QoS CSV`);
         const parsed = parseZoomCsv(lines);
         console.log(`[import-attendees] Parsed: topic="${parsed.topic}", meetingStart="${parsed.meetingStart}", participants=${parsed.participants.length}`);
         participants = parsed.participants;
-      } else {
+      } else if (isParticipants) {
         console.log(`[import-attendees] Detected: Zoom participants CSV`);
         participants = parseZoomParticipantsCsv(lines).participants;
         console.log(`[import-attendees] Parsed: participants=${participants.length}`);
@@ -224,9 +226,9 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       const durationMinutes = ((event.duration?.hours ?? 1) * 60) + (event.duration?.minutes ?? 0) || 60;
       console.log(`[import-attendees] Session duration: ${durationMinutes} min`);
 
-      let analysis: ReturnType<typeof computeZoomAnalysis>;
+      let analysis: ReturnType<typeof computeZoomAnalysis> | ReturnType<typeof analyzeZoomDurationCsv>;
       try {
-        analysis = computeZoomAnalysis(participants, durationMinutes);
+        analysis = isDuration ? analyzeZoomDurationCsv(csvContent) : computeZoomAnalysis(participants, durationMinutes);
       } catch (error) {
         return NextResponse.json({ error: error instanceof Error ? error.message : 'Invalid Zoom data' }, { status: 400 });
       }
@@ -245,7 +247,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           phase: 'preview',
           kind: 'zoom',
           zoom: {
-            format: isQos ? 'Zoom QoS report' : 'Zoom participants report',
+            format: isDuration ? 'Zoom duration report' : isQos ? 'Zoom QoS report' : 'Zoom participants report',
             effectiveWindow: analysis.effectiveWindow,
             totalParticipants: analysis.totalParticipants,
             analyzedParticipants: analysis.analyzedParticipants,
@@ -279,7 +281,8 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
         effectiveWindow: analysis.effectiveWindow,
         totalParticipants: analysis.totalParticipants,
         analyzedParticipants: analysis.analyzedParticipants,
-        windowSource: 'participant-arrival-wave' as const,
+        windowSource: isDuration ? 'duration-only' as const : 'participant-arrival-wave' as const,
+        ...('durationMinutes' in analysis ? { durationMinutes: analysis.durationMinutes, reportedParticipants: analysis.reportedParticipants } : {}),
         warnings: analysis.warnings,
         meaningfulEngagement: analysis.meaningfulEngagement,
         premiumEngagement: analysis.premiumEngagement,
